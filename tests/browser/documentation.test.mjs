@@ -12,16 +12,17 @@ test("documentation homepage, navigation, search and responsive dark/light layou
     browser = await chromium.launch({ headless: true });
     const page = await browser.newPage({ viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1 });
     await page.goto(base + "/index.html", { waitUntil: "networkidle" });
-    await visible(page.locator(".md-content__inner").getByRole("heading", { name: "Build apps, websites and games on a composable backend." }));
+    await visible(page.locator(".md-content__inner").getByRole("heading", { name: "Build on a backend with clear boundaries.", exact: true }));
     await visible(page.locator(".brain-hero"));
     assert.ok(await page.locator(".grid.cards > ul > li").count() >= 4, "Markdown feature cards must render as cards, not raw text");
     await page.screenshot({ path: resolve(artifacts, "documentation-desktop-light.png"), fullPage: true });
     await page.getByTitle("Switch to dark mode", { exact: true }).click();
     await waitFor(() => page.locator("body").getAttribute("data-md-color-scheme").then(value => value === "slate"), "dark palette did not activate");
     await page.screenshot({ path: resolve(artifacts, "documentation-desktop-dark.png"), fullPage: true });
-    await page.getByRole("link", { name: "Start developing", exact: true }).click();
+    await page.locator(".brain-hero").getByRole("link", { name: "Get started", exact: true }).click();
     await page.waitForURL("**/developers.html");
-    await visible(page.locator("#developer-guide"));
+    await visible(page.locator(".md-content__inner").getByRole("heading", { name: "Developer guide", exact: true }));
+    await visible(page.locator(".md-content__inner h2#quickstart"));
     await page.goto(base + "/index.html", { waitUntil: "networkidle" });
     // Follow the generated documentation links instead of assuming MkDocs URL layout.
     await page.getByRole("link", { name: "Explore plugins", exact: true }).click();
