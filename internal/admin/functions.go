@@ -636,7 +636,11 @@ process.stdout.write(JSON.stringify({result:result??null,timings:{compile_ms:com
 		if profile.Warm {
 			steps = append(steps, FunctionLogStep{Name: "warm sandbox hit", Status: "success", Parent: "sandbox execution", Reason: "single-use sandbox prepared before this request"})
 		}
-		for _, stage := range execution.FunctionRuntimeStages(output) {
+		runtimeStages := execution.FunctionRuntimeStages(output)
+		for _, stage := range execution.FunctionLauncherStages(profile, runtimeStages) {
+			steps = append(steps, FunctionLogStep{Name: stage.Name, Status: "success", DurationMs: stage.Nanos / 1e6, DurationNanos: stage.Nanos, Parent: "runtime readiness", Reason: "host-observed launcher boundary; remainder includes Seatbelt, executable loading and scheduling"})
+		}
+		for _, stage := range runtimeStages {
 			if profile.Warm && stage.Name != "VM setup" { continue }
 			parent := "runtime readiness"
 			if stage.Name == "VM setup" { parent = "sandbox invocation" }

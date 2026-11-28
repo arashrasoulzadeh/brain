@@ -97,6 +97,7 @@ func (r *UserFunctionRuntime) Run(ctx context.Context, req execution.Request, fi
 		if err := worker.StartContext(ctx); err != nil { return execution.Result{},err }
 		profile.SandboxStartupNanos = time.Since(startupStarted).Nanoseconds()
 		profile.ProcessSpawnNanos,profile.RuntimeReadinessNanos = worker.StartupTiming()
+		profile.LauncherNanos = worker.LauncherTiming()
 	}
 	defer func(){
 		stopStarted := time.Now()

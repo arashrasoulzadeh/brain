@@ -57,6 +57,8 @@ type TypeScriptWorker struct {
 	ready            bool
 	startupHandshake bool
 	spawnNanos, readinessNanos int64
+	launcherMarker bool
+	launcherNanos int64
 	done             chan struct{}
 }
 
@@ -196,20 +198,27 @@ func (w *TypeScriptWorker) StartContext(ctx context.Context) error {
 	w.stdin = stdin
 	w.reader = bufio.NewReader(stdout)
 	if w.startupHandshake {
-		ack := make(chan string, 1)
+		type startupAck struct { line string; launcherNanos int64 }
+		ack := make(chan startupAck, 1)
 		go func() {
 			line, err := w.reader.ReadSlice('\n')
+			var elapsed int64
+			if err == nil && w.launcherMarker && string(line) == "{\"launcher_ready\":true}\n" {
+				elapsed = time.Since(readyStarted).Nanoseconds()
+				line, err = w.reader.ReadSlice('\n')
+			}
 			if err != nil {
-				ack <- ""
+				ack <- startupAck{}
 				return
 			}
-			ack <- string(line)
+			ack <- startupAck{string(line),elapsed}
 		}()
 		timer := time.NewTimer(15 * time.Second)
 		defer timer.Stop()
 		select {
-		case line := <-ack:
-			if line != "{\"ready\":true}\n" {
+		case received := <-ack:
+			w.launcherNanos = received.launcherNanos
+			if received.line != "{\"ready\":true}\n" {
 				_ = w.command.Process.Kill()
 				w.reapProcess()
 				return fmt.Errorf("sandbox worker did not acknowledge startup")
@@ -240,6 +249,13 @@ func (w *TypeScriptWorker) StartupTiming() (int64, int64) {
 	w.mutex.Lock()
 	defer w.mutex.Unlock()
 	return w.spawnNanos, w.readinessNanos
+}
+
+// LauncherTiming reports the optional host-observed shell-to-exec boundary.
+func (w *TypeScriptWorker) LauncherTiming() int64 {
+	w.mutex.Lock()
+	defer w.mutex.Unlock()
+	return w.launcherNanos
 }
 
 func (w *TypeScriptWorker) Stop() error {

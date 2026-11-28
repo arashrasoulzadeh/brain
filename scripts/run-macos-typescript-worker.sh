@@ -17,6 +17,11 @@ if [ "${worker##*/}" = function-worker.mjs ]; then
 else
   node_args+=(--import "$loader")
 fi
+# Optional trusted launcher boundary marker. The Go worker accepts it only
+# on the dedicated function path; stdout otherwise retains the old protocol.
+if [ "${BRAIN_PROFILE_LAUNCHER:-0}" = 1 ]; then
+  printf '%s\n' '{"launcher_ready":true}'
+fi
 exec /usr/bin/env -i PATH=/usr/bin:/bin HOME=/tmp TMPDIR=/tmp \
   TSX_DISABLE_CACHE=1 BRAIN_WORKER_READY=1 GOMAXPROCS=2 UV_THREADPOOL_SIZE=2 \
   /usr/bin/sandbox-exec -p "$profile" "$node" "${node_args[@]}" "$worker" "$descriptor"

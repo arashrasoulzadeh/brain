@@ -6,6 +6,7 @@ import "encoding/json"
 // of resource enforcement. All durations use local monotonic clocks.
 type FunctionProfile struct {
 	Warm bool `json:"warm,omitempty"`
+	LauncherNanos int64 `json:"launcher_ns,omitempty"`
 	ArtifactValidationNanos int64 `json:"artifact_validation_ns"`
 	SandboxPreparationNanos int64 `json:"sandbox_preparation_ns"`
 	ProcessSpawnNanos int64 `json:"process_spawn_ns,omitempty"`
@@ -48,7 +49,7 @@ func ReadFunctionProfile(output json.RawMessage) (FunctionProfile, bool) {
 		return FunctionProfile{}, false
 	}
 	p := *envelope.Profile
-	for _, v := range []int64{p.ArtifactValidationNanos,p.SandboxPreparationNanos,p.SandboxStartupNanos,p.ProcessSpawnNanos,p.RuntimeReadinessNanos,p.SandboxInvocationNanos,p.SandboxStopNanos,p.FilesystemCleanupNanos,p.ArtifactFetchNanos,p.BundleOpenNanos,p.NeuronDurationNanos} {
+	for _, v := range []int64{p.ArtifactValidationNanos,p.SandboxPreparationNanos,p.SandboxStartupNanos,p.ProcessSpawnNanos,p.RuntimeReadinessNanos,p.SandboxInvocationNanos,p.SandboxStopNanos,p.FilesystemCleanupNanos,p.ArtifactFetchNanos,p.BundleOpenNanos,p.NeuronDurationNanos,p.LauncherNanos} {
 		if v < 0 || v > 60_000_000_000 {
 			return FunctionProfile{}, false
 		}
@@ -101,6 +102,25 @@ func FunctionRuntimeStages(output json.RawMessage) []FunctionStage {
 		if v.ms != nil && *v.ms >= 0 && *v.ms <= 60000 {
 			stages = append(stages, FunctionStage{v.name,int64(*v.ms*1e6)})
 		}
+	}
+	return stages
+}
+
+// FunctionLauncherStages partitions readiness without attributing the
+// unmeasured remainder specifically to Seatbelt. The marker is observed by
+// the Go reader and can include scheduling and pipe delay.
+func FunctionLauncherStages(p FunctionProfile, runtime []FunctionStage) []FunctionStage {
+	if p.Warm || p.LauncherNanos <= 0 || p.LauncherNanos > p.RuntimeReadinessNanos { return nil }
+	stages := []FunctionStage{{"launcher preparation",p.LauncherNanos}}
+	var measured int64
+	count := 0
+	for _, s := range runtime {
+		if s.Name == "VM setup" { continue }
+		measured += s.Nanos
+		count++
+	}
+	if count == 4 && p.LauncherNanos + measured <= p.RuntimeReadinessNanos {
+		stages = append(stages,FunctionStage{"post-launcher readiness remainder",p.RuntimeReadinessNanos-p.LauncherNanos-measured})
 	}
 	return stages
 }

@@ -117,5 +117,9 @@ func newManifestMacOSTypeScriptWorker(platform, launcher, workerScript, descript
 		}
 	}
 	worker.env = append(worker.env, "NODE_BIN="+node, "BRAIN_MACOS_PROFILE="+profile.String())
+	if filepath.Base(workerScript) == "function-worker.mjs" {
+		worker.launcherMarker = true
+		worker.env = append(worker.env, "BRAIN_PROFILE_LAUNCHER=1")
+	}
 	return worker, nil
 }
