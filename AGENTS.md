@@ -2,7 +2,7 @@
 
 ## Project
 
-This repository is building a Go multi-tenant mobile backend. The complete product context is in [plan.md](plan.md); [roadmap.md](roadmap.md) is the index, and [roadmap_backend.md](roadmap_backend.md) is the active executable checklist until backend release gates pass.
+This repository is building a Go multi-tenant mobile backend. The complete product context is in [plan.md](plan.md); [roadmap.md](roadmap.md) is the single active executable checklist for backend, admin, clients and release.
 
 ## Plugin-first architecture law
 
@@ -37,12 +37,12 @@ This repository is building a Go multi-tenant mobile backend. The complete produ
 ## How to work
 
 1. Read this file and the relevant `.agents/phase-XX.md` file.
-2. Select the first unchecked item in `roadmap_backend.md` while backend work is active; use `roadmap_admin.md` and `roadmap_client.md` only after the backend release gates pass or the user explicitly changes priority.
+2. Select the first applicable unchecked item in the Backend section of `roadmap.md`; move to Admin and Clients after backend release gates pass or the user explicitly changes priority. Historical phase guides are reference material, not independent task queues.
 3. Inspect existing code before editing. Preserve unrelated user changes.
 4. Write one focused failing test first.
 5. Implement the smallest change that passes it.
 6. Run the focused test, then the affected package tests.
-7. Update the matching checkbox only after verification.
+7. Remove the matching TODO from `roadmap.md` only after verification.
 8. Commit the completed checkbox as a small, focused commit.
 9. Push the commit to the configured remote and confirm the push succeeded.
 10. Report the commit, push result, changed files, tests run, and next smallest step.

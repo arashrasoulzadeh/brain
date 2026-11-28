@@ -1,17 +1,18 @@
 # Plugin project context and observation migration
 
-Status: implementation in PR #6; final integration gates pending. Checkboxes
-are reserved for verified work, not merely committed code.
+**Historical implementation reference, not an active TODO list.** Track outstanding work in [roadmap.md](../roadmap.md). The original criteria and status notes below are retained for context; they may describe superseded architecture and do not establish current completion status.
+
+Historical status at PR #6: implementation in progress; final integration gates pending at that time.
 
 ## Runtime
 
-- [ ] Verify all worker dispatch modes, the trusted active project projection,
+- Verify all worker dispatch modes, the trusted active project projection,
   and forged project identity rejection. Production descriptors require context.
-- [ ] Verify manifest event schemas, subscriber grants, implicit publisher
+- Verify manifest event schemas, subscriber grants, implicit publisher
   identity, bounded fanout/payloads, failure isolation and recursion prevention.
-- [ ] Verify durable SQLite queue, stable event IDs, bounded retries, delivery
+- Verify durable SQLite queue, stable event IDs, bounded retries, delivery
   reauthorization and project-scoped optional receipts.
-- [ ] Verify atomic durable plugin effect + outbox insertion, rollback on failure,
+- Verify atomic durable plugin effect + outbox insertion, rollback on failure,
   and credential-bound external worker registry integration.
 
 ## Plugin inventory
@@ -36,11 +37,11 @@ is not yet complete.
 
 ## Exit gates
 
-- [ ] Final Go, TypeScript lint/typecheck/tests, sandboxed worker, admin and
+- Final Go, TypeScript lint/typecheck/tests, sandboxed worker, admin and
   production-runtime CI at the latest branch head.
-- [ ] Actual packaged plugin startup and Rooms-to-Analytics/Subscriptions
+- Actual packaged plugin startup and Rooms-to-Analytics/Subscriptions
   delivery smoke test.
-- [ ] Final review and merge only after required checks.
+- Final review and merge only after required checks.
 
 Developer, operator and plugin communication documentation has been updated.
 The changelog is generated automatically from commits on main.
