@@ -7,7 +7,7 @@ export type FunctionLog = {
   error?: string;
   method?: string;
   request_id?: string;
-  steps?: { name: string; status: string; duration_ms: number; reason?: string; error?: string }[];
+  steps?: FunctionLogStep[];
 };
 export type LogOutcome = "all" | "success" | "failure";
 export function filterFunctionLogs(logs: readonly FunctionLog[], query: string, outcome: LogOutcome): FunctionLog[] {
@@ -73,4 +73,27 @@ export function functionCatalogPage<T>(records: readonly T[], requestedPage: num
   const page = Math.max(0, Math.min(requestedPage, pages - 1));
   const start = page * pageSize;
   return { page, pages, start: records.length ? start + 1 : 0, end: Math.min(start + pageSize, records.length), rows: records.slice(start, start + pageSize) };
+}
+
+export type FunctionLogStep = { name: string; status: string; duration_ms: number; duration_ns?: number; parent?: string; reason?: string; error?: string };
+export function stepMillis(step: FunctionLogStep): number {
+  return typeof step.duration_ns === "number" && Number.isFinite(step.duration_ns) && step.duration_ns >= 0 ? step.duration_ns / 1e6 : Math.max(0, step.duration_ms);
+}
+// Reconstruct hierarchy without pretending that independent machine clocks
+// provide a common wall-clock timeline. Inclusive parent bars overlap children.
+export function latencyRows(steps: readonly FunctionLogStep[]) {
+  const seen = new Set<number>();
+  const rows: { step: FunctionLogStep; depth: number; ms: number; exclusiveMs: number }[] = [];
+  function visit(index: number, depth: number) {
+    if (seen.has(index)) return;
+    seen.add(index);
+    const step = steps[index];
+    const children = steps.map((s, i) => s.parent === step.name && i !== index ? i : -1).filter(i => i >= 0 && !seen.has(i));
+    const ms = stepMillis(step);
+    rows.push({ step, depth, ms, exclusiveMs: Math.max(0, ms - children.reduce((sum, i) => sum + stepMillis(steps[i]), 0)) });
+    for (const i of children) visit(i, depth + 1);
+  }
+  steps.forEach((s, i) => { if (!s.parent || !steps.some(p => p.name === s.parent)) visit(i, 0); });
+  steps.forEach((_, i) => visit(i, 0));
+  return rows;
 }
