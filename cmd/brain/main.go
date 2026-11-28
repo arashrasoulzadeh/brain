@@ -184,7 +184,12 @@ func productionServerWithCluster(cluster *devCluster) (*app.Server, error) {
 		}
 	}
 	if scheduledPlugins {
-		if err := storage.BindArtifactPins(cluster.catalog); err != nil {
+		bindPins := storage.BindArtifactPins
+		if cluster.reloadPlugins && cluster.controlCtx != nil {
+			bindPins = storage.BindDevelopmentArtifactPins
+			log.Print("Development checkout plugin reload enabled: shared pins are generation-local; release and project pins remain immutable")
+		}
+		if err := bindPins(cluster.catalog); err != nil {
 			_ = storage.Close()
 			_ = projects.Close()
 			return nil, fmt.Errorf("artifact pin storage unavailable: %w", err)

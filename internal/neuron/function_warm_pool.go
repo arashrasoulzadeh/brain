@@ -229,9 +229,9 @@ func (r *UserFunctionRuntime) prepareFunctionSandbox(req execution.Request, sour
 	operation := req.Artifact.Entrypoint
 	manifest := plugin.Manifest{ID: "functions", Version: req.Artifact.Version, HostAPI: 1, Entry: "source.mjs", SourceFiles: []string{"source.mjs"}, Capabilities: []string{operation}, Routes: []plugin.Route{{Operation: operation, Function: "handler", Capability: operation}}}
 	policy := plugin.IsolationPolicy{FilesystemReadOnly: true, CPUMillis: int(TypeScriptCPU.Milliseconds()), MemoryBytes: TypeScriptMemory, ProcessLimit: 512, WallTime: 2 * time.Second}
-	if operation == "functions.invoke" {
-		policy.WallTime = 12 * time.Second
-	}
+	// Both function entrypoints may wait for bounded nested host calls.
+	// The VM still enforces the short no-host-call execution deadline.
+	policy.WallTime = 12 * time.Second
 	script := filepath.Join(r.root, "scripts", "function-worker.mjs")
 	descriptor := filepath.Join(canonical, "execution.json")
 	var worker *plugin.TypeScriptWorker

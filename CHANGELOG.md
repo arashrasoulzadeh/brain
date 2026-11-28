@@ -3,6 +3,48 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `a2b39461` — 2026-11-28 22:47:44 +0330 — Merge pull request #72 from arashrasoulzadeh/fix-local-plugin-reload
+  Files: 
+- `264adc48` — 2026-11-28 22:46:55 +0330 — Exercise actual native dev restart with a stale shared artifact pin
+  Files: tests/development/test_dev_neurons.py
+- `f799d27f` — 2026-11-28 22:45:54 +0330 — Document safe opt-in local plugin reload and immutable release boundaries
+  Files: docs/developers.md
+- `a6d99b8f` — 2026-11-28 22:45:41 +0330 — Gate checkout plugin reload behind explicit managed loopback development mode
+  Files: cmd/brain/dev_neurons.go,cmd/brain/main.go cmd/brain/production_neurons.go
+- `817e27f8` — 2026-11-28 22:45:27 +0330 — Keep shared checkout pins generation-local only in explicit development mode
+  Files: internal/plugin/artifact_pins.go
+- `86951be4` — 2026-11-28 22:45:16 +0330 — Test checkout-only artifact reload across generations without replacing durable pins
+  Files: tests/plugin/artifact_pins_test.go
+- `86e7f743` — 2026-11-28 19:11:12 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
+- `f331790b` — 2026-11-28 22:40:44 +0330 — Merge pull request #70 from arashrasoulzadeh/database-production-verification
+  Files: 
+- `cc0d90e9` — 2026-11-28 22:33:42 +0330 — Record PR 69 verification failures and expanded database CI gate
+  Files: roadmap_backend.md
+- `fab25f44` — 2026-11-28 22:33:35 +0330 — Expose database formatting diffs and run broker regression contracts in database CI
+  Files: .github/workflows/database.yml
+- `f8f4930c` — 2026-11-28 22:33:01 +0330 — Include relational database in mandatory plugin guide index
+  Files: docs/plugin-guides/index.md
+- `9a0a47ee` — 2026-11-28 22:32:46 +0330 — Fix remaining PR 69 database and observation formatting failures
+  Files: internal/plugin/database_observation_reclaim.go,internal/plugin/database_watch.go internal/plugin/observation_handoff.go,internal/plugin/observations.go tests/database/scale_benchmark_test.go,tests/plugin/database_watch_broker_test.go
+- `681f1a4d` — 2026-11-28 18:54:31 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
+- `ad4a9e1f` — 2026-11-28 22:18:24 +0330 — Record observed database baseline CI failures and executable release gates
+  Files: roadmap_backend.md
+- `4ad3890f` — 2026-11-28 22:17:59 +0330 — Add database guide payload examples and explicit release limitations
+  Files: docs/plugin-guides/database.md
+- `0468f89f` — 2026-11-28 22:17:50 +0330 — Document mounted metrics and Neuron management HTTP routes
+  Files: docs/http-api.md
+- `0b2c77da` — 2026-11-28 22:17:44 +0330 — Align legacy worker recovery test with shared Neuron refresh action
+  Files: tests/admin-ui/pages.test.mjs
+- `213befb3` — 2026-11-28 22:17:08 +0330 — Apply CI-reported Go formatting corrections (HTTP and execution tests)
+  Files: internal/app/admin.go,internal/app/neuron_metrics.go internal/app/project_http.go,tests/execution/function_profile_test.go tests/neuron/function_warm_macos_test.go
+- `22bac3d4` — 2026-11-28 22:16:53 +0330 — Apply CI-reported Go formatting corrections (Neuron runtime)
+  Files: internal/execution/function_profile.go,internal/neuron/function_runtime.go internal/neuron/function_warm_pool.go,internal/neuron/function_warm_pool_test.go internal/neuron/warm_start_gate_darwin.go,internal/neuron/warm_start_gate_other.go
+- `8dd2a093` — 2026-11-28 22:16:37 +0330 — Apply CI-reported Go formatting corrections (storage and logs)
+  Files: internal/admin/function_logs.go,internal/admin/function_logs_test.go internal/plugin/legacy_storage_adapter.go,internal/plugin/legacy_table_admin_test.go internal/plugin/sqlite_storage.go,internal/plugin/typescript_worker.go
+- `f17950c3` — 2026-11-28 22:16:21 +0330 — Apply CI-reported Go formatting corrections (Cortex and admin)
+  Files: cmd/brain/neuron.go,internal/admin/functions.go internal/cortex/function_histograms.go,internal/cortex/performance.go internal/cortex/scheduler.go,internal/cortex/telemetry.go
 - `e4ccae4d` — 2026-11-28 21:53:15 +0330 — Merge pull request #69 from arashrasoulzadeh/database-redesign-next
   Files: 
 - `eef16998` — 2026-11-28 21:48:50 +0330 — test(database): cover disabled capture, forged watch audience and invalid poll payloads
@@ -61,45 +103,3 @@ Automatically generated from commits on main.
   Files: clients/javascript/src/client.ts,clients/javascript/src/database.ts clients/javascript/src/index.ts,docs/database-redesign.md tests/client/database-client.test.ts
 - `88c5a2bf` — 2026-11-28 20:44:45 +0330 — feat(database): expose reviewed reads through existing function bridge and test batch permissions
   Files: docs/database-redesign.md,internal/plugin/function_read.go internal/plugin/registry_storage.go,internal/plugin/registry_workers.go plugins/database/plugin.yaml,tests/plugin/database_broker_test.go
-- `54b1a898` — 2026-11-28 20:43:47 +0330 — feat(database): execute mixed transactions with per-operation broker checks
-  Files: docs/database-redesign.md,internal/database/batch.go internal/database/command.go,internal/plugin/relational_storage.go plugins/database/index.ts,plugins/database/plugin.yaml plugins/sdk-typescript/src/manifest-operations.generated.d.ts,tests/database/batch_test.go tests/database/plugin.test.ts,tests/database/postgres_test.go
-- `9e36a2d4` — 2026-11-28 20:40:29 +0330 — test(database): cover resumable imports and isolate incomplete targets
-  Files: docs/database-redesign.md,internal/database/import.go internal/database/import_resumable.go,internal/plugin/relational_storage.go tests/database/postgres_test.go
-- `3a057b50` — 2026-11-28 20:39:50 +0330 — feat(database): implement resumable offline SQLite import with durable checkpoints
-  Files: cmd/brain/database.go,cmd/brain/database_import_resumable.go docs/database-redesign.md,internal/database/catalog.go internal/database/import_checkpoint.go,internal/database/import_resumable.go internal/database/legacy_mapping.go,internal/database/legacy_source.go internal/database/legacy_stream.go,internal/database/provision.go tests/database/legacy_stream_test.go
-- `cc9c86b6` — 2026-11-28 20:37:01 +0330 — fix(database): keep delivery dormant until consumers are ready and expose schema drift status
-  Files: docs/database-redesign.md,internal/database/migration.go internal/database/outbox_schema.go,tests/database/postgres_test.go
-- `ae1e85ee` — 2026-11-28 20:36:15 +0330 — feat(database): add durable outbox leases retries dead letters and capacity backpressure
-  Files: docs/database-redesign.md,internal/database/journal.go internal/database/outbox.go,internal/database/outbox_schema.go internal/database/provision.go,tests/database/postgres_test.go
-- `7b154d9d` — 2026-11-28 20:34:20 +0330 — feat(database): add guided versioned migrations and fail-closed schema fingerprints
-  Files: cmd/brain/database.go,cmd/brain/database_migration.go docs/database-redesign.md,internal/database/catalog.go internal/database/fingerprint.go,internal/database/migration.go internal/database/migration_plan.go,internal/database/provision.go internal/database/transaction.go,tests/database/migration_test.go tests/database/postgres_test.go
-- `effa500f` — 2026-11-28 20:32:00 +0330 — feat(database): add version-checked native upsert with explicit operator grant
-  Files: docs/database-redesign.md,internal/database/command.go internal/database/mutation.go,plugins/database/plugin.yaml plugins/sdk-typescript/src/manifest-operations.generated.d.ts,tests/database/mutation_test.go tests/database/plugin.test.ts,tests/database/postgres_test.go
-- `383e7b57` — 2026-11-28 20:20:21 +0330 — Update database plugin guide for structured operations and native schema objects
-  Files: docs/plugin-guides/database.md
-- `526db3d0` — 2026-11-28 20:20:14 +0330 — Record implemented database milestones and remaining verification gates
-  Files: roadmap_backend.md
-- `eca2763a` — 2026-11-28 20:20:06 +0330 — Document native schema creation capabilities and limits
-  Files: docs/database-redesign.md
-- `33273574` — 2026-11-28 20:19:57 +0330 — Exercise native unique and foreign-key enforcement in PostgreSQL
-  Files: tests/database/postgres_test.go
-- `4c6e43d9` — 2026-11-28 20:19:15 +0330 — Validate managed foreign-key targets and serialize guided DDL
-  Files: internal/database/provision.go
-- `e4e77d82` — 2026-11-28 20:19:04 +0330 — Integrate index and constraint definitions into guided table creation
-  Files: internal/database/schema.go
-- `2e0153d5` — 2026-11-28 20:18:57 +0330 — Build bounded native indexes and same-project foreign keys
-  Files: internal/database/schema_objects.go
-- `22629a87` — 2026-11-28 20:18:47 +0330 — Specify native indexes and same-project relationship validation
-  Files: tests/database/schema_objects_test.go
-- `eb6776b1` — 2026-11-28 20:17:32 +0330 — Document PostgreSQL 16 role isolation and deployment constraints
-  Files: docs/database-redesign.md
-- `13cdddf0` — 2026-11-28 20:17:24 +0330 — Test role drift between transaction admission and commit
-  Files: tests/database/postgres_test.go
-- `62a524e1` — 2026-11-28 20:17:05 +0330 — Restrict PostgreSQL 16 role memberships during provisioning
-  Files: internal/database/provision.go
-- `1ee53dfc` — 2026-11-28 20:16:57 +0330 — Enforce runtime role isolation at transaction admission and commit
-  Files: internal/database/transaction.go
-- `781e5578` — 2026-11-28 20:15:59 +0330 — feat(database): validate PostgreSQL role memberships and schema privileges at runtime
-  Files: internal/database/roles.go
-- `20a83b01` — 2026-11-28 20:15:40 +0330 — test(database): specify fail-closed runtime role membership and schema privilege checks
-  Files: tests/database/postgres_test.go

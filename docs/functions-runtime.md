@@ -49,7 +49,7 @@ This works in operator sandbox testing only; the public invocation endpoint deli
 
 ## Cortex published execution
 
-In managed Cortex development or explicitly configured production Cortex, published public/user functions run on an isolated Neuron with no local fallback. Publication source and HTTP method are pinned independently of drafts. The user-function runtime exposes pure helpers and trusted identity, but not operator-only plugin reads. Operator draft tests use the restricted scheduled bridge described below. Publication history is stored in the existing Brain-local function metadata file; this is not multi-host storage. Full regression verification is pending.
+In managed Cortex development or explicitly configured production Cortex, published public/user functions run on an isolated Neuron with no local fallback. Publication source and HTTP method are pinned independently of drafts. The user-function runtime exposes pure helpers, trusted identity and the narrowly scoped published database bridge described below, but not operator-only plugin reads. Operator draft tests use the restricted scheduled bridge described below. Publication history is stored in the existing Brain-local function metadata file; this is not multi-host storage. Full regression verification is pending.
 
 ### Troubleshooting published calls
 
@@ -57,7 +57,7 @@ The development admin origin on port 3000 proxies the same public function path 
 
 ## Scheduled operator draft bridge
 
-In Cortex mode, operator draft tests also execute on an isolated Neuron; `await context.plugins.call(operation, payload)` and `await context.execute(operation, payload)` use the same host-authorized read-only bridge. Only saved permissions and manifest-opted-in read operations are eligible. The parent stays in its slot; the child needs another compatible free slot. With a single slot or saturated capacity, the call fails promptly rather than queueing indefinitely. Calls are bounded to 16 per draft execution and 256 KiB per direction, with one active call at a time and the parent deadline. Public functions cannot invoke this bridge. Legacy explicit runtime mode retains its old adapter. General function-to-function execution and deeper continuation trees are not implemented.
+In Cortex mode, operator draft tests also execute on an isolated Neuron; `await context.plugins.call(operation, payload)` and `await context.execute(operation, payload)` use the same host-authorized read-only bridge. Only saved permissions and manifest-opted-in read operations are eligible. The parent stays in its slot; the child needs another compatible free slot. With a single slot or saturated capacity, the call fails promptly rather than queueing indefinitely. Calls are bounded to 16 per draft execution and 256 KiB per direction, with one active call at a time and the parent deadline. Public functions cannot invoke the operator bridge; only the separate published database bridge is admitted. Legacy explicit runtime mode retains its old adapter. General function-to-function execution and deeper continuation trees are not implemented.
 
 
 ### Experimental single-use warm sandboxes (local macOS only)
@@ -155,3 +155,27 @@ still works but warm hit rate is unavailable.
 Managed macOS Neurons limit concurrent speculative warm starts to four per local cluster (override with `BRAIN_DEV_WARM_STARTS=1` through `8`). The limit applies only to background starts, never to foreground cold execution. A request can wait up to 75 ms for an already-in-flight matching refill before falling back to a fresh cold sandbox; no other artifact's refill is awaited. Logs and Prometheus include warm pool lookup/wait, Cortex admission wait and inclusive assignment time. Neuron stages are nested under assignment, rather than double-counted. The local scheduler still rejects unavailable capacity instead of enabling a new queue by default.
 
 The benchmark also reads the local SQLite function log database after taking a sequence watermark following warm-up. It reports per-mode function-log percentiles and scheduler/sandbox stage percentiles even without a metrics token. Run from Brain's working directory, with the exact project ID and function name; avoid unrelated traffic to the same function. The log timings exclude the final log write and response overhead, so compare them with HTTP timings, not as interchangeable measurements.
+
+
+## Published function database access
+
+For scheduled Cortex/Neuron functions, configure the exact saved permission `database.published.read:test` and explicitly publish the function. For example:
+
+```typescript
+export const config = { method: "GET" };
+export default async function handler(input, context) {
+  const result = await context.plugins.call("database.records.list", { table: "test", limit: 100 });
+  return result.rows;
+}
+```
+
+The host maps `database.records.get` and `database.records.list` to the ordinary database published route for the original caller. The function never obtains operator credentials. The database installation must enable `publishedReads`, grant `database.published.read` on the exact table, and have a reviewed native PostgreSQL exposure. Access Management must allow the caller both `functions.call` on this function and the corresponding published database operation on this table. Anonymous callers require public exposure; authenticated callers require authenticated or owner exposure and a live session. No default gate is changed.
+
+Exact grants are pinned with the published source and method; adding a grant absent from the pinned version requires republishing, and removing one from the current settings immediately denies further access. Re-enabling a previously pinned grant restores that existing scope. Old publication records without pinned grants deny database calls until explicitly republished. For operator draft testing, the separate `database.records.read` permission remains necessary.
+
+Authenticated owner writes from POST, PUT or PATCH functions can stage one `database.records.insert`, `database.records.update` or `database.records.delete` with the matching `database.published.insert:test`, `database.published.update:test` or `database.published.delete:test` grant. They require a reviewed owner-write exposure, exact caller and installation grants, and both `publishedWrites` and `functionWrites`. The stage returns `{"staged":true}`; the write commits after valid function output and authorization rechecks, and the host returns a separate `database_transaction` receipt. The payload must use the existing optimistic version and idempotency contracts. Anonymous writes, arbitrary SQL, aggregate/bulk/transaction calls through this published bridge and legacy unscheduled execution are denied.
+
+These are host-mediated operations, not unrestricted server-side SQL. The existing per-call payload and call-count limits apply. Durable publication metadata is still host-local; cross-host coordination and complete real-runtime integration verification remain release gates.
+
+
+The function editor distinguishes permissions pinned in the active publication from newly saved permissions that require republishing and previously pinned permissions revoked in current settings. A pinned scope is not a guarantee of effective access: the host still checks installation gates, the caller's exact policy, and the reviewed PostgreSQL exposure. Operator execution logs include bounded, fixed database denial categories without returning raw SQL, arguments, credentials or worker error details to public callers.

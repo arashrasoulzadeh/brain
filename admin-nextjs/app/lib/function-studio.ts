@@ -28,3 +28,13 @@ export function functionInput(value: string): unknown {
   try { return JSON.parse(value) as unknown; }
   catch { throw new Error("Input must be valid JSON."); }
 }
+
+export function publishedDatabasePermissions(saved: readonly string[], pinned: string | undefined) {
+  const valid = (value: string) => /^database\.published\.(read|insert|update|delete):[A-Za-z_][A-Za-z0-9_]{0,62}$/.test(value) && !value.split(":")[1].startsWith("_brain_");
+  const current = new Set(saved.filter(valid));
+  const publication = new Set((pinned ?? "").split("\n").filter(valid));
+  return [...new Set([...publication, ...current])].sort().map(permission => ({
+    permission,
+    status: !publication.has(permission) ? "republish" as const : current.has(permission) ? "pinned" as const : "revoked" as const,
+  }));
+}

@@ -8,7 +8,7 @@ import { AdminPageFrame } from "../../components/admin-chrome";
 import { FunctionEditor } from "../function-editor";
 import { FunctionRunner } from "../function-runner";
 import { FunctionWorkspace } from "../function-workspace";
-import { functionPermissions, functionVersion } from "../../lib/function-studio";
+import { functionPermissions, functionVersion, publishedDatabasePermissions } from "../../lib/function-studio";
 import { filterFunctionLogs, functionLogMetrics, latencyRows, stepMillis, logMillis, type FunctionLog as Log, type LogOutcome } from "../../lib/function-inspection";
 type Draft = {
   project_id: string;
@@ -20,7 +20,7 @@ type Draft = {
   method?: string;
   published_at?: string;
   active_publication?: number;
-  published_versions?: Record<string, { version: number; method: string; source: string; digest: string }>;
+  published_versions?: Record<string, { version: number; method: string; source: string; digest: string; database_grants?: string }>;
 };
 export default function FunctionDetailPage() {
   const params = useParams<{ name: string }>();
@@ -269,6 +269,7 @@ function FunctionDetail({ name, requestedProject }: { name: string; requestedPro
   if (loadError) return <section className="section"><p role="alert">{loadError}</p><button type="button" className="secondary" onClick={() => setReload(value => value + 1)}>Retry</button></section>;
   if (!draft) return <><p role="status">Function not found.</p>{project && <Link href={projectUIURL(project, "functions")}>Back to functions</Link>}</>;
   const permissions = draft.permissions ?? [];
+  const databasePermissions = publishedDatabasePermissions(permissions, draft.published_versions?.[String(draft.active_publication)]?.database_grants);
   const { successful, average, p95 } = functionLogMetrics(logs);
   const orderedLogs = filterFunctionLogs(logs, logQuery, logOutcome);
   const logPageCount = Math.max(1, Math.ceil(orderedLogs.length / 10));
@@ -300,7 +301,7 @@ function FunctionDetail({ name, requestedProject }: { name: string; requestedPro
         ))}
       </nav>
       {discardPending && <AdminDialog title="Discard unsaved changes" scope={project + " · " + name} onClose={() => setDiscardPending(false)}><p>Restore the last saved source and version? Local edits will be lost.</p><button type="button" onClick={() => { setDraft(previous => previous ? { ...previous, source: savedSource } : previous); setVersionInput(String(savedVersion)); setValidationMessage(""); setValidationOK(false); setDiscardPending(false); }}>Discard edits</button></AdminDialog>}
-      {publishPending && <AdminDialog title="Publish current version" scope={project + " · " + name} busy={publishing} onClose={() => setPublishPending(false)}><p>Save the current source and publish version {versionInput}? If this version already contains different published source, Brain will allocate the next unused version.</p><p>Publishing enables public route visibility on the current host record. Caller authorization is still enforced by host policy.</p><button type="button" disabled={publishing} onClick={() => void publish()}>Confirm publish</button>{publishing && <AdminProgress label="Saving and publishing…" />}{message && <p role={messageError ? "alert" : "status"}>{message}</p>}</AdminDialog>}
+      {publishPending && <AdminDialog title="Publish current version" scope={project + " · " + name} busy={publishing} onClose={() => setPublishPending(false)}><p>Save the current source and publish version {versionInput}? If this version already contains different published source or database permissions, Brain will allocate the next unused version.</p><p>Publishing enables public route visibility on the current host record. Caller authorization is still enforced by host policy.</p><button type="button" disabled={publishing} onClick={() => void publish()}>Confirm publish</button>{publishing && <AdminProgress label="Saving and publishing…" />}{message && <p role={messageError ? "alert" : "status"}>{message}</p>}</AdminDialog>}
       {settingsPending && <AdminDialog title="Update function settings" scope={project + " · " + name} busy={publishing} onClose={() => setSettingsPending(undefined)}><p>{settingsPending.publicRoute ? "Public route enabled" : "Private route"} · Permissions: {settingsPending.permissions.join(", ") || "None"}</p><button type="button" disabled={publishing} onClick={() => void savePermissions(settingsPending.permissions, settingsPending.publicRoute)}>Confirm settings</button>{publishing && <AdminProgress label="Saving function settings…" />}{message && <p role={messageError ? "alert" : "status"}>{message}</p>}</AdminDialog>}
       {tab !== "editor" && message && <p role={messageError ? "alert" : "status"}>{message}</p>}
       {logError && (tab === "logs" || tab === "analytics") && <section><p role="alert">{logError}</p><button type="button" className="secondary" onClick={() => setLogRefresh(value => value + 1)}>Refresh logs</button></section>}
@@ -338,10 +339,13 @@ function FunctionDetail({ name, requestedProject }: { name: string; requestedPro
             <h3>Configured permissions <span className="muted">({permissions.length})</span></h3>
             {!permissions.length && <p className="muted">No configured permissions.</p>}
             {permissions.map(permission => <div className="function-inspector-permission" key={permission}><code>{permission}</code><button type="button" className="danger" aria-label={"Remove " + permission} disabled={publishing || validating} onClick={() => setSettingsPending({ permissions: permissions.filter(candidate => candidate !== permission), publicRoute: Boolean(draft.public) })}>Remove</button></div>)}
-            <label>Additional permissions<input value={permissionInput} disabled={publishing || validating} onChange={event => setPermissionInput(event.target.value)} placeholder="Capability names, comma-separated" /></label>
+            <label>Additional permissions<input value={permissionInput} disabled={publishing || validating} onChange={event => setPermissionInput(event.target.value)} placeholder="functions.invoke, database.published.read:test" /></label>
             <button type="button" className="secondary" disabled={publishing || validating || !functionPermissions(permissionInput).some(permission => !permissions.includes(permission))} onClick={() => setSettingsPending({ permissions: [...new Set([...permissions, ...functionPermissions(permissionInput)])], publicRoute: Boolean(draft.public) })}>Add permissions</button>
             <button type="button" className="secondary" disabled={publishing || validating || permissions.includes("functions.invoke")} onClick={() => setSettingsPending({ permissions: [...permissions, "functions.invoke"], publicRoute: Boolean(draft.public) })}>Add invoke permission</button>
-            <p className="muted">Stored permission names do not grant plugin access to sandbox source.</p>
+            <p className="muted">Published database access requires exact capability:table permissions (for example database.published.read:test), republishing, and caller/table authorization. Removing a permission revokes access immediately. Broad capability names are not publication grants.</p>
+            {databasePermissions.length > 0 && <div className="function-inspector-block"><h3>Published database scope</h3>
+              {databasePermissions.map(({ permission, status }) => <div className="function-inspector-permission" key={permission}><code>{permission}</code><span>{status === "pinned" ? "Pinned · subject to host policy" : status === "revoked" ? "Revoked in settings" : "Republish required"}</span></div>)}
+            </div>}
           </div>
         </div>}
         runner={<FunctionRunner project={project} name={name} source={draft.source} disabled={publishing || validating} onComplete={() => setLogRefresh(value => value + 1)} />}
@@ -349,7 +353,7 @@ function FunctionDetail({ name, requestedProject }: { name: string; requestedPro
       {tab === "deployments" && (
         <section className="section">
           <h2>Current publication</h2>
-          <p className="muted">The published source and method are pinned independently of the editable draft. A new publication never overwrites an existing version.</p>
+          <p className="muted">The published source, method and database scope are pinned independently of the editable draft. A new publication never overwrites an existing version.</p>
           {draft.published_at ? <div className="table-wrap"><table><tbody>
             <tr><th scope="row">Last published</th><td><time dateTime={draft.published_at}>{new Date(draft.published_at).toLocaleString()}</time></td></tr>
             <tr><th scope="row">Current saved source version</th><td>{savedVersion}</td></tr>
