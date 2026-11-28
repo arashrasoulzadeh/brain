@@ -388,6 +388,15 @@ func (s *Scheduler) run(ctx context.Context, req execution.Request, a *assignmen
 	store := s.telemetry.store
 	s.mu.Unlock()
 	s.persistTrace(store, trace)
+	if cause == nil && err == nil && req.Runtime.Kind == execution.UserFunctionRuntimeKind && result.Status == execution.Succeeded {
+		if profile,ok := execution.ReadFunctionProfile(result.Output); ok {
+			profile.CortexMeasured = true
+			profile.CortexWaitNanos = a.wait.Nanoseconds()
+			profile.CortexAssignmentNanos = trace.FinishedAt.Sub(a.started).Nanoseconds()
+			encoded := execution.AddFunctionProfile(result.Output,profile)
+			if int64(len(encoded)) <= req.Limits.OutputBytes { result.Output = encoded }
+		}
+	}
 	if cause != nil {
 		return execution.Result{}, cause
 	}

@@ -226,11 +226,14 @@ func startDevCluster(server *app.Server, httpAddress string) (*devCluster, error
 		}
 		cmd := exec.Command(binary, args...)
 		cmd.Env = []string{}
+		if runtime.GOOS == "darwin" && os.Getenv("BRAIN_DEV_WARM_FUNCTIONS") == "1" {
+			cmd.Env = append(cmd.Env, "BRAIN_DEV_WARM_GATE_DIR="+dir)
+		}
 		// Do not pass operator credentials, application storage configuration,
 		// or other Brain process environment to a Neuron.
 		// GOCOVERDIR belongs to the trusted instrumented Go process, not its
 		// sandbox. The existing OS launcher clears the sandbox environment.
-		for _, name := range []string{"PATH", "HOME", "TMPDIR", "GOCOVERDIR", "BRAIN_DEV_WARM_FUNCTIONS", "BRAIN_DEV_WARM_DRAFTS"} {
+		for _, name := range []string{"PATH", "HOME", "TMPDIR", "GOCOVERDIR", "BRAIN_DEV_WARM_FUNCTIONS", "BRAIN_DEV_WARM_DRAFTS", "BRAIN_DEV_WARM_STARTS"} {
 			if value, ok := os.LookupEnv(name); ok {
 				cmd.Env = append(cmd.Env, name+"="+value)
 			}

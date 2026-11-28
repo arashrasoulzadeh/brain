@@ -13,12 +13,14 @@ type FunctionStageHistogram struct {
 	Buckets [len(functionStageBuckets)]uint64
 }
 
-type FunctionStageHistograms [19]FunctionStageHistogram
+type FunctionStageHistograms [22]FunctionStageHistogram
 
 func (h *FunctionStageHistograms) observe(p execution.FunctionProfile, runtimeStages []execution.FunctionStage) {
 	stages := append(p.Stages(), execution.FunctionStage{Name:"process spawn",Nanos:p.ProcessSpawnNanos}, execution.FunctionStage{Name:"runtime readiness",Nanos:p.RuntimeReadinessNanos})
 	stages = append(stages, execution.FunctionLauncherStages(p, runtimeStages)...)
 	stages = append(stages, runtimeStages...)
+	if p.WarmPoolWaitNanos > 0 { stages = append(stages, execution.FunctionStage{Name:"warm pool lookup and wait",Nanos:p.WarmPoolWaitNanos}) }
+	if p.CortexMeasured { stages = append(stages, execution.FunctionStage{Name:"cortex queue wait",Nanos:p.CortexWaitNanos}, execution.FunctionStage{Name:"cortex assignment",Nanos:p.CortexAssignmentNanos}) }
 	if p.NeuronDurationNanos > 0 {
 		name := "cold neuron execution"
 		if p.Warm { name = "warm neuron execution" }

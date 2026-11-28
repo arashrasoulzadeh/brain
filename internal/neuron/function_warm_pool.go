@@ -50,6 +50,8 @@ type functionWarmPool struct {
 	mu sync.Mutex
 	entry *warmEntry
 	filling bool
+	fillingKey warmKey
+	fillDone chan struct{}
 	closed bool
 	wg sync.WaitGroup
 }
@@ -76,6 +78,25 @@ func (p *functionWarmPool) take(key warmKey) *functionSandbox {
 	return nil
 }
 
+// A matching in-flight refill can be cheaper than starting a duplicate cold
+// process. Never wait for another tenant/artifact or beyond the request deadline.
+func (p *functionWarmPool) takeOrWait(ctx context.Context,key warmKey) *functionSandbox {
+	if s := p.take(key); s != nil { return s }
+	p.mu.Lock()
+	var done chan struct{}
+	if !p.closed && p.filling && p.fillingKey == key { done = p.fillDone }
+	p.mu.Unlock()
+	if done == nil { return p.take(key) }
+	timer := time.NewTimer(75*time.Millisecond)
+	defer timer.Stop()
+	select {
+	case <-done:
+	case <-timer.C:
+	case <-ctx.Done(): return nil
+	}
+	return p.take(key)
+}
+
 func (p *functionWarmPool) refill(key warmKey, start func(context.Context)(*functionSandbox,error)) {
 	p.mu.Lock()
 	if p.closed || p.ctx.Err() != nil || p.filling || (p.entry != nil && p.entry.key == key) {
@@ -86,6 +107,8 @@ func (p *functionWarmPool) refill(key warmKey, start func(context.Context)(*func
 	p.entry = nil
 	if old != nil { old.timer.Stop() }
 	p.filling = true
+	p.fillingKey = key
+	p.fillDone = make(chan struct{})
 	p.wg.Add(1)
 	p.mu.Unlock()
 	go func() {
@@ -93,9 +116,16 @@ func (p *functionWarmPool) refill(key warmKey, start func(context.Context)(*func
 		if old != nil { old.sandbox.close() }
 		ctx,cancel := context.WithTimeout(p.ctx,15*time.Second)
 		defer cancel()
-		s,err := start(ctx)
+		var s *functionSandbox
+		release,err := acquireWarmStart(ctx)
+		if err == nil {
+			s,err = start(ctx)
+			release()
+		}
 		p.mu.Lock()
 		p.filling = false
+		close(p.fillDone)
+		p.fillDone = nil
 		if err != nil || s == nil || p.closed || p.ctx.Err() != nil {
 			p.mu.Unlock()
 			if s != nil { s.close() }

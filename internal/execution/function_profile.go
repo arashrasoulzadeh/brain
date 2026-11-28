@@ -6,6 +6,10 @@ import "encoding/json"
 // of resource enforcement. All durations use local monotonic clocks.
 type FunctionProfile struct {
 	Warm bool `json:"warm,omitempty"`
+	WarmPoolWaitNanos int64 `json:"warm_pool_wait_ns,omitempty"`
+	CortexMeasured bool `json:"cortex_measured,omitempty"`
+	CortexWaitNanos int64 `json:"cortex_wait_ns,omitempty"`
+	CortexAssignmentNanos int64 `json:"cortex_assignment_ns,omitempty"`
 	LauncherNanos int64 `json:"launcher_ns,omitempty"`
 	ArtifactValidationNanos int64 `json:"artifact_validation_ns"`
 	SandboxPreparationNanos int64 `json:"sandbox_preparation_ns"`
@@ -49,7 +53,7 @@ func ReadFunctionProfile(output json.RawMessage) (FunctionProfile, bool) {
 		return FunctionProfile{}, false
 	}
 	p := *envelope.Profile
-	for _, v := range []int64{p.ArtifactValidationNanos,p.SandboxPreparationNanos,p.SandboxStartupNanos,p.ProcessSpawnNanos,p.RuntimeReadinessNanos,p.SandboxInvocationNanos,p.SandboxStopNanos,p.FilesystemCleanupNanos,p.ArtifactFetchNanos,p.BundleOpenNanos,p.NeuronDurationNanos,p.LauncherNanos} {
+	for _, v := range []int64{p.ArtifactValidationNanos,p.SandboxPreparationNanos,p.SandboxStartupNanos,p.ProcessSpawnNanos,p.RuntimeReadinessNanos,p.SandboxInvocationNanos,p.SandboxStopNanos,p.FilesystemCleanupNanos,p.ArtifactFetchNanos,p.BundleOpenNanos,p.NeuronDurationNanos,p.LauncherNanos,p.WarmPoolWaitNanos,p.CortexWaitNanos,p.CortexAssignmentNanos} {
 		if v < 0 || v > 60_000_000_000 {
 			return FunctionProfile{}, false
 		}

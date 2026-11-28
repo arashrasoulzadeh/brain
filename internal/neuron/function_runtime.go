@@ -65,7 +65,15 @@ func (r *UserFunctionRuntime) Run(ctx context.Context, req execution.Request, fi
 	key := functionWarmKey(req)
 	var sandbox *functionSandbox
 	eligible := r.warmPool != nil && (operation == "functions.call" || (operation == "functions.invoke" && r.warmDrafts))
-	if eligible { sandbox = r.warmPool.take(key) }
+	if eligible {
+		poolStarted := time.Now()
+		sandbox = r.warmPool.takeOrWait(ctx,key)
+		profile.WarmPoolWaitNanos = time.Since(poolStarted).Nanoseconds()
+	}
+	if err := ctx.Err(); err != nil {
+		if sandbox != nil { sandbox.close() }
+		return execution.Result{},err
+	}
 	profile.Warm = sandbox != nil
 	if eligible {
 		defer func(){

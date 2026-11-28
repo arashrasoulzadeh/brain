@@ -63,6 +63,9 @@ func (t *executionTelemetry) finish(req execution.Request, a *assignment, result
 	}
 	if outcome == "succeeded" && req.Runtime.Kind == execution.UserFunctionRuntimeKind {
 		if profile, ok := execution.ReadFunctionProfile(result.Output); ok {
+			profile.CortexMeasured = true
+			profile.CortexWaitNanos = a.wait.Nanoseconds()
+			profile.CortexAssignmentNanos = now.Sub(a.started).Nanoseconds()
 			t.functionStages.observe(profile, execution.FunctionRuntimeStages(result.Output))
 		}
 	}
