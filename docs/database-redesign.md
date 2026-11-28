@@ -35,6 +35,16 @@ All routes are operator-only. They use the normal project-first HTTP contract, w
 - Changes: list durable insert/update/delete metadata for a table. This is inspection/history, not a reliable consumer checkpoint; PostgreSQL sequences are not commit-order cursors.
 - Bigint and decimal use lossless strings; UUID uses a string; binary uses base64. JSON values and result sets are bounded.
 
+## Bounded legacy snapshot import
+
+Take and verify an independent SQLite backup. Stop every legacy writer before invoking this offline command; it cannot atomically lock both database engines. Create a separate managed target table with non-null `legacy_index` (bigint), `legacy_payload` (string), and `legacy_sha256` (string) fields. Add native columns matching the source fields and desired types. Original IDs and the exact original row JSON remain in `legacy_payload`; native record IDs are deterministic UUIDs scoped to the source project, table and row index.
+
+```sh
+BRAIN_DATABASE_IMPORT_OFFLINE=1 brain database-import-snapshot PROJECT_ID SOURCE_TABLE TARGET_TABLE
+```
+
+The importer uses a single PostgreSQL transaction, locks the target, rejects changed/conflicting records and unrelated target rows, verifies the final row count, and rechecks the source snapshot digest before commit. Rerunning an unchanged snapshot is safe while the imported target has not been edited. It leaves SQLite unchanged. Limits: 1,000 rows, 4 MiB source snapshot, 64 KiB per original row, 30-second transaction. Larger tables require a future resumable import. Do not cut over until integration and backup/restore gates pass.
+
 ## Verification
 
 Ordinary local tests do not require Docker or PostgreSQL:
@@ -56,4 +66,4 @@ The dedicated database CI workflow runs the real PostgreSQL test. Release gates 
 
 ## Remaining release blockers
 
-The implementation is a release candidate, not an automatic migration. Existing SQLite snapshots are untouched. Remaining work includes migration of existing rows with stable IDs and rollback; published user/server exposure and ownership policies; advanced guided schema migrations, indexes and relationships; verified schema/grant fingerprint drift detection; outbox leasing, retention, delivery to subscriptions/functions and old/new ownership scopes; a dedicated spreadsheet-like admin workspace; generated client SDK integration and compatibility; capacity measurement and production PostgreSQL deployment/restore rehearsal. Until these are verified, do not disable Tables or claim the database redesign complete.
+The implementation is a release candidate, not an automatic migration. Existing SQLite snapshots are untouched. Remaining work includes verifying the bounded import, implementing resumable large-table migration and rehearsing rollback; published user/server exposure and ownership policies; advanced guided schema migrations, indexes and relationships; verified schema/grant fingerprint drift detection; outbox leasing, retention, delivery to subscriptions/functions and old/new ownership scopes; a dedicated spreadsheet-like admin workspace; generated client SDK integration and compatibility; capacity measurement and production PostgreSQL deployment/restore rehearsal. Until these are verified, do not disable Tables or claim the database redesign complete.

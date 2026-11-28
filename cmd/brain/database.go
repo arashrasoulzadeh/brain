@@ -16,6 +16,9 @@ import (
 )
 
 func databaseCommand(args []string) error {
+	if len(args) > 0 && args[0] == "database-import-snapshot" {
+		return importLegacyDatabase(args)
+	}
 	if len(args) < 2 || (args[0] != "database-provision" && args[0] != "database-schema-plan" && args[0] != "database-create-table") {
 		return errors.New("usage: brain database-provision PROJECT | database-schema-plan PROJECT FILE | database-create-table PROJECT FILE")
 	}
