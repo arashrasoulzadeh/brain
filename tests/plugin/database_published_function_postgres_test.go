@@ -186,7 +186,9 @@ func TestDatabasePublishedFunctionPostgres(t *testing.T) {
 	operation := "database.records.list"
 	payload := json.RawMessage(`{"table":"public_items"}`)
 	failAfterStage := false
+	revokeAfterRead := false
 	var seen json.RawMessage
+	actor := operator.Actor{Kind: operator.ActorOperator, ID: "root"}
 	executor := publishedDatabaseExecutor(func(ctx context.Context, req execution.Request) (execution.Result, error) {
 		handler := execution.HostHandler(ctx)
 		if handler == nil || req.ProjectID != projectID || req.Auth.OriginalCaller != req.Auth.Caller {
@@ -197,6 +199,11 @@ func TestDatabasePublishedFunctionPostgres(t *testing.T) {
 			return execution.Result{}, err
 		}
 		seen = raw
+		if revokeAfterRead {
+			if err := service.UpdateFunctionPermissions(actor, projectID, "sample", nil, true); err != nil {
+				t.Fatal(err)
+			}
+		}
 		if failAfterStage {
 			return execution.Result{ID: req.ID, WorkerID: "test", Status: execution.Failed, Error: &execution.Failure{Code: "function_error"}}, nil
 		}
@@ -206,20 +213,19 @@ func TestDatabasePublishedFunctionPostgres(t *testing.T) {
 	if err := service.BindFunctionExecution(catalog, executor, execution.Runtime{Kind: execution.UserFunctionRuntimeKind, Profile: "test"}); err != nil {
 		t.Fatal(err)
 	}
-	actor := operator.Actor{Kind: operator.ActorOperator, ID: "root"}
-	const source = "export const config = { method: 'GET' }; export default () => []"
+	const source = "export const config = { method: 'POST' }; export default () => []"
 	permissions := []string{"database.published.read:public_items", "database.published.read:items", "database.published.insert:items"}
-	if _, err := service.CreateFunctionDraftWithSettings(actor, projectID, "sample", source, 1, false, permissions, "GET"); err != nil {
+	if _, err := service.CreateFunctionDraftWithSettings(actor, projectID, "sample", source, 1, false, permissions, "POST"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.PublishFunction(actor, projectID, "sample", "GET"); err != nil {
+	if _, err := service.PublishFunction(actor, projectID, "sample", "POST"); err != nil {
 		t.Fatal(err)
 	}
 	public := func() (map[string]any, error) {
-		return service.PublicInvokeFunctionContext(ctx, projectID, "sample", "GET", nil)
+		return service.PublicInvokeFunctionContext(ctx, projectID, "sample", "POST", nil)
 	}
 	user := func() (map[string]any, error) {
-		return service.PublicInvokeFunctionWithSessionContext(ctx, projectID, "sample", "GET", nil, "valid-session")
+		return service.PublicInvokeFunctionWithSessionContext(ctx, projectID, "sample", "POST", nil, "valid-session")
 	}
 	assertRows := func(want int) {
 		t.Helper()
@@ -272,9 +278,11 @@ func TestDatabasePublishedFunctionPostgres(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertRows(1)
-	if err := service.UpdateFunctionPermissions(actor, projectID, "sample", nil, true); err != nil {
-		t.Fatal(err)
+	revokeAfterRead = true
+	if _, err := user(); err == nil {
+		t.Fatal("data returned after a permission was revoked during execution")
 	}
+	revokeAfterRead = false
 	if _, err := user(); err == nil {
 		t.Fatal("revoked published permission admitted")
 	}
