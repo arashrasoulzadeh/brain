@@ -15,3 +15,23 @@ Published reads require a reviewed `read_exposure` migration, an exact table ins
 Owner publications may opt into separately reviewed insert/update/delete permissions via the migration's `writes` metadata. The user routes require the separate default-denied `publishedWrites` config, exact table grant, live session and matching actor rule. Clients may not set ownership, record identity on insert or managed metadata; versions and idempotency keys are mandatory for update/delete. Keep this gate disabled pending real PostgreSQL and full broker integration verification. Foreign-key and non-primary unique-key tables are not supported for owner writes yet.
 
 The default-denied `observationDelivery` configuration permits the existing observation scheduler to relay only leased, fingerprint-verified change notifications to authorized table-scoped observers. It requires the exact database.changes.read installation table grant and the host Access Management rule for database.changes.list. No row contents, IDs or ownership values are included. Keep delivery disabled: receipt cleanup, application-user subscriptions and complete integration checks are pending. See the [database rollout guide](../database-redesign.md).
+
+## Example payloads
+
+For the operator route `POST /{project}/database/records/list`, use an operator session and a structured request body:
+
+```json
+{"table":"items","columns":["id","name","amount"],"filters":[{"column":"amount","operator":"gte","value":"10.00"}],"order_by":[{"column":"amount","direction":"desc"}],"limit":25}
+```
+
+For `POST /{project}/database/records/insert`, use a distinct idempotency key for each new logical mutation and reuse the same key and payload on retry:
+
+```json
+{"table":"items","fields":{"name":"Sample","amount":"12.50"},"idempotency_key":"example-insert-1"}
+```
+
+The example assumes an operator-authorized managed table with the named columns. Published user routes require an end-user session and a separately reviewed publication; never use an operator session in a client.
+
+## Limitations
+
+This is a release candidate. Keep `publishedReads`, `publishedWrites`, `functionWrites`, `observationDelivery`, `publishedSubscriptions` and native outbox delivery disabled until their respective integration gates pass. Authenticated watches currently support session-bound invalidation polling, not automatic WebSocket delivery. Server credentials, relationship-aware owner writes, destructive migrations, end-to-end function triggers, full client parity and production recovery remain open. Preserve original SQLite snapshots and the control-plane store; do not retire Tables until migration integrity and rollback have been verified.

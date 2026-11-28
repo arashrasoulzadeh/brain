@@ -154,7 +154,9 @@ func (r *Registry) authorizeDurableHostObservationLocked(request WorkerRequest, 
 		return ErrInvalidWorkerRequest
 	}
 	if source.PluginID == "database" && event.Event == databaseObservationEvent {
-		var invalidation struct { Table string `json:"table"` }
+		var invalidation struct {
+			Table string `json:"table"`
+		}
 		if json.Unmarshal(event.Payload, &invalidation) != nil {
 			return ErrInvalidWorkerRequest
 		}

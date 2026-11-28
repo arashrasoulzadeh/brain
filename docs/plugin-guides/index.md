@@ -7,6 +7,7 @@ Every registered manifest and the separate source-free example have dedicated us
 - [Arena](arena.md) — Cooperative match runtime.
 - [Authentication](auth.md) — Project accounts and sessions.
 - [Dashboard](dashboard.md) — Host-only operator control plane.
+- [Relational Database](database.md) — Gated PostgreSQL records, schema and publication.
 - [Files](files.md) — Scoped content and metadata.
 - [Functions](functions.md) — Function authoring and invocation.
 - [Games](games.md) — Game-specific rules.

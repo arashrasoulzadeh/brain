@@ -6,7 +6,7 @@ import "slices"
 // not lifetime counters or live process utilization. Zero resource measurements
 // are unreported; sample counts distinguish missing measurements from zeroes.
 type NeuronPerformance struct {
-	ID                                                         string
+	ID                                                          string
 	Completed, Succeeded, Failed, Cancelled, Lost               int
 	AverageWaitMillis, AverageDurationMillis, P95DurationMillis float64
 	CPUSamples, MemorySamples                                   int

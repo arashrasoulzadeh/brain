@@ -40,11 +40,19 @@ jobs:
         with:
           go-version-file: go.mod
       - name: Check database source formatting
-        run: test -z "$(gofmt -l internal/database tests/database cmd/brain/database.go internal/plugin/relational_storage.go)"
+        run: |
+          unformatted="$(gofmt -l internal/database tests/database cmd/brain/database.go internal/plugin/relational_storage.go)"
+          if [ -n "$unformatted" ]; then
+            printf '%s\n' "$unformatted"
+            gofmt -d internal/database tests/database cmd/brain/database.go internal/plugin/relational_storage.go
+            exit 1
+          fi
       - name: Test native PostgreSQL
         run: go test -count=1 -v ./tests/database
       - name: Compile host integration
         run: go test ./internal/plugin ./cmd/brain -run '^$'
+      - name: Verify database broker and durable observation contracts
+        run: go test -count=1 -v ./tests/plugin -run 'Test(Database|PublishedDatabase|FunctionTransaction|DurableHostObservation|ObservationHandoff)'
       - name: Validate manifest-generated SDK
         run: go test ./cmd/manifest-sdk
   typescript:

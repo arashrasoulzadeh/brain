@@ -20,18 +20,18 @@ const maxObservationDeliveries = 32
 var eventIdentifier = regexp.MustCompile(`^[a-zA-Z][a-zA-Z0-9_.-]{0,63}$`)
 
 type EventSpec struct {
-	Name   string            `yaml:"name" json:"name"`
-	Fields map[string]string `yaml:"fields" json:"fields"`
-	Source string            `yaml:"source,omitempty" json:"source,omitempty"`
-	ResourceField string    `yaml:"resource_field,omitempty" json:"resource_field,omitempty"`
+	Name          string            `yaml:"name" json:"name"`
+	Fields        map[string]string `yaml:"fields" json:"fields"`
+	Source        string            `yaml:"source,omitempty" json:"source,omitempty"`
+	ResourceField string            `yaml:"resource_field,omitempty" json:"resource_field,omitempty"`
 }
 
 type ObserverSpec struct {
-	Plugin     string `yaml:"plugin"`
-	Event      string `yaml:"event"`
-	Function   string `yaml:"function"`
-	Capability string `yaml:"capability"`
-	Persist    bool   `yaml:"persist,omitempty"`
+	Plugin        string `yaml:"plugin"`
+	Event         string `yaml:"event"`
+	Function      string `yaml:"function"`
+	Capability    string `yaml:"capability"`
+	Persist       bool   `yaml:"persist,omitempty"`
 	ResourceField string `yaml:"resource_field,omitempty" json:",omitempty"`
 }
 

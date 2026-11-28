@@ -52,9 +52,9 @@ func (p relationalStoragePlanner) prepareDatabaseWatch(request WorkerRequest) (W
 			return ErrInvalidWorkerRequest
 		}
 		var approval struct {
-			Approved bool `json:"approved"`
+			Approved  bool   `json:"approved"`
 			Operation string `json:"operation"`
-			Table string `json:"table"`
+			Table     string `json:"table"`
 		}
 		if json.Unmarshal(response.Payload, &approval) != nil || !approval.Approved || approval.Operation != request.Operation || approval.Table != command.Table {
 			return ErrInvalidWorkerRequest

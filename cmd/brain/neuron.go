@@ -107,7 +107,9 @@ func neuronConnect(args []string) error {
 			}
 		}
 		err = synapse.RunNeuron(ctx, *address, tlsConfig, cfg)
-		if functionRuntime != nil { functionRuntime.CloseWarmPool() }
+		if functionRuntime != nil {
+			functionRuntime.CloseWarmPool()
+		}
 		if ctx.Err() != nil {
 			return nil
 		}

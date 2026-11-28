@@ -14,7 +14,7 @@ import (
 
 type UserFunctionRuntime struct {
 	*TypeScriptRuntime
-	warmPool *functionWarmPool
+	warmPool   *functionWarmPool
 	warmDrafts bool
 }
 
@@ -67,35 +67,46 @@ func (r *UserFunctionRuntime) Run(ctx context.Context, req execution.Request, fi
 	eligible := r.warmPool != nil && (operation == "functions.call" || (operation == "functions.invoke" && r.warmDrafts))
 	if eligible {
 		poolStarted := time.Now()
-		sandbox = r.warmPool.takeOrWait(ctx,key)
+		sandbox = r.warmPool.takeOrWait(ctx, key)
 		profile.WarmPoolWaitNanos = time.Since(poolStarted).Nanoseconds()
 	}
 	if err := ctx.Err(); err != nil {
-		if sandbox != nil { sandbox.close() }
-		return execution.Result{},err
+		if sandbox != nil {
+			sandbox.close()
+		}
+		return execution.Result{}, err
 	}
 	profile.Warm = sandbox != nil
 	if eligible {
-		defer func(){
-			if runErr != nil || out.Status != execution.Succeeded || ctx.Err() != nil { return }
+		defer func() {
+			if runErr != nil || out.Status != execution.Succeeded || ctx.Err() != nil {
+				return
+			}
 			// Only source and artifact identity are captured; never invocation
 			// payload, caller credentials, host call handlers or request context.
-			source := append([]byte(nil),files[0].Data...)
-			seed := execution.Request{Artifact:req.Artifact,ProjectID:req.ProjectID}
-			r.warmPool.refill(key,func(ctx context.Context)(*functionSandbox,error){
-				s,err := r.prepareFunctionSandbox(seed,source)
-				if err != nil { return nil,err }
-				if err = s.worker.StartContext(ctx); err != nil { s.close(); return nil,err }
-				return s,nil
+			source := append([]byte(nil), files[0].Data...)
+			seed := execution.Request{Artifact: req.Artifact, ProjectID: req.ProjectID}
+			r.warmPool.refill(key, func(ctx context.Context) (*functionSandbox, error) {
+				s, err := r.prepareFunctionSandbox(seed, source)
+				if err != nil {
+					return nil, err
+				}
+				if err = s.worker.StartContext(ctx); err != nil {
+					s.close()
+					return nil, err
+				}
+				return s, nil
 			})
 		}()
 	}
 	if sandbox == nil {
-		sandbox,err = r.prepareFunctionSandbox(req,files[0].Data)
-		if err != nil { return execution.Result{},err }
+		sandbox, err = r.prepareFunctionSandbox(req, files[0].Data)
+		if err != nil {
+			return execution.Result{}, err
+		}
 	}
 	worker := sandbox.worker
-	defer func(){
+	defer func() {
 		cleanupStarted := time.Now()
 		_ = os.RemoveAll(sandbox.dir)
 		profile.FilesystemCleanupNanos = time.Since(cleanupStarted).Nanoseconds()
@@ -103,16 +114,20 @@ func (r *UserFunctionRuntime) Run(ctx context.Context, req execution.Request, fi
 	profile.SandboxPreparationNanos = time.Since(prepareStarted).Nanoseconds()
 	if !profile.Warm {
 		startupStarted := time.Now()
-		if err := worker.StartContext(ctx); err != nil { return execution.Result{},err }
+		if err := worker.StartContext(ctx); err != nil {
+			return execution.Result{}, err
+		}
 		profile.SandboxStartupNanos = time.Since(startupStarted).Nanoseconds()
-		profile.ProcessSpawnNanos,profile.RuntimeReadinessNanos = worker.StartupTiming()
+		profile.ProcessSpawnNanos, profile.RuntimeReadinessNanos = worker.StartupTiming()
 		profile.LauncherNanos = worker.LauncherTiming()
 	}
-	defer func(){
+	defer func() {
 		stopStarted := time.Now()
 		_ = worker.Stop()
 		profile.SandboxStopNanos = time.Since(stopStarted).Nanoseconds()
-		if runErr == nil { out.Usage = worker.ProcessUsage() }
+		if runErr == nil {
+			out.Usage = worker.ProcessUsage()
+		}
 	}()
 	invocation := plugin.WorkerRequest{Protocol: 1, ProjectID: req.ProjectID, Project: &plugin.ProjectSnapshot{ID: req.ProjectID, Active: true}, PluginID: "functions", Version: req.Artifact.Version, Operation: operation, Payload: req.Input, HostContext: &plugin.InvocationContext{InvocationID: req.ID, ProjectVerified: true, Auth: plugin.InvocationAuth{Actor: actor, Caller: actor, Permissions: []plugin.InvocationPermission{{Capability: operation, Operation: operation, Resource: req.Auth.Resource}}}}}
 	var result plugin.WorkerResponse

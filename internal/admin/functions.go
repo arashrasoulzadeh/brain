@@ -46,25 +46,25 @@ type FunctionDraft struct {
 	CreatedAt         time.Time                   `json:"created_at"`
 }
 type FunctionLog struct {
-	ProjectID  string            `json:"project_id"`
-	Name       string            `json:"name"`
-	Status     string            `json:"status"`
-	DurationMs int64             `json:"duration_ms"`
-	DurationNanos int64 `json:"duration_ns,omitempty"`
-	Message    string            `json:"message,omitempty"`
-	CreatedAt  time.Time         `json:"created_at"`
-	Steps      []FunctionLogStep `json:"steps,omitempty"`
-	Error      string            `json:"error,omitempty"`
-	RequestID  string            `json:"request_id"`
+	ProjectID     string            `json:"project_id"`
+	Name          string            `json:"name"`
+	Status        string            `json:"status"`
+	DurationMs    int64             `json:"duration_ms"`
+	DurationNanos int64             `json:"duration_ns,omitempty"`
+	Message       string            `json:"message,omitempty"`
+	CreatedAt     time.Time         `json:"created_at"`
+	Steps         []FunctionLogStep `json:"steps,omitempty"`
+	Error         string            `json:"error,omitempty"`
+	RequestID     string            `json:"request_id"`
 }
 type FunctionLogStep struct {
-	Name       string `json:"name"`
-	Status     string `json:"status"`
-	DurationMs int64  `json:"duration_ms"`
-	DurationNanos int64 `json:"duration_ns,omitempty"`
-	Parent string `json:"parent,omitempty"`
-	Reason     string `json:"reason,omitempty"`
-	Error      string `json:"error,omitempty"`
+	Name          string `json:"name"`
+	Status        string `json:"status"`
+	DurationMs    int64  `json:"duration_ms"`
+	DurationNanos int64  `json:"duration_ns,omitempty"`
+	Parent        string `json:"parent,omitempty"`
+	Reason        string `json:"reason,omitempty"`
+	Error         string `json:"error,omitempty"`
 }
 
 var functionDrafts = struct {
@@ -73,6 +73,7 @@ var functionDrafts = struct {
 }{items: make(map[string]FunctionDraft)}
 
 const functionDraftsPath = ".local/function-drafts.json"
+
 func (s *LifecycleService) authorizeFunction(actor operator.Actor, projectID, operation, name string) error {
 	if s.registry == nil {
 		return nil
@@ -84,11 +85,15 @@ func (s *LifecycleService) ListFunctionLogs(actor operator.Actor, projectID, nam
 	if actor.Kind != operator.ActorOperator || strings.TrimSpace(projectID) == "" {
 		return nil, ErrFunctionDraftInvalid
 	}
-	items,err := readFunctionLogs(projectID,name)
-	if err != nil { return nil,err }
-	result := make([]FunctionLog,0,len(items))
-	for _,item := range items {
-		if s.authorizeFunction(actor,projectID,"functions.logs",item.Name) == nil { result = append(result,item) }
+	items, err := readFunctionLogs(projectID, name)
+	if err != nil {
+		return nil, err
+	}
+	result := make([]FunctionLog, 0, len(items))
+	for _, item := range items {
+		if s.authorizeFunction(actor, projectID, "functions.logs", item.Name) == nil {
+			result = append(result, item)
+		}
 	}
 	return result, nil
 }
@@ -447,7 +452,7 @@ func (s *LifecycleService) runFunctionDraft(ctx context.Context, actor operator.
 		steps = append(steps, step)
 	}
 	writeLog := func(status, message string) {
-		elapsedMs,elapsedNs := functionLogElapsed(started)
+		elapsedMs, elapsedNs := functionLogElapsed(started)
 		entry := FunctionLog{ProjectID: projectID, Name: name, Status: status, Message: message, DurationMs: elapsedMs, DurationNanos: elapsedNs, CreatedAt: time.Now().UTC(), Steps: steps, RequestID: requestID}
 		if status == "failed" {
 			entry.Error = message
@@ -618,15 +623,17 @@ process.stdout.write(JSON.stringify({result:result??null,timings:{compile_ms:com
 	}
 	if profile, ok := execution.ReadFunctionProfile(output); ok && s.functionExecution != nil {
 		neuronParent := "sandbox execution"
-		if profile.CortexMeasured { neuronParent = "cortex assignment" }
+		if profile.CortexMeasured {
+			neuronParent = "cortex assignment"
+		}
 		for _, stage := range profile.Stages() {
 			steps = append(steps, FunctionLogStep{Name: stage.Name, Status: "success", DurationMs: stage.Nanos / 1e6, DurationNanos: stage.Nanos, Parent: neuronParent, Reason: "measured on the Neuron"})
 		}
 		if profile.CortexMeasured {
-			steps = append(steps, FunctionLogStep{Name:"cortex queue wait",Status:"success",Parent:"sandbox execution",DurationMs:profile.CortexWaitNanos/1e6,DurationNanos:profile.CortexWaitNanos,Reason:"scheduler admission and capacity wait"}, FunctionLogStep{Name:"cortex assignment",Status:"success",Parent:"sandbox execution",DurationMs:profile.CortexAssignmentNanos/1e6,DurationNanos:profile.CortexAssignmentNanos,Reason:"inclusive assignment duration, contains Neuron stages"})
+			steps = append(steps, FunctionLogStep{Name: "cortex queue wait", Status: "success", Parent: "sandbox execution", DurationMs: profile.CortexWaitNanos / 1e6, DurationNanos: profile.CortexWaitNanos, Reason: "scheduler admission and capacity wait"}, FunctionLogStep{Name: "cortex assignment", Status: "success", Parent: "sandbox execution", DurationMs: profile.CortexAssignmentNanos / 1e6, DurationNanos: profile.CortexAssignmentNanos, Reason: "inclusive assignment duration, contains Neuron stages"})
 		}
 		if profile.WarmPoolWaitNanos > 0 {
-			steps = append(steps, FunctionLogStep{Name:"warm pool lookup and wait",Status:"success",Parent:"sandbox preparation",DurationMs:profile.WarmPoolWaitNanos/1e6,DurationNanos:profile.WarmPoolWaitNanos,Reason:"bounded wait for matching in-flight refill"})
+			steps = append(steps, FunctionLogStep{Name: "warm pool lookup and wait", Status: "success", Parent: "sandbox preparation", DurationMs: profile.WarmPoolWaitNanos / 1e6, DurationNanos: profile.WarmPoolWaitNanos, Reason: "bounded wait for matching in-flight refill"})
 		}
 		if profile.Warm {
 			steps = append(steps, FunctionLogStep{Name: "warm sandbox hit", Status: "success", Parent: neuronParent, Reason: "single-use sandbox prepared before this request"})
@@ -636,9 +643,13 @@ process.stdout.write(JSON.stringify({result:result??null,timings:{compile_ms:com
 			steps = append(steps, FunctionLogStep{Name: stage.Name, Status: "success", DurationMs: stage.Nanos / 1e6, DurationNanos: stage.Nanos, Parent: "runtime readiness", Reason: "host-observed launcher boundary; remainder includes Seatbelt, executable loading and scheduling"})
 		}
 		for _, stage := range runtimeStages {
-			if profile.Warm && stage.Name != "VM setup" { continue }
+			if profile.Warm && stage.Name != "VM setup" {
+				continue
+			}
 			parent := "runtime readiness"
-			if stage.Name == "VM setup" { parent = "sandbox invocation" }
+			if stage.Name == "VM setup" {
+				parent = "sandbox invocation"
+			}
 			steps = append(steps, FunctionLogStep{Name: stage.Name, Status: "success", DurationMs: stage.Nanos / 1e6, DurationNanos: stage.Nanos, Parent: parent, Reason: "measured inside the function worker"})
 		}
 		steps = append(steps,
@@ -647,9 +658,9 @@ process.stdout.write(JSON.stringify({result:result??null,timings:{compile_ms:com
 		)
 	}
 	steps = append(steps,
-		FunctionLogStep{Name: "sandbox compile", Status: "success", Reason: "module compiled inside the sandbox", DurationMs: int64(envelope.Timings.CompileMs), DurationNanos: int64(envelope.Timings.CompileMs*1e6), Parent: "sandbox invocation"},
-		FunctionLogStep{Name: "sandbox evaluate", Status: "success", Reason: "module evaluated inside the sandbox", DurationMs: int64(envelope.Timings.EvaluateMs), DurationNanos: int64(envelope.Timings.EvaluateMs*1e6), Parent: "sandbox invocation"},
-		FunctionLogStep{Name: "handler execution", Status: "success", Reason: "default handler completed inside the sandbox", DurationMs: int64(envelope.Timings.InvokeMs), DurationNanos: int64(envelope.Timings.InvokeMs*1e6), Parent: "sandbox invocation"},
+		FunctionLogStep{Name: "sandbox compile", Status: "success", Reason: "module compiled inside the sandbox", DurationMs: int64(envelope.Timings.CompileMs), DurationNanos: int64(envelope.Timings.CompileMs * 1e6), Parent: "sandbox invocation"},
+		FunctionLogStep{Name: "sandbox evaluate", Status: "success", Reason: "module evaluated inside the sandbox", DurationMs: int64(envelope.Timings.EvaluateMs), DurationNanos: int64(envelope.Timings.EvaluateMs * 1e6), Parent: "sandbox invocation"},
+		FunctionLogStep{Name: "handler execution", Status: "success", Reason: "default handler completed inside the sandbox", DurationMs: int64(envelope.Timings.InvokeMs), DurationNanos: int64(envelope.Timings.InvokeMs * 1e6), Parent: "sandbox invocation"},
 	)
 	result := any(nil)
 	if err := json.Unmarshal(envelope.Result, &result); err != nil {
