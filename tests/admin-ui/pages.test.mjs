@@ -142,7 +142,7 @@ test("Neuron console preserves scoped legacy startup recovery", async () => {
   assert.match(text(), /Worker started/);
   assert.match(text(), /Worker ready/);
   await click(button("Close"));
-  assert.ok(button("Refresh workers"));
+  assert.ok(button("Refresh Neurons"));
   assert.ok(![...document.querySelectorAll("button")].some(node => node.textContent === "Start worker"));
   assert.deepEqual(calls.at(-1), { auth: "Bearer fixture-token", body: { operation: "plugin.worker.start", project_id: "dev", plugin_id: "rooms", version: "1" } });
 });
