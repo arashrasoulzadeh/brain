@@ -31,3 +31,12 @@ func TestFunctionProfileRoundTrip(t *testing.T) {
 		if _, ok := execution.ReadFunctionProfile(execution.AddFunctionProfile(raw,p)); ok { t.Fatal("invalid duration accepted") }
 	}
 }
+
+func TestLauncherStageRemainder(t *testing.T) {
+	p := execution.FunctionProfile{RuntimeReadinessNanos:100000000,LauncherNanos:10000000}
+	runtime := execution.FunctionRuntimeStages(json.RawMessage(`{"timings":{"node_entry_ms":20,"descriptor_ms":1,"source_ms":2,"helper_ms":3,"vm_setup_ms":50}}`))
+	stages := execution.FunctionLauncherStages(p,runtime)
+	if len(stages)!=2 || stages[0].Nanos!=10000000 || stages[1].Nanos!=64000000 { t.Fatalf("unexpected partition: %+v", stages) }
+	p.Warm = true
+	if got := execution.FunctionLauncherStages(p,runtime); len(got)!=0 { t.Fatal("warm execution reported cold startup") }
+}

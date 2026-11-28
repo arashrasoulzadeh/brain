@@ -16,9 +16,15 @@ import (
 // Only one idle or starting process is retained per Neuron.
 const warmSandboxTTL = 30 * time.Second
 
+// Function artifacts are registered transiently using the invocation ID.
+// The stable identity is the authorized project/resource and verified bytes,
+// not that one-use catalog ID.
 type warmKey struct {
-	artifact execution.Artifact
-	resource string
+	project, resource, version, digest, operation string
+}
+
+func functionWarmKey(req execution.Request) warmKey {
+	return warmKey{req.ProjectID, req.Auth.Resource, req.Artifact.Version, req.Artifact.Digest, req.Artifact.Entrypoint}
 }
 
 type functionSandbox struct {
@@ -90,7 +96,7 @@ func (p *functionWarmPool) refill(key warmKey, start func(context.Context)(*func
 		s,err := start(ctx)
 		p.mu.Lock()
 		p.filling = false
-		if err != nil || p.closed || p.ctx.Err() != nil {
+		if err != nil || s == nil || p.closed || p.ctx.Err() != nil {
 			p.mu.Unlock()
 			if s != nil { s.close() }
 			return

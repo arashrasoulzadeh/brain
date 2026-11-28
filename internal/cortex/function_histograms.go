@@ -13,12 +13,17 @@ type FunctionStageHistogram struct {
 	Buckets [len(functionStageBuckets)]uint64
 }
 
-type FunctionStageHistograms [17]FunctionStageHistogram
+type FunctionStageHistograms [19]FunctionStageHistogram
 
 func (h *FunctionStageHistograms) observe(p execution.FunctionProfile, runtimeStages []execution.FunctionStage) {
 	stages := append(p.Stages(), execution.FunctionStage{Name:"process spawn",Nanos:p.ProcessSpawnNanos}, execution.FunctionStage{Name:"runtime readiness",Nanos:p.RuntimeReadinessNanos})
 	stages = append(stages, execution.FunctionLauncherStages(p, runtimeStages)...)
 	stages = append(stages, runtimeStages...)
+	if p.NeuronDurationNanos > 0 {
+		name := "cold neuron execution"
+		if p.Warm { name = "warm neuron execution" }
+		stages = append(stages, execution.FunctionStage{Name:name,Nanos:p.NeuronDurationNanos})
+	}
 	for _, stage := range stages {
 		if p.Warm && (stage.Name == "sandbox startup" || stage.Name == "process spawn" || stage.Name == "runtime readiness" || stage.Name == "node initialization" || stage.Name == "descriptor loading" || stage.Name == "source loading" || stage.Name == "SDK helper loading") { continue }
 		var v *FunctionStageHistogram

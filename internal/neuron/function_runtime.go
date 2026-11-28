@@ -61,7 +61,7 @@ func (r *UserFunctionRuntime) Run(ctx context.Context, req execution.Request, fi
 			out.Output = execution.AddFunctionProfile(out.Output, profile)
 		}
 	}()
-	key := warmKey{artifact:req.Artifact,resource:req.Auth.Resource}
+	key := functionWarmKey(req)
 	var sandbox *functionSandbox
 	eligible := r.warmPool != nil && operation == "functions.call"
 	if eligible { sandbox = r.warmPool.take(key) }
