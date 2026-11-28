@@ -139,3 +139,52 @@ func TestArtifactPinBindingMustPrecedeRegistration(t *testing.T) {
 		t.Fatal("bound a store after unpersisted registrations")
 	}
 }
+
+func TestDevelopmentArtifactPinsPreserveReleasedAndProjectPins(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "brain.sqlite")
+	storage, released := openPinnedCatalog(t, path)
+	original := artifactRegistration(t, "", "1.0.0", "export const original = true")
+	changed := artifactRegistration(t, "", "1.0.0", "export const changed = true")
+	project := artifactRegistration(t, "project-a", "1.0.0", "export const original = true")
+	changedProject := artifactRegistration(t, "project-a", "1.0.0", "export const changed = true")
+	for _, reg := range []execution.Registration{original, project} {
+		if err := released.Register(reg); err != nil {
+			t.Fatal(err)
+		}
+	}
+	newDevelopment := func() *execution.Catalog {
+		t.Helper()
+		catalog, err := execution.NewCatalog(16, 1<<20)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := storage.BindDevelopmentArtifactPins(catalog); err != nil {
+			t.Fatal(err)
+		}
+		return catalog
+	}
+	first := newDevelopment()
+	if err := first.Register(original); err != nil {
+		t.Fatal(err)
+	}
+	if err := first.Register(changed); !errors.Is(err, execution.ErrArtifactConflict) {
+		t.Fatalf("changed shared artifact accepted within a generation: %v", err)
+	}
+	second := newDevelopment()
+	if err := second.Register(changed); err != nil {
+		t.Fatalf("trusted checkout could not reload in a fresh generation: %v", err)
+	}
+	if err := second.Register(changedProject); !errors.Is(err, execution.ErrArtifactConflict) {
+		t.Fatalf("development replaced a project pin: %v", err)
+	}
+	if err := second.Register(project); err != nil {
+		t.Fatalf("existing project artifact rejected: %v", err)
+	}
+	_, restored := openPinnedCatalog(t, path)
+	if err := restored.Register(changed); !errors.Is(err, execution.ErrArtifactConflict) {
+		t.Fatalf("development overwrote a release pin: %v", err)
+	}
+	if err := restored.Register(original); err != nil {
+		t.Fatalf("original release pin was lost: %v", err)
+	}
+}
