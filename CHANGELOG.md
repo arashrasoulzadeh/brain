@@ -3,6 +3,18 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `a9605805` — 2026-11-28 16:12:49 +0330 — Test profiling bounds, compatibility and user payload preservation
+  Files: tests/execution/function_profile_test.go
+- `1467fe7e` — 2026-11-28 16:12:39 +0330 — Expose Node startup measurements in execution logs and Prometheus histograms
+  Files: internal/cortex/telemetry.go
+- `4c03760d` — 2026-11-28 16:12:37 +0330 — Expose Node startup measurements in execution logs and Prometheus histograms
+  Files: internal/cortex/function_histograms.go
+- `33b4a000` — 2026-11-28 16:12:34 +0330 — Expose Node startup measurements in execution logs and Prometheus histograms
+  Files: internal/admin/functions.go
+- `c7a7a1fb` — 2026-11-28 16:12:21 +0330 — Decode bounded optional Node startup stage measurements
+  Files: internal/execution/function_profile.go
+- `a97e1ba7` — 2026-11-28 12:40:45 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `d481e6ff` — 2026-11-28 16:10:28 +0330 — Measure Node initialization, descriptor loading and VM setup
   Files: scripts/function-worker.mjs
 - `3f115dcb` — 2026-11-28 16:09:44 +0330 — Display hierarchical function latency with fractional milliseconds
@@ -91,15 +103,3 @@ Automatically generated from commits on main.
   Files: admin-nextjs/app/lib/neuron-dashboard.ts,admin-nextjs/app/workers/view.tsx cmd/brain/dev_neuron_management.go,cmd/brain/dev_neurons.go cmd/brain/main.go,docs/admins.md docs/http-api.md,docs/unified-execution-architecture.md internal/app/app.go,internal/app/neuron_control.go internal/app/neuron_status.go,internal/cortex/management.go internal/cortex/scheduler.go,tests/cortex/management_test.go
 - `3bb5d66a` — 2026-11-28 14:58:14 +0330 — Fence nested call responses and add same-session transport and runtime regressions
   Files: docs/developers.md,docs/functions-runtime.md internal/cortex/scheduler.go,internal/synapse/grpc_client.go internal/synapse/grpc_host_client.go,internal/synapse/host_calls.go scripts/function-worker.mjs,scripts/test-runtime-api.mjs tests/admin/scheduled_function_test.go,tests/synapse/grpc_nested_test.go tests/synapse/host_calls_test.go
-- `e1ef66a8` — 2026-11-28 11:27:27 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `5a9f8440` — 2026-11-28 14:56:44 +0330 — Run operator drafts on Neurons with bounded read-only host bridge
-  Files: docs/functions-runtime.md,docs/unified-execution-architecture.md internal/admin/function_execution.go,internal/admin/functions.go internal/cortex/scheduler.go,internal/neuron/function_runtime.go internal/plugin/typescript_worker.go,internal/plugin/worker_host_call.go internal/synapse/grpc_client.go,scripts/function-worker.mjs tests/admin/scheduled_function_test.go
-- `21a41b2d` — 2026-11-28 14:55:32 +0330 — Enable lease-bound host calls and nonqueueing child execution admission
-  Files: internal/admin/function_plugin_bridge.go,internal/cortex/scheduler.go internal/execution/host_call.go,internal/plugin/function_read.go internal/plugin/scheduled_execution.go,internal/synapse/grpc_client.go internal/synapse/grpc_host_client.go,internal/synapse/grpc_server.go internal/synapse/host_calls.go,internal/synapse/session.go tests/cortex/nested_test.go,tests/synapse/host_calls_test.go
-- `40d72486` — 2026-11-28 14:45:50 +0330 — Ignore generated Next.js environment declarations during development watching
-  Files: scripts/dev-stack.py,tests/development/test_dev_stack.py
-- `033e839f` — 2026-11-28 14:45:24 +0330 — Watch source changes and restart the entire native development stack
-  Files: Makefile,docs/developers.md scripts/dev-stack.py,tests/development/test_dev_stack.py
-- `0fd05f02` — 2026-11-28 14:43:45 +0330 — Wait for Brain HTTP liveness before launching development admin
-  Files: docs/developers.md,scripts/dev-stack.py tests/development/test_dev_stack.py
