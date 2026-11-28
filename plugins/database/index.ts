@@ -56,5 +56,12 @@ export function prepare(context: PluginContext, input: unknown): Approval {
       throw new Error("invalid database aggregate limit");
     }
   }
+  if (permission.operation === "database.records.bulk_insert" ||
+      permission.operation === "database.records.bulk_update" ||
+      permission.operation === "database.records.bulk_delete") {
+    if (!Array.isArray(payload.rows) || payload.rows.length < 1 || payload.rows.length > 100) {
+      throw new Error("invalid database bulk size");
+    }
+  }
   return { approved: true, operation: permission.operation, table };
 }
