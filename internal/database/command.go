@@ -18,6 +18,7 @@ type Command struct {
 	Limit          *int                   `json:"limit,omitempty"`
 	After          string                 `json:"after,omitempty"`
 	Descending     bool                   `json:"descending,omitempty"`
+	OrderBy        []Sort                 `json:"order_by,omitempty"`
 	ID             string                 `json:"id,omitempty"`
 	Version        string                 `json:"version,omitempty"`
 	Fields         map[string]interface{} `json:"fields,omitempty"`
@@ -29,7 +30,7 @@ var commandFields = map[string][]string{
 	"tables.list":     {"after", "limit"},
 	"tables.describe": {"table"},
 	"records.get":     {"table", "id", "columns"},
-	"records.list":    {"table", "columns", "filters", "limit", "after", "descending"},
+	"records.list":    {"table", "columns", "filters", "limit", "after", "descending", "order_by"},
 	"records.insert":  {"table", "fields", "idempotency_key"},
 	"records.update":  {"table", "id", "version", "fields", "idempotency_key"},
 	"records.delete":  {"table", "id", "version", "idempotency_key"},
@@ -73,6 +74,9 @@ func DecodeCommand(kind string, payload []byte) (Command, error) {
 		return Command{}, ErrQuery
 	}
 	if command.Limit != nil && (*command.Limit < 1 || *command.Limit > 100) {
+		return Command{}, ErrQuery
+	}
+	if len(command.OrderBy) > 4 || (command.OrderBy != nil && len(command.OrderBy) == 0) || (len(command.OrderBy) != 0 && command.Descending) {
 		return Command{}, ErrQuery
 	}
 	if kind != "tables.list" {
@@ -185,10 +189,27 @@ func (command Command) execute(ctx context.Context, tx *sql.Tx, namespace Namesp
 		if err != nil {
 			return nil, err
 		}
-		query := Select{Columns: columns, Filters: filters, Limit: limit, Descending: command.Descending}
+		query := Select{Columns: columns, Filters: filters, Limit: limit, Descending: command.Descending, OrderBy: command.OrderBy}
+		var order []Sort
+		var scope string
 		if command.Kind == "records.get" {
 			query.Filters = []Predicate{{Column: "id", Operator: "eq", Value: command.ID}}
 			query.Limit = 1
+		} else if len(command.OrderBy) != 0 {
+			order, err = resolveOrder(relation.Relation, command.OrderBy)
+			if err != nil {
+				return nil, err
+			}
+			scope, err = sortScope(command.Filters)
+			if err != nil {
+				return nil, err
+			}
+			if command.After != "" {
+				query.SortAfter, err = decodeSortCursor(command.After, table, order, scope)
+				if err != nil {
+					return nil, err
+				}
+			}
 		} else if command.After != "" {
 			query.After, err = NormalizeValue(table.Column("id"), command.After)
 			if err != nil {
@@ -208,6 +229,9 @@ func (command Command) execute(ctx context.Context, tx *sql.Tx, namespace Namesp
 				return nil, ErrConflict
 			}
 			return json.Marshal(map[string]interface{}{"table": command.Table, "record": rows[0]})
+		}
+		if len(order) != 0 {
+			return sortedPageResult(command.Table, rows, limit, columns, order, scope)
 		}
 		return pageResult(command.Table, rows, limit, "id")
 	case "records.insert", "records.update", "records.delete":
