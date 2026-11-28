@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `19317bed` — 2026-11-28 16:34:34 +0330 — Cover concurrent table appends and exact numeric persistence
+  Files: admin-nextjs/app/components/database-panel.tsx,internal/plugin/legacy_table_admin_test.go
+- `728103e9` — 2026-11-28 13:04:23 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `da787b4a` — 2026-11-28 16:34:08 +0330 — Rebuild database workspace around revision-safe row and schema editing
   Files: admin-nextjs/app/components/admin-renderer.tsx,admin-nextjs/app/components/database-panel.tsx admin-nextjs/app/lib/admin-sdk.ts,docs/admin-pages/database.md internal/plugin/legacy_storage_adapter.go,internal/plugin/sqlite_storage.go
 - `fab6ddb0` — 2026-11-28 13:02:55 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: tests/cortex/scheduler_test.go
 - `996e5f05` — 2026-11-28 15:50:29 +0330 — Rotate equally loaded Neurons in Cortex placement
   Files: internal/cortex/scheduler.go
-- `71019c57` — 2026-11-28 15:49:55 +0330 — Update Neuron refresh action regression tests
-  Files: tests/admin-ui/neuron-console.test.mjs
-- `23e03bf3` — 2026-11-28 15:49:46 +0330 — Surface Neuron performance report above inventory and rename refresh action
-  Files: admin-nextjs/app/workers/view.tsx
