@@ -271,7 +271,7 @@ func (r *Registry) invokeUsingWorker(request WorkerRequest, observer bool, overr
 	if atomicCommit != nil && !observer {
 		deliveries = r.planWorkerObservations(request, response.Observations)
 	}
-	if request.httpRoute != nil {
+	if request.httpRoute != nil || request.durableHostSource != nil {
 		r.lifecycleMu.RLock()
 		defer r.lifecycleMu.RUnlock()
 	}
@@ -307,7 +307,7 @@ func (r *Registry) invokeUsingWorker(request WorkerRequest, observer bool, overr
 }
 
 func (r *Registry) authorizeInvocation(request WorkerRequest, observer bool) error {
-	if request.httpRoute != nil {
+	if request.httpRoute != nil || request.durableHostSource != nil {
 		r.lifecycleMu.RLock()
 		defer r.lifecycleMu.RUnlock()
 	}
@@ -323,6 +323,9 @@ func (r *Registry) authorizeInvocationLocked(request WorkerRequest, observer boo
 		if err := r.checkHTTPRouteLocked(request); err != nil {
 			return err
 		}
+	}
+	if err := r.authorizeDurableHostObservationLocked(request, observer); err != nil {
+		return err
 	}
 	if request.requireAccessPolicy && !r.accessInstalledLocked(request.ProjectID) {
 		return ErrActorDenied

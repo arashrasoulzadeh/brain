@@ -21,6 +21,7 @@ type observationDelivery struct {
 	Source              string
 	Principal           string
 	RequireAccessPolicy bool
+	DurableHost         bool
 	Attempts            int
 }
 
@@ -78,6 +79,9 @@ func (r *Registry) DrainObservations(now time.Time, limit int) (int, error) {
 		delivery.Target.requireAccessPolicy = delivery.RequireAccessPolicy
 		delivery.Target.accessPrincipal = pluginAccessPrincipal(delivery.Publisher.PluginID, delivery.Publisher.Version)
 		delivery.Target.originPrincipal = delivery.Publisher.originalPrincipal()
+		if delivery.DurableHost {
+			delivery.Target.durableHostSource = &delivery.Publisher
+		}
 		event, persist, err := r.validateQueuedObservation(delivery)
 		// Lack of a compatible Neuron is not an observer execution attempt.
 		// Keep the bounded durable queue intact until capacity returns. Never
@@ -145,6 +149,9 @@ func (r *Registry) validateQueuedObservation(delivery observationDelivery) (Obse
 	}
 	if _, err := r.resolveProject(target.ProjectID); err != nil {
 		return event, false, ErrProjectInvalid
+	}
+	if delivery.DurableHost && (delivery.Source != "host" || delivery.Principal != "host") {
+		return event, false, ErrInvalidWorkerRequest
 	}
 	if delivery.Source == "" {
 		if err := r.authorizeInvocation(publisher, false); err != nil {

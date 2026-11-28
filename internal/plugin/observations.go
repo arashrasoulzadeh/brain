@@ -252,6 +252,10 @@ func (r *Registry) observationTargets(publisher WorkerRequest, event string) []W
 	defer r.readinessMu.RUnlock()
 	r.installationMu.RLock()
 	defer r.installationMu.RUnlock()
+	return r.observationTargetsLocked(publisher, event)
+}
+
+func (r *Registry) observationTargetsLocked(publisher WorkerRequest, event string) []WorkerRequest {
 	candidates := map[string][]WorkerRequest{}
 	for _, installation := range r.installations {
 		if installation.ProjectID != publisher.ProjectID || !installation.Enabled || installation.Draining {

@@ -32,6 +32,7 @@ type WorkerRequest struct {
 	httpRoute           *HTTPRouteMatch
 	functionRead        bool
 	functionTransaction *functionTransactionScope
+	durableHostSource   *WorkerRequest
 	userSessionDigest   string
 	callContext         context.Context
 }

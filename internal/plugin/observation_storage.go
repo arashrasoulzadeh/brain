@@ -19,6 +19,11 @@ CREATE TABLE IF NOT EXISTS plugin_observation_receipts (
   PRIMARY KEY(project_id, plugin_id, observation_id)
 );
 CREATE INDEX IF NOT EXISTS plugin_observation_receipts_time ON plugin_observation_receipts(project_id, plugin_id, delivered_at);
+CREATE TABLE IF NOT EXISTS plugin_observation_handoffs (
+  project_id TEXT NOT NULL, publisher TEXT NOT NULL, observation_id TEXT NOT NULL,
+  digest TEXT NOT NULL, created_at INTEGER NOT NULL,
+  PRIMARY KEY(project_id, publisher, observation_id)
+);
 `)
 	return err
 }
