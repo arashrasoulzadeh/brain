@@ -213,7 +213,7 @@ func runScaleBenchmark(t *testing.T, u *url.URL, size int) {
 			Columns: []string{"id", "rank"},
 			Filters: []database.Predicate{{Column: "rank", Operator: "gte", Value: size / 2}},
 			OrderBy: []database.Sort{{Column: "rank", Direction: "asc"}},
-			Limit: 25,
+			Limit:   25,
 		})
 		if err != nil {
 			return err

@@ -93,7 +93,7 @@ func (s *SQLiteStorage) initializeObservationHandoffMetadata() error {
 	}
 	for _, column := range []string{"source_sequence", "reclaim_after"} {
 		if !found[column] {
-			if _, err := s.db.Exec("ALTER TABLE plugin_observation_handoffs ADD COLUMN "+column+" INTEGER NOT NULL DEFAULT 0 CHECK ("+column+">=0)"); err != nil {
+			if _, err := s.db.Exec("ALTER TABLE plugin_observation_handoffs ADD COLUMN " + column + " INTEGER NOT NULL DEFAULT 0 CHECK (" + column + ">=0)"); err != nil {
 				return err
 			}
 		}
