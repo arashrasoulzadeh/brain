@@ -26,6 +26,9 @@ func startExecutionCluster(httpAddress string) (*devCluster, error) {
 	mode := os.Getenv("BRAIN_PLUGIN_EXECUTION")
 	_, managed := os.LookupEnv("BRAIN_DEV_WORKERS")
 	devMode := os.Getenv("BRAIN_DEV_PLUGIN_EXECUTION")
+	if os.Getenv("BRAIN_DEV_RELOAD_PLUGINS") != "" && !managed {
+		return nil, errors.New("BRAIN_DEV_RELOAD_PLUGINS requires managed local Neurons")
+	}
 	configured := false
 	for _, name := range []string{"BRAIN_SYNAPSE_CERT", "BRAIN_SYNAPSE_KEY", "BRAIN_SYNAPSE_NEURON_CA", "BRAIN_SYNAPSE_ENROLLMENT"} {
 		if _, ok := os.LookupEnv(name); ok {
