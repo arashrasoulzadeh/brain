@@ -1,6 +1,7 @@
 export type FunctionLog = {
   status: string;
   duration_ms: number;
+  duration_ns?: number;
   created_at: string;
   message?: string;
   reason?: string;
@@ -96,4 +97,8 @@ export function latencyRows(steps: readonly FunctionLogStep[]) {
   steps.forEach((s, i) => { if (!s.parent || !steps.some(p => p.name === s.parent)) visit(i, 0); });
   steps.forEach((_, i) => visit(i, 0));
   return rows;
+}
+
+export function logMillis(log: FunctionLog): number {
+  return typeof log.duration_ns === "number" && Number.isFinite(log.duration_ns) && log.duration_ns >= 0 ? log.duration_ns / 1e6 : log.duration_ms;
 }

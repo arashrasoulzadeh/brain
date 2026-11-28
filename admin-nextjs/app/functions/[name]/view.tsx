@@ -9,7 +9,7 @@ import { FunctionEditor } from "../function-editor";
 import { FunctionRunner } from "../function-runner";
 import { FunctionWorkspace } from "../function-workspace";
 import { functionPermissions, functionVersion } from "../../lib/function-studio";
-import { filterFunctionLogs, functionLogMetrics, latencyRows, stepMillis, type FunctionLog as Log, type LogOutcome } from "../../lib/function-inspection";
+import { filterFunctionLogs, functionLogMetrics, latencyRows, stepMillis, logMillis, type FunctionLog as Log, type LogOutcome } from "../../lib/function-inspection";
 type Draft = {
   project_id: string;
   name: string;
@@ -523,14 +523,14 @@ function FunctionDetail({ name, requestedProject }: { name: string; requestedPro
                                   <div>
                                     <i
                                       style={{
-                                        width: `${Math.min(100, log.duration_ms ? Math.max(2, (ms / log.duration_ms) * 100) : 2)}%`,
+                                        width: `${Math.min(100, logMillis(log) ? Math.max(2, (ms / logMillis(log)) * 100) : 2)}%`,
                                       }}
                                     />
                                   </div>
                                   <strong>{ms.toFixed(3)} ms</strong>
                                   <em>
-                                    {log.duration_ms
-                                      ? `${Math.round((ms / log.duration_ms) * 100)}%`
+                                    {logMillis(log)
+                                      ? `${Math.round((ms / logMillis(log)) * 100)}%`
                                       : "—"}
                                   </em>
                                 </div>

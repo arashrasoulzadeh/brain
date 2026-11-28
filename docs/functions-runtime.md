@@ -154,3 +154,5 @@ status counts, and metrics-derived warm/cold counts and means. A rate
 target is best effort, not a guaranteed open-loop arrival process when
 all client threads are busy. Without the metrics token, the HTTP report
 still works but warm hit rate is unavailable.
+
+Managed macOS Neurons limit concurrent speculative warm starts to four per local cluster (override with `BRAIN_DEV_WARM_STARTS=1` through `8`). The limit applies only to background starts, never to foreground cold execution. A request can wait up to 75 ms for an already-in-flight matching refill before falling back to a fresh cold sandbox; no other artifact's refill is awaited. Logs and Prometheus include warm pool lookup/wait, Cortex admission wait and inclusive assignment time. Neuron stages are nested under assignment, rather than double-counted. The local scheduler still rejects unavailable capacity instead of enabling a new queue by default.

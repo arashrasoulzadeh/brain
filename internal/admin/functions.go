@@ -611,8 +611,10 @@ process.stdout.write(JSON.stringify({result:result??null,timings:{compile_ms:com
 		return nil, resultError
 	}
 	if profile, ok := execution.ReadFunctionProfile(output); ok && s.functionExecution != nil {
+		neuronParent := "sandbox execution"
+		if profile.CortexMeasured { neuronParent = "cortex assignment" }
 		for _, stage := range profile.Stages() {
-			steps = append(steps, FunctionLogStep{Name: stage.Name, Status: "success", DurationMs: stage.Nanos / 1e6, DurationNanos: stage.Nanos, Parent: "sandbox execution", Reason: "measured on the Neuron"})
+			steps = append(steps, FunctionLogStep{Name: stage.Name, Status: "success", DurationMs: stage.Nanos / 1e6, DurationNanos: stage.Nanos, Parent: neuronParent, Reason: "measured on the Neuron"})
 		}
 		if profile.CortexMeasured {
 			steps = append(steps, FunctionLogStep{Name:"cortex queue wait",Status:"success",Parent:"sandbox execution",DurationMs:profile.CortexWaitNanos/1e6,DurationNanos:profile.CortexWaitNanos,Reason:"scheduler admission and capacity wait"}, FunctionLogStep{Name:"cortex assignment",Status:"success",Parent:"sandbox execution",DurationMs:profile.CortexAssignmentNanos/1e6,DurationNanos:profile.CortexAssignmentNanos,Reason:"inclusive assignment duration, contains Neuron stages"})
@@ -621,7 +623,7 @@ process.stdout.write(JSON.stringify({result:result??null,timings:{compile_ms:com
 			steps = append(steps, FunctionLogStep{Name:"warm pool lookup and wait",Status:"success",Parent:"sandbox preparation",DurationMs:profile.WarmPoolWaitNanos/1e6,DurationNanos:profile.WarmPoolWaitNanos,Reason:"bounded wait for matching in-flight refill"})
 		}
 		if profile.Warm {
-			steps = append(steps, FunctionLogStep{Name: "warm sandbox hit", Status: "success", Parent: "sandbox execution", Reason: "single-use sandbox prepared before this request"})
+			steps = append(steps, FunctionLogStep{Name: "warm sandbox hit", Status: "success", Parent: neuronParent, Reason: "single-use sandbox prepared before this request"})
 		}
 		runtimeStages := execution.FunctionRuntimeStages(output)
 		for _, stage := range execution.FunctionLauncherStages(profile, runtimeStages) {
