@@ -15,6 +15,7 @@ type Relation struct {
 	PrimaryKey    string
 	ReadColumns   []string
 	FilterColumns []string
+	SortColumns   []string
 }
 
 type Predicate struct {
@@ -31,6 +32,8 @@ type Select struct {
 	After      interface{}
 	Descending bool
 	Limit      int
+	OrderBy    []Sort
+	SortAfter  []interface{}
 }
 
 type Statement struct {
@@ -90,6 +93,7 @@ func BuildSelect(namespace Namespace, relation Relation, query Select) (Statemen
 	// Always return the stable key so the response layer can make a cursor.
 	if !seen[relation.PrimaryKey] {
 		columns = append(columns, key)
+		seen[relation.PrimaryKey] = true
 	}
 	statement := Statement{}
 	if err := validateFilterTree(query.Filters); err != nil {
@@ -99,22 +103,57 @@ func BuildSelect(namespace Namespace, relation Relation, query Select) (Statemen
 	if err != nil {
 		return Statement{}, err
 	}
-	direction := "ASC"
-	comparison := ">"
-	if query.Descending {
-		direction, comparison = "DESC", "<"
-	}
-	if query.After != nil {
-		if !validScalar(query.After) {
+	var orderSQL string
+	if len(query.OrderBy) != 0 {
+		if query.Descending || query.After != nil {
 			return Statement{}, ErrQuery
 		}
-		conditions = append(conditions, key+" "+comparison+" "+statement.bind(query.After))
+		order, err := resolveOrder(relation, query.OrderBy)
+		if err != nil {
+			return Statement{}, err
+		}
+		for _, term := range order {
+			if !seen[term.Column] {
+				column, err := allowedIdentifier(term.Column, relation.ReadColumns)
+				if err != nil {
+					return Statement{}, err
+				}
+				columns = append(columns, column)
+				seen[term.Column] = true
+			}
+		}
+		if len(columns) > 128 {
+			return Statement{}, ErrQuery
+		}
+		var cursorCondition string
+		orderSQL, cursorCondition, err = compileOrder(&statement, relation, order, query.SortAfter)
+		if err != nil {
+			return Statement{}, err
+		}
+		if cursorCondition != "" {
+			conditions = append(conditions, cursorCondition)
+		}
+	} else {
+		if query.SortAfter != nil {
+			return Statement{}, ErrQuery
+		}
+		direction, comparison := "ASC", ">"
+		if query.Descending {
+			direction, comparison = "DESC", "<"
+		}
+		orderSQL = key + " " + direction
+		if query.After != nil {
+			if !validScalar(query.After) {
+				return Statement{}, ErrQuery
+			}
+			conditions = append(conditions, key+" "+comparison+" "+statement.bind(query.After))
+		}
 	}
 	statement.SQL = "SELECT " + strings.Join(columns, ", ") + " FROM " + table
 	if len(conditions) != 0 {
 		statement.SQL += " WHERE " + strings.Join(conditions, " AND ")
 	}
-	statement.SQL += " ORDER BY " + key + " " + direction + " LIMIT " + statement.bind(query.Limit+1)
+	statement.SQL += " ORDER BY " + orderSQL + " LIMIT " + statement.bind(query.Limit+1)
 	return statement, nil
 }
 
