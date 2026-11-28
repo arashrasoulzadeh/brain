@@ -240,3 +240,7 @@ For field-by-field YAML validation and worker-authentication details, see [Plugi
 
 
 The explicitly enrolled Linux Cortex server and Neuron CLI require a matching runtime-source digest and leaf-certificate enrollment. See the administrator guide for environment variables and command flags. Development's ephemeral certificate mode is separate; production startup never implicitly selects that mode or falls back from configured Cortex.
+
+## Relational database release candidate
+
+The opt-in native database plugin is separate from the SQLite Tables compatibility API. See [the rollout guide](database-redesign.md) and [plugin contract](plugin-guides/database.md). Do not use the candidate as a public application data API until exposure and release gates pass.

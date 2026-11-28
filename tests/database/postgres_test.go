@@ -1,0 +1,170 @@
+package database_test
+
+import (
+	"context"
+	"crypto/rand"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/url"
+	"os"
+	"reflect"
+	"testing"
+	"time"
+
+	"brain/internal/database"
+	"brain/internal/project"
+)
+
+func TestPostgresNativeRecords(t *testing.T) {
+	dsn := os.Getenv("BRAIN_TEST_POSTGRES_DSN")
+	if dsn == "" {
+		t.Skip("set BRAIN_TEST_POSTGRES_DSN to an isolated PostgreSQL integration database")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	config := database.PoolConfig{MaxOpen: 4, MaxIdle: 2, MaxLifetime: time.Minute, IdleTimeout: time.Minute}
+	admin, err := database.OpenPool(ctx, dsn, config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer admin.Close()
+	var entropy [12]byte
+	if _, err := rand.Read(entropy[:]); err != nil {
+		t.Fatal(err)
+	}
+	suffix := hex.EncodeToString(entropy[:])
+	login := "test_login_" + suffix
+	alpha, beta := "test_alpha_"+suffix, "test_beta_"+suffix
+	quotedLogin, _ := database.QuoteIdentifier(login)
+	if _, err := admin.ExecContext(ctx, "CREATE ROLE "+quotedLogin+" LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD '"+suffix+"'"); err != nil {
+		t.Fatal("create test runtime role failed")
+	}
+	defer func() {
+		cleanup, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		for _, id := range []string{alpha, beta} {
+			names, _ := database.Names(id)
+			schema, _ := database.QuoteIdentifier(names.Schema)
+			_, _ = admin.ExecContext(cleanup, "DROP SCHEMA IF EXISTS "+schema+" CASCADE")
+			for _, name := range []string{names.Runtime, names.Writer, names.Owner} {
+				role, _ := database.QuoteIdentifier(name)
+				_, _ = admin.ExecContext(cleanup, "DROP ROLE IF EXISTS "+role)
+			}
+		}
+		_, _ = admin.ExecContext(cleanup, "DROP ROLE IF EXISTS "+quotedLogin)
+	}()
+
+	for _, id := range []string{alpha, beta} {
+		if err := database.Provision(ctx, admin, id, login); err != nil {
+			t.Fatalf("provision %s: %v", id, err)
+		}
+		if err := database.ApplyTableDefinition(ctx, admin, id, database.TableDefinition{Name: "items", Columns: []database.ColumnDefinition{
+			{Name: "name", Type: "string"}, {Name: "amount", Type: "decimal"},
+		}}); err != nil {
+			t.Fatalf("create table: %v", err)
+		}
+	}
+	runtimeURL, err := url.Parse(dsn)
+	if err != nil || runtimeURL.Host == "" {
+		t.Fatal("integration DSN must be a PostgreSQL URL")
+	}
+	runtimeURL.User = url.UserPassword(login, suffix)
+	runtimePool, err := database.OpenPool(ctx, runtimeURL.String(), config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer runtimePool.Close()
+	store, err := database.NewStore(runtimePool, 5*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	actor := "operator:integration"
+	run := func(id, principal, kind, payload string, guard func() error) (map[string]interface{}, error) {
+		command, err := database.DecodeCommand(kind, []byte(payload))
+		if err != nil {
+			return nil, err
+		}
+		var result json.RawMessage
+		err = store.WithinProject(project.WithCaller(ctx, id, principal), !command.IsWrite(), func(ctx context.Context, tx *sql.Tx, ns database.Namespace) error {
+			var err error
+			result, err = command.Execute(ctx, tx, ns, principal)
+			return err
+		}, guard)
+		if err != nil {
+			return nil, err
+		}
+		var decoded map[string]interface{}
+		err = json.Unmarshal(result, &decoded)
+		return decoded, err
+	}
+	allow := func() error { return nil }
+	payload := `{"table":"items","fields":{"name":"first","amount":"12345678901234567890.123456"},"idempotency_key":"create-1"}`
+	first, err := run(alpha, actor, "records.insert", payload, allow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	record, ok := first["record"].(map[string]interface{})
+	if !ok || record[database.VersionColumn] != "1" {
+		t.Fatalf("unexpected insert response: %#v", first)
+	}
+	id, ok := record["id"].(string)
+	if !ok {
+		t.Fatal("stable ID missing")
+	}
+	replay, err := run(alpha, actor, "records.insert", payload, allow)
+	if err != nil || !reflect.DeepEqual(first, replay) {
+		t.Fatalf("retry was not stable: %#v %v", replay, err)
+	}
+	_, err = run(alpha, actor, "records.insert", `{"table":"items","fields":{"name":"different","amount":"1"},"idempotency_key":"create-1"}`, allow)
+	if !errors.Is(err, database.ErrIdempotency) {
+		t.Fatalf("changed retry payload: %v", err)
+	}
+	update := fmt.Sprintf(`{"table":"items","id":%q,"version":"1","fields":{"name":"updated"},"idempotency_key":"update-1"}`, id)
+	updated, err := run(alpha, actor, "records.update", update, allow)
+	if err != nil || updated["record"].(map[string]interface{})[database.VersionColumn] != "2" {
+		t.Fatalf("update failed: %#v %v", updated, err)
+	}
+	stale := fmt.Sprintf(`{"table":"items","id":%q,"version":"1","fields":{"name":"stale"},"idempotency_key":"update-2"}`, id)
+	if _, err := run(alpha, actor, "records.update", stale, allow); !errors.Is(err, database.ErrConflict) {
+		t.Fatalf("stale update accepted: %v", err)
+	}
+	list := `{"table":"items","limit":25}`
+	for _, entry := range []struct{ projectID, actor string }{{beta, actor}, {alpha, "user:untrusted"}} {
+		result, err := run(entry.projectID, entry.actor, "records.list", list, allow)
+		if err != nil || len(result["rows"].([]interface{})) != 0 {
+			t.Fatalf("cross-project or RLS leak: %#v %v", result, err)
+		}
+	}
+	denied := errors.New("grant revoked")
+	if _, err := run(alpha, actor, "records.insert", `{"table":"items","fields":{"name":"rollback","amount":"2"},"idempotency_key":"rollback"}`, func() error { return denied }); !errors.Is(err, denied) {
+		t.Fatalf("commit guard not enforced: %v", err)
+	}
+	result, err := run(alpha, actor, "records.list", list, allow)
+	if err != nil || len(result["rows"].([]interface{})) != 1 {
+		t.Fatalf("rollback or replay leaked writes: %#v %v", result, err)
+	}
+	row := result["rows"].([]interface{})[0].(map[string]interface{})
+	if row["amount"] != "12345678901234567890.123456" {
+		t.Fatalf("decimal was not lossless: %#v", row)
+	}
+	changes, err := run(alpha, actor, "changes.list", list, allow)
+	if err != nil || len(changes["rows"].([]interface{})) != 2 {
+		t.Fatalf("outbox not atomic: %#v %v", changes, err)
+	}
+	var current string
+	if err := runtimePool.QueryRowContext(ctx, "SELECT current_user").Scan(&current); err != nil || current != login {
+		t.Fatalf("transaction role leaked into pool: %q %v", current, err)
+	}
+	other, _ := database.Names(beta)
+	schema, _ := database.QuoteIdentifier(other.Schema)
+	err = store.WithinProject(project.WithCaller(ctx, alpha, actor), true, func(ctx context.Context, tx *sql.Tx, _ database.Namespace) error {
+		_, err := tx.ExecContext(ctx, "SELECT id FROM "+schema+`."items"`)
+		return err
+	}, allow)
+	if err == nil {
+		t.Fatal("project runtime role read another project schema")
+	}
+}
