@@ -88,3 +88,20 @@ test("upsert requires its separately granted capability", () => {
   assert.throws(() => prepare({ ...upsertContext, auth: { ...upsertContext.auth!, can: () => false } }, payload));
   assert.throws(() => prepare(upsertContext, { ...payload, table: "other" }), /resource mismatch/);
 });
+
+test("transaction intent requires the parent capability and bounded operations", () => {
+  const transactionContext: PluginContext = {
+    ...context,
+    execution: { operation: "database.records.transaction" },
+    auth: {
+      actor, caller: actor,
+      permissions: [{ operation: "database.records.transaction", capability: "database.records.transaction", resource: "" }],
+      can: (capability, resource) => capability === "database.records.transaction" && resource === "",
+    },
+  };
+  assert.deepEqual(prepare(transactionContext, { operations: [{ operation: "records.insert", payload: { table: "users", fields: {} } }] }), {
+    approved: true, operation: "database.records.transaction", table: "",
+  });
+  assert.throws(() => prepare(transactionContext, { operations: [] }), /transaction size/);
+  assert.throws(() => prepare(transactionContext, { operations: Array.from({ length: 17 }, () => ({})) }), /transaction size/);
+});

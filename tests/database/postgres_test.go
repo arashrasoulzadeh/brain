@@ -602,6 +602,21 @@ func TestPostgresNativeRecords(t *testing.T) {
 	if duplicate, err := database.ImportLegacyResumable(ctx, legacySource, store, alpha, "duplicates", "duplicate_import", mapping, nil); err == nil || duplicate.Verified || duplicate.NextIndex != 0 {
 		t.Fatalf("duplicate source identity accepted: %#v %v", duplicate, err)
 	}
+	mixed := `{"idempotency_key":"mixed-atomic","operations":[{"operation":"records.insert","payload":{"table":"items","fields":{"id":"00000000-0000-4000-8000-000000001001","name":"mixed","amount":"2"}}},{"operation":"records.get","payload":{"table":"items","id":"00000000-0000-4000-8000-000000001001"}}]}`
+	mixedResult, err := run(alpha, actor, "records.transaction", mixed, allow)
+	if err != nil || len(mixedResult["results"].([]interface{})) != 2 {
+		t.Fatalf("mixed transaction: %#v %v", mixedResult, err)
+	}
+	if replayed, err := run(alpha, actor, "records.transaction", mixed, allow); err != nil || !reflect.DeepEqual(mixedResult, replayed) {
+		t.Fatalf("mixed replay: %#v %v", replayed, err)
+	}
+	failedMixed := `{"idempotency_key":"mixed-rollback","operations":[{"operation":"records.insert","payload":{"table":"items","fields":{"name":"must-rollback","amount":"2"}}},{"operation":"records.delete","payload":{"table":"items","id":"00000000-0000-4000-8000-000000001001","version":"999"}}]}`
+	if _, err := run(alpha, actor, "records.transaction", failedMixed, allow); !errors.Is(err, database.ErrConflict) {
+		t.Fatalf("mixed rollback: %v", err)
+	}
+	if leaked, err := run(alpha, actor, "records.list", `{"table":"items","filters":[{"column":"name","operator":"eq","value":"must-rollback"}]}`, allow); err != nil || len(leaked["rows"].([]interface{})) != 0 {
+		t.Fatalf("partial transaction leaked: %#v %v", leaked, err)
+	}
 	var current string
 	if err := runtimePool.QueryRowContext(ctx, "SELECT current_user").Scan(&current); err != nil || current != login {
 		t.Fatalf("transaction role leaked into pool: %q %v", current, err)

@@ -63,5 +63,9 @@ export function prepare(context: PluginContext, input: unknown): Approval {
       throw new Error("invalid database bulk size");
     }
   }
+  if (permission.operation === "database.records.transaction" &&
+      (!Array.isArray(payload.operations) || payload.operations.length < 1 || payload.operations.length > 16)) {
+    throw new Error("invalid database transaction size");
+  }
   return { approved: true, operation: permission.operation, table };
 }

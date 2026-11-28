@@ -26,6 +26,8 @@ type Command struct {
 	Version        string                 `json:"version,omitempty"`
 	Fields         map[string]interface{} `json:"fields,omitempty"`
 	IdempotencyKey string                 `json:"idempotency_key,omitempty"`
+	Operations     []TransactionInput     `json:"operations,omitempty"`
+	children       []Command
 	digest         string
 }
 
@@ -39,6 +41,7 @@ var commandFields = map[string][]string{
 	"records.bulk_update": {"table", "rows", "idempotency_key"},
 	"records.bulk_delete": {"table", "rows", "idempotency_key"},
 	"records.insert":      {"table", "fields", "idempotency_key"},
+	"records.transaction": {"operations", "idempotency_key"},
 	"records.upsert":      {"table", "id", "version", "fields", "idempotency_key"},
 	"records.update":      {"table", "id", "version", "fields", "idempotency_key"},
 	"records.delete":      {"table", "id", "version", "idempotency_key"},
@@ -95,9 +98,15 @@ func DecodeCommand(kind string, payload []byte) (Command, error) {
 			return Command{}, ErrQuery
 		}
 	}
-	if kind != "tables.list" {
+	if kind != "tables.list" && kind != "records.transaction" {
 		if _, err := QuoteIdentifier(command.Table); err != nil {
 			return Command{}, ErrQuery
+		}
+	}
+	if kind == "records.transaction" {
+		command.children, err = decodeTransaction(command.Operations)
+		if err != nil {
+			return Command{}, err
 		}
 	}
 	if command.isBulk() {
@@ -146,7 +155,7 @@ func DecodeCommand(kind string, payload []byte) (Command, error) {
 }
 
 func (command Command) IsWrite() bool {
-	return command.Kind == "records.insert" || command.Kind == "records.upsert" || command.Kind == "records.update" || command.Kind == "records.delete" || command.isBulk()
+	return command.Kind == "records.transaction" || command.Kind == "records.insert" || command.Kind == "records.upsert" || command.Kind == "records.update" || command.Kind == "records.delete" || command.isBulk()
 }
 
 func (command Command) isBulk() bool {
@@ -161,6 +170,9 @@ func (command Command) pageLimit() int {
 }
 
 func (command Command) Execute(ctx context.Context, tx *sql.Tx, namespace Namespace, actor string) (json.RawMessage, error) {
+	if command.Kind == "records.transaction" {
+		return command.executeTransaction(ctx, tx, namespace, actor)
+	}
 	if command.IsWrite() {
 		if _, err := Inspect(ctx, tx, namespace, command.Table); err != nil {
 			return nil, err
