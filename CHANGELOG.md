@@ -3,6 +3,72 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `c3552aeb` — 2026-11-29 01:18:59 +0330 — Merge pull request #71 from arashrasoulzadeh/database-live-watch-integration
+  Files: 
+- `2b784d36` — 2026-11-29 01:18:44 +0330 — Merge main into database watch integration and reconcile verification roadmap
+  Files: roadmap_backend.md
+- `a1983cd9` — 2026-11-29 01:17:34 +0330 — Merge pull request #73 from arashrasoulzadeh/published-function-database
+  Files: 
+- `e3c6facb` — 2026-11-29 01:14:25 +0330 — Verify GET mutation rejection and revocation between staging and database commit
+  Files: tests/plugin/database_published_function_postgres_test.go,tests/plugin/database_published_function_runtime_test.go
+- `e711f136` — 2026-11-29 01:13:21 +0330 — Show pinned, revoked and republish-required database scopes in function settings
+  Files: admin-nextjs/app/functions/[name]/view.tsx,admin-nextjs/app/lib/function-studio.ts docs/functions-runtime.md,tests/admin/function-inspection.test.ts
+- `318efda0` — 2026-11-29 01:12:03 +0330 — Expose sanitized operator database denial diagnostics without leaking public details
+  Files: internal/admin/functions.go,internal/admin/published_function_database.go roadmap_backend.md,tests/plugin/database_published_function_postgres_test.go
+- `275bdecc` — 2026-11-29 01:09:29 +0330 — Recheck authorization before staging, enforce host call budget, record verified PostgreSQL evidence
+  Files: internal/admin/published_function_database.go,roadmap_backend.md tests/neuron/function_database_macos_test.go
+- `4290c47f` — 2026-11-29 01:08:00 +0330 — Exercise function get/update/delete, independent flags, projection and cross-project denial against PostgreSQL
+  Files: tests/plugin/database_published_function_postgres_test.go
+- `a2614926` — 2026-11-29 01:07:02 +0330 — Repair workflow YAML and preserve exact native test selectors
+  Files: .github/workflows/database.yml
+- `aa7ac0ae` — 2026-11-29 01:06:59 +0330 — Repair workflow YAML and preserve exact native test selectors
+  Files: .github/workflows/test.yml
+- `8e484d3b` — 2026-11-29 01:06:02 +0330 — Use a verified project resolver and bounded native host-call wall time
+  Files: internal/neuron/function_warm_pool.go,tests/plugin/database_published_function_postgres_test.go tests/plugin/database_published_function_runtime_test.go
+- `8d19cdce` — 2026-11-29 01:04:37 +0330 — Run combined native published database integration in isolated PostgreSQL CI
+  Files: .github/workflows/database.yml
+- `1ea62fba` — 2026-11-29 01:04:10 +0330 — Complete real HTTP, Cortex, Synapse, Neuron and PostgreSQL publication integration fixture
+  Files: tests/plugin/database_published_function_runtime_test.go
+- `705285fd` — 2026-11-28 23:27:46 +0330 — Reuse real PostgreSQL fixture for opt-in combined native runtime test
+  Files: tests/plugin/database_published_function_postgres_test.go
+- `f2a6edcc` — 2026-11-28 23:21:18 +0330 — Run focused publication and transport checks in database CI and record release gates
+  Files: .github/workflows/database.yml,docs/database-redesign.md roadmap_backend.md
+- `3739d3cf` — 2026-11-28 23:20:34 +0330 — Repair confirmed baseline failures in native restart, workspace inventory and enrollment status
+  Files: internal/synapse/grpc_client.go,tests/development/test_dev_neurons.py tests/plugin/all_manifests_test.go
+- `c1ae5ede` — 2026-11-28 23:19:38 +0330 — Run native published function sandbox regression in macOS CI
+  Files: .github/workflows/test.yml
+- `0d8e83d6` — 2026-11-28 23:19:29 +0330 — Verify published database calls in the actual native function sandbox
+  Files: tests/neuron/function_database_macos_test.go
+- `9b4e388a` — 2026-11-28 23:19:18 +0330 — Exercise actual gRPC nested published database dispatch with original caller identity
+  Files: tests/synapse/grpc_nested_test.go
+- `39ce6103` — 2026-11-28 23:18:41 +0330 — Share the strict function transport boundary and retain local rejection for forbidden calls
+  Files: docs/functions-runtime.md,internal/execution/host_call.go internal/synapse/grpc_host_client.go,internal/synapse/host_calls.go
+- `7517049b` — 2026-11-28 23:18:07 +0330 — Exercise final-response revocation and use POST for staged writes
+  Files: tests/plugin/database_published_function_postgres_test.go
+- `9cc52cc4` — 2026-11-28 23:17:44 +0330 — Fence published reads before returning results and forbid mutations from GET functions
+  Files: internal/admin/published_function_database.go
+- `1f222ac5` — 2026-11-28 23:17:34 +0330 — Recheck published database caller and table authorization before function result release
+  Files: internal/plugin/published_function_database.go
+- `c776f889` — 2026-11-28 23:17:15 +0330 — Exercise published function grants, PostgreSQL owner isolation, staged rollback and replay
+  Files: tests/plugin/database_published_function_postgres_test.go
+- `3d3483b6` — 2026-11-28 23:16:17 +0330 — Test public lease boundary and document published database permissions and write staging
+  Files: docs/database-redesign.md,docs/functions-runtime.md tests/synapse/host_calls_test.go
+- `445ab4e0` — 2026-11-28 23:15:39 +0330 — Expose exact published database grant syntax in the function editor
+  Files: admin-nextjs/app/functions/[name]/view.tsx
+- `b1c30792` — 2026-11-28 23:15:02 +0330 — Permit published database bridge frames in the enrolled Neuron client
+  Files: internal/synapse/grpc_host_client.go
+- `e603ff59` — 2026-11-28 23:14:24 +0330 — Bind published host handlers to durable grants and stage owner mutations until valid results
+  Files: internal/admin/functions.go,internal/admin/published_function_database.go internal/plugin/typescript_worker.go
+- `b52ddf3e` — 2026-11-28 23:13:51 +0330 — Admit only scoped published database host calls through Neuron and Synapse
+  Files: internal/neuron/function_runtime.go,internal/plugin/scheduled_execution.go internal/synapse/host_calls.go,scripts/function-worker.mjs
+- `06e7921b` — 2026-11-28 23:13:18 +0330 — Route published function database calls through original caller RLS and broker checks
+  Files: internal/plugin/access_management.go,internal/plugin/published_function_database.go internal/plugin/registry_workers.go,internal/plugin/worker.go
+- `8ae8e2af` — 2026-11-28 23:12:55 +0330 — Pin exact published database table permissions alongside source and method
+  Files: internal/admin/function_publication.go
+- `ffba94fe` — 2026-11-28 23:12:42 +0330 — Test immutable published database permissions and explicit republishing
+  Files: tests/admin/scheduled_function_test.go
+- `c17dd05e` — 2026-11-28 19:21:09 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `a2b39461` — 2026-11-28 22:47:44 +0330 — Merge pull request #72 from arashrasoulzadeh/fix-local-plugin-reload
   Files: 
 - `264adc48` — 2026-11-28 22:46:55 +0330 — Exercise actual native dev restart with a stale shared artifact pin
@@ -15,6 +81,12 @@ Automatically generated from commits on main.
   Files: internal/plugin/artifact_pins.go
 - `86951be4` — 2026-11-28 22:45:16 +0330 — Test checkout-only artifact reload across generations without replacing durable pins
   Files: tests/plugin/artifact_pins_test.go
+- `478e3d70` — 2026-11-28 22:42:46 +0330 — Record verified PR 70 integration results and live watch test acceptance gate
+  Files: roadmap_backend.md
+- `c2b3be30` — 2026-11-28 22:42:36 +0330 — Cover live watch read-policy revocation in the PostgreSQL fixture
+  Files: tests/plugin/database_watch_postgres_test.go
+- `0d25329d` — 2026-11-28 22:42:12 +0330 — Exercise live PostgreSQL watch handoff, owner isolation, retries and expiry
+  Files: tests/plugin/database_watch_postgres_test.go
 - `86e7f743` — 2026-11-28 19:11:12 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
 - `f331790b` — 2026-11-28 22:40:44 +0330 — Merge pull request #70 from arashrasoulzadeh/database-production-verification
@@ -31,75 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `ad4a9e1f` — 2026-11-28 22:18:24 +0330 — Record observed database baseline CI failures and executable release gates
   Files: roadmap_backend.md
-- `4ad3890f` — 2026-11-28 22:17:59 +0330 — Add database guide payload examples and explicit release limitations
-  Files: docs/plugin-guides/database.md
-- `0468f89f` — 2026-11-28 22:17:50 +0330 — Document mounted metrics and Neuron management HTTP routes
-  Files: docs/http-api.md
-- `0b2c77da` — 2026-11-28 22:17:44 +0330 — Align legacy worker recovery test with shared Neuron refresh action
-  Files: tests/admin-ui/pages.test.mjs
-- `213befb3` — 2026-11-28 22:17:08 +0330 — Apply CI-reported Go formatting corrections (HTTP and execution tests)
-  Files: internal/app/admin.go,internal/app/neuron_metrics.go internal/app/project_http.go,tests/execution/function_profile_test.go tests/neuron/function_warm_macos_test.go
-- `22bac3d4` — 2026-11-28 22:16:53 +0330 — Apply CI-reported Go formatting corrections (Neuron runtime)
-  Files: internal/execution/function_profile.go,internal/neuron/function_runtime.go internal/neuron/function_warm_pool.go,internal/neuron/function_warm_pool_test.go internal/neuron/warm_start_gate_darwin.go,internal/neuron/warm_start_gate_other.go
-- `8dd2a093` — 2026-11-28 22:16:37 +0330 — Apply CI-reported Go formatting corrections (storage and logs)
-  Files: internal/admin/function_logs.go,internal/admin/function_logs_test.go internal/plugin/legacy_storage_adapter.go,internal/plugin/legacy_table_admin_test.go internal/plugin/sqlite_storage.go,internal/plugin/typescript_worker.go
-- `f17950c3` — 2026-11-28 22:16:21 +0330 — Apply CI-reported Go formatting corrections (Cortex and admin)
-  Files: cmd/brain/neuron.go,internal/admin/functions.go internal/cortex/function_histograms.go,internal/cortex/performance.go internal/cortex/scheduler.go,internal/cortex/telemetry.go
-- `e4ccae4d` — 2026-11-28 21:53:15 +0330 — Merge pull request #69 from arashrasoulzadeh/database-redesign-next
-  Files: 
-- `eef16998` — 2026-11-28 21:48:50 +0330 — test(database): cover disabled capture, forged watch audience and invalid poll payloads
-  Files: docs/database-redesign.md,tests/database/scoped_capture_postgres_test.go tests/plugin/database_watch_broker_test.go
-- `5a5ac32c` — 2026-11-28 21:46:43 +0330 — feat(clients): expose authenticated database watch polling across SDKs
-  Files: clients/android/src/main/kotlin/com/brain/client/DatabaseClient.kt,clients/flutter/lib/database_client.dart clients/javascript/src/database.ts,clients/javascript/src/index.ts docs/database-redesign.md,internal/app/project_http.go internal/plugin/database_watch.go,internal/plugin/database_watch_storage.go roadmap_backend.md,tests/android/DatabaseClientTest.kt tests/client/database-watch-client.test.ts,tests/flutter/database_client_test.dart
-- `076ddaa1` — 2026-11-28 21:44:04 +0330 — feat(database): wire gated authenticated watch polling into durable scoped event delivery
-  Files: docs/database-redesign.md,internal/database/outbox_schema.go internal/database/watch.go,internal/plugin/database_observations.go internal/plugin/database_watch.go,internal/plugin/observation_handoff.go internal/plugin/published_database_read.go,internal/plugin/relational_storage.go plugins/database/plugin.yaml,plugins/sdk-typescript/src/manifest-operations.generated.d.ts roadmap_backend.md,tests/plugin/database_watch_broker_test.go
-- `67c08a90` — 2026-11-28 21:42:21 +0330 — feat(database): add session-bound watch storage and native publication verification
-  Files: docs/database-redesign.md,internal/database/change_handoff.go internal/database/watch.go,internal/plugin/database_watch_storage.go internal/plugin/sqlite_storage.go,tests/database/scoped_capture_postgres_test.go tests/database/watch_test.go
-- `f9f2fd0b` — 2026-11-28 21:34:43 +0330 — feat(database): reclaim durable handoff receipts only after terminal event verification
-  Files: docs/database-redesign.md,internal/database/change_terminal.go internal/plugin/database_observation_reclaim.go,internal/plugin/database_observations.go internal/plugin/observation_handoff.go,internal/plugin/observation_queue.go internal/plugin/observation_storage.go,roadmap_backend.md tests/database/scoped_capture_postgres_test.go,tests/plugin/observation_handoff_upgrade_test.go
-- `29a25cca` — 2026-11-28 21:32:26 +0330 — fix(subscriptions): declare observer import and tighten envelope validation
-  Files: docs/plugin-guides/database.md,docs/plugin-guides/subscriptions.md plugins/subscriptions/database-observation.ts,plugins/subscriptions/plugin.yaml tests/subscriptions/database-observation.test.ts
-- `dd7e5a43` — 2026-11-28 21:31:49 +0330 — feat(database): relay fenced change leases to scoped subscription observations
-  Files: docs/database-redesign.md,internal/database/change_handoff.go internal/plugin/database_observations.go,internal/plugin/legacy_subscription_storage.go internal/plugin/observation_handoff.go,internal/plugin/observation_queue.go internal/plugin/observation_storage.go,plugins/database/plugin.yaml plugins/subscriptions/database-observation.ts,plugins/subscriptions/index.ts plugins/subscriptions/plugin.yaml,roadmap_backend.md tests/database/scoped_capture_postgres_test.go,tests/plugin/database_observation_test.go tests/subscriptions/database-observation.test.ts
-- `b2232588` — 2026-11-28 21:29:08 +0330 — feat(observations): bind durable observer grants to manifest-declared resource fields
-  Files: docs/database-redesign.md,internal/plugin/access_management.go internal/plugin/invocation_context.go,internal/plugin/manifest.go internal/plugin/observation_handoff.go,internal/plugin/observation_queue.go internal/plugin/observation_resource.go,internal/plugin/observations.go internal/plugin/registry_workers.go,roadmap_backend.md tests/plugin/observation_resource_test.go
-- `d31775a2` — 2026-11-28 21:26:39 +0330 — feat(observations): add atomic idempotent host event handoff to durable queue
-  Files: docs/database-redesign.md,internal/plugin/observation_handoff.go internal/plugin/observation_queue.go,internal/plugin/observation_storage.go internal/plugin/observations.go,internal/plugin/registry_workers.go internal/plugin/worker.go,roadmap_backend.md tests/plugin/durable_host_observation_test.go
-- `76438f8f` — 2026-11-28 21:23:37 +0330 — feat(database): add bounded host delivery batch contract and stable event identities
-  Files: docs/database-redesign.md,internal/database/delivery_runner.go roadmap_backend.md,tests/database/delivery_runner_test.go
-- `b5086654` — 2026-11-28 21:20:36 +0330 — feat(database): stage scheduled function transaction intents behind broker gate
-  Files: docs/database-redesign.md,internal/admin/function_database_intent.go internal/admin/functions.go,internal/database/function_transaction.go internal/plugin/function_transaction.go,internal/plugin/registry_workers.go internal/plugin/relational_storage.go,internal/plugin/worker.go plugins/database/plugin.yaml,roadmap_backend.md tests/database/function_transaction_test.go,tests/plugin/database_function_transaction_test.go
-- `657f4cd4` — 2026-11-28 21:17:55 +0330 — feat(database): expose bounded native schema details and migration audit metadata
-  Files: docs/database-redesign.md,internal/database/catalog.go internal/database/command.go,internal/database/fingerprint.go internal/database/schema_inspection.go,plugins/database/plugin.yaml plugins/sdk-typescript/src/manifest-operations.generated.d.ts,roadmap_backend.md tests/database/advanced_schema_postgres_test.go,tests/database/schema_inspection_test.go
-- `7f3f820c` — 2026-11-28 21:15:34 +0330 — feat(database): add typed schema defaults, check constraints and guided nullability migrations
-  Files: docs/database-redesign.md,internal/database/migration_plan.go internal/database/schema.go,internal/database/schema_values.go roadmap_backend.md,tests/database/advanced_schema_postgres_test.go tests/database/advanced_schema_test.go,tests/database/postgres_test.go
-- `aef4fb72` — 2026-11-28 21:11:51 +0330 — test(database): add opt-in isolated PostgreSQL scale benchmark and report workflow
-  Files: .github/workflows/database-scale.yml,docs/database-scale.md roadmap_backend.md,tests/database/benchmark_helpers_test.go tests/database/benchmark_metrics_test.go,tests/database/scale_benchmark_test.go
-- `d97a10f2` — 2026-11-28 21:10:05 +0330 — feat(client): add Kotlin and Flutter published database transport contracts
-  Files: clients/android/README.md,clients/android/src/main/kotlin/com/brain/client/DatabaseClient.kt clients/flutter/lib/database_client.dart,roadmap_backend.md tests/android/DatabaseClientTest.kt,tests/flutter/database_client_test.dart
-- `23a12d7c` — 2026-11-28 21:09:03 +0330 — feat(client): add explicit public and user database query contracts
-  Files: clients/javascript/src/database.ts,clients/javascript/src/index.ts tests/client/published-database-client.test.ts
-- `3c268f69` — 2026-11-28 21:07:01 +0330 — feat(database): add lease-bound scoped invalidation checks and PostgreSQL regression cases
-  Files: docs/database-redesign.md,internal/database/change_invalidation.go roadmap_backend.md,tests/database/postgres_test.go tests/database/scoped_capture_postgres_test.go
-- `4d87acc1` — 2026-11-28 21:05:44 +0330 — feat(database): capture bounded old/new authorization scopes through reviewed migrations
-  Files: docs/database-redesign.md,internal/database/catalog.go internal/database/change_scope.go,internal/database/migration_plan.go internal/database/outbox.go,internal/database/provision.go internal/database/scoped_capture.go,tests/database/change_scope_test.go
-- `c5aafae5` — 2026-11-28 21:03:09 +0330 — test(database): exercise owner mutations, revocation, retries and constraint safety
-  Files: docs/plugin-guides/database.md,internal/database/exposure_store.go roadmap_backend.md,tests/database/owner_write_postgres_test.go tests/database/postgres_test.go
-- `8acc53f5` — 2026-11-28 21:02:28 +0330 — feat(database): expose default-denied authenticated owner mutation routes
-  Files: docs/database-redesign.md,internal/database/exposure_store.go internal/database/owner_write_safety.go,internal/plugin/published_database_read.go internal/plugin/registry_workers.go,internal/plugin/relational_storage.go internal/plugin/user_session.go,plugins/database/index.ts plugins/database/plugin.yaml,plugins/sdk-typescript/src/manifest-operations.generated.d.ts tests/database/plugin.test.ts,tests/plugin/database_published_read_test.go
-- `cfe958a3` — 2026-11-28 21:01:20 +0330 — feat(database): add explicit owner-write RLS policies and transactional mutation primitive
-  Files: internal/database/exposure.go,internal/database/exposure_store.go internal/database/owner_write.go,internal/database/owner_write_store.go tests/database/owner_write_test.go
-- `50652786` — 2026-11-28 20:58:06 +0330 — Merge pull request #68 from arashrasoulzadeh/database-redesign-followup
-  Files: 
-- `9a704f84` — 2026-11-28 20:56:01 +0330 — test(database): exercise ownership changes and fail-closed exposure drift
-  Files: docs/plugin-guides/database.md,internal/database/migration.go tests/database/exposure_postgres_test.go,tests/plugin/access_management_test.go
-- `2512822a` — 2026-11-28 20:54:29 +0330 — feat(database): wire default-denied published read routes through existing auth broker
-  Files: docs/database-redesign.md,internal/database/migration_plan.go internal/plugin/published_database_read.go,internal/plugin/registry_workers.go internal/plugin/relational_storage.go,internal/plugin/user_session.go internal/plugin/worker.go,plugins/database/index.ts plugins/database/plugin.yaml,plugins/sdk-typescript/src/manifest-operations.generated.d.ts roadmap_backend.md,tests/database/plugin.test.ts tests/plugin/access_management_test.go,tests/plugin/database_published_read_test.go
-- `9cfd7115` — 2026-11-28 20:52:10 +0330 — feat(database): add versioned read exposure policies and restricted host reads
-  Files: docs/database-redesign.md,internal/database/command.go internal/database/exposure.go,internal/database/exposure_store.go internal/database/fingerprint.go,internal/database/migration.go internal/database/migration_plan.go,tests/database/exposure_postgres_test.go tests/database/exposure_test.go,tests/database/postgres_test.go
-- `d6205206` — 2026-11-28 20:47:52 +0330 — docs(database): record remaining verification and production release gates
-  Files: roadmap_backend.md
-- `4917966e` — 2026-11-28 20:46:51 +0330 — feat(client): add typed database query builder and mutation API to JavaScript client
-  Files: clients/javascript/src/client.ts,clients/javascript/src/database.ts clients/javascript/src/index.ts,docs/database-redesign.md tests/client/database-client.test.ts
-- `88c5a2bf` — 2026-11-28 20:44:45 +0330 — feat(database): expose reviewed reads through existing function bridge and test batch permissions
-  Files: docs/database-redesign.md,internal/plugin/function_read.go internal/plugin/registry_storage.go,internal/plugin/registry_workers.go plugins/database/plugin.yaml,tests/plugin/database_broker_test.go
