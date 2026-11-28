@@ -50,6 +50,35 @@ Baseline `e4ccae4d434553a347fb8b25be853ae89170b516` (PR #69). PR #68 PostgreSQL 
 
 Keep published reads/writes, function writes, observation delivery, published subscriptions and native outbox delivery default-denied. Do not remove legacy application storage or enable destructive migrations before verified cutover/recovery.
 
+### PR #70 integration verification
+
+PR #70 was merged as `f331790be4b9baed993038455bdedf0d3390f393`. The [database workflow](https://github.com/arashrasoulzadeh/brain/actions/runs/46179172384) passed on its final head: real `TestPostgresNativeRecords` (3.67 seconds, not a benchmark), database broker and durable observation contracts, host compile, generated manifest SDK, and TypeScript lint/typecheck/tests. Documentation and browser verification passed. Full general tests and coverage were still pending at merge; no release gates are waived.
+
+- [ ] Execute `BRAIN_TEST_POSTGRES_DSN=... go test -count=1 -v ./tests/plugin -run '^TestDatabaseWatchPostgresHandoff
+
+- [ ] Verify native PostgreSQL pool, project roles, RLS, transaction lifecycle and integration suite.
+- [ ] Verify operator-only database plugin, broker binding, schema inspection, CRUD, idempotency and change history.
+- [ ] Verify guided versioned migrations, transactional dry runs, native indexes/constraints and structural drift fingerprints (implemented; PostgreSQL execution pending); verify typed constant defaults, native CHECK constraints and guided nullability/default changes (implemented; focused planner tests pass); finish destructive DDL, type changes, full dependency validation and restore/review.
+- [ ] Verify gated public/authenticated/owner read exposure, migration metadata, native SELECT RLS, column/filter/sort allowlists, broker grants and session rechecks (implemented; real PostgreSQL and full broker CI pending); verify owner-only writes, write-column allowlists and authorization-aware retry receipts (implemented behind a separate default-denied gate); complete relationship-aware user writes and server credentials; verify versioned old/new scoped capture and lease-bound table invalidation preparation (implemented); integrate existing subscriptions/functions consumers and realtime authorization.
+- [ ] Verify legacy snapshot and resumable import integrity, interruption/resume, duplicate detection and rollback; rehearse cutover/recovery (streaming parser unit tests pass; PostgreSQL/SQLite integration pending).
+- [ ] Complete dedicated admin workspace (native schema description and paginated migration audit action implemented; real PostgreSQL/browser verification pending), client subscription integration and SDK parity; JavaScript/TypeScript operator and published public/user contracts implemented and isolated tests passed. Kotlin published public/user structured transport implemented and focused test body passed; Flutter equivalent implemented, execution pending. Full client and browser gates pending.
+- [ ] Verify bounded membership, range and literal text filters (unit and real PostgreSQL CI; implementation merged in PR #68).
+- [ ] Verify nested AND/OR filters, multi-column sorting, stable composite cursors, counts and bounded aggregations in full CI and real PostgreSQL (implemented; focused unit tests pass).
+- [ ] Verify bounded homogeneous bulk operations in full CI and real PostgreSQL (implemented; focused unit tests pass).
+- [ ] Verify version-checked upsert and broker-authorized mixed-operation/cross-table transactions (implemented; focused tests pass; broker and PostgreSQL integration pending).
+- [ ] Verify PostgreSQL 16 role memberships, session identity, permission revocation, idempotency races, and connection reuse (role admission/commit checks implemented; integration pending).
+- [ ] Verify creation-time native indexes, unique constraints and same-project foreign keys (implemented; focused plan tests pass).
+- [ ] Verify durable outbox claims, leases, retries, dead letters, retention and backpressure without sequence-watermark loss (storage and bounded host lease-draining contract implemented; stable project-scoped event IDs, revocation and stale-lease tests pass in isolated harness; generic atomic durable observation-queue handoff and manifest-scoped observer authorization implemented (restart, retry, rollback and resource revocation tests added); leased PostgreSQL handoff and a scoped control-plane subscriptions observer implemented behind default-denied gate; verify broker/PostgreSQL integration, verify terminal-event identity-checked receipt reclamation and metadata upgrade (implemented; PostgreSQL execution pending), authenticated session-bound watch polling and lease-scoped revision relay implemented behind default-denied gates; verify end-to-end, verify SDK watch polling methods (JS and Kotlin focused tests passed; Flutter unexecuted); add automatic reconnect and WebSocket support; complete function consumers; delivery remains disabled).
+- [ ] Verify operator function reads through existing function bridge; verify staged scheduled operator function transactions through the existing Neuron bridge (implemented behind default-denied gate; focused intent tests pass, broker/host/PostgreSQL integration pending); complete change/scheduled triggers, multi-host function permission coordination and scoped subscription delivery with existing Cortex, Neuron, Synapse and observations.
+- [ ] Verify resumable SQLite inventory, explicit mapping, durable checkpoints and source/target integrity checks (implemented); exercise large snapshots and rehearse safe cutover/rollback with original snapshots retained.
+- [ ] Measure 1K, 100K and 1M record workloads; verify pool limits, concurrent writes, outbox lag and function overhead (legacy invocation serialization bypassed only for native relational planner; measurement pending).
+- [ ] Rehearse production provisioning, TLS, separate credentials, backups, restore, monitoring and release rollback.
+- [ ] Retire legacy Tables only after all migration and release gates pass.
+
+- [ ] Execute opt-in PostgreSQL scale benchmark at 1K/100K/1M rows (harness and manual workflow added); publish measured latency, throughput, memory, query plans, pool waits, concurrent version checks and outbox lag; complete CPU, end-to-end and function overhead measurements.
+` on a disposable PostgreSQL instance. The follow-up test joins real PostgreSQL capture and lease draining, the existing permission broker, and SQLite watch/receipt storage, including owner isolation, initial snapshot, retry, ownership transfer, cancellation, session expiry and policy revocation. Worker replies are fixtures; actual HTTP/WebSocket client transport and production worker execution remain separate end-to-end gates.
+- [ ] Verify the integrated test in database CI and run full repository checks before enabling any production watch or delivery gate.
+
 ### Existing implementation acceptance criteria
 
 - [ ] Verify native PostgreSQL pool, project roles, RLS, transaction lifecycle and integration suite.
