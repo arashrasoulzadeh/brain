@@ -62,15 +62,6 @@ func (s *Store) WithinProject(ctx context.Context, readOnly bool, work func(cont
 	if _, err := tx.ExecContext(ctx, "SET LOCAL search_path = pg_catalog"); err != nil {
 		return err
 	}
-	var safe bool
-	err = tx.QueryRowContext(ctx, `SELECT NOT (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolcanlogin OR rolreplication)
-FROM pg_catalog.pg_roles WHERE rolname = current_user`).Scan(&safe)
-	if err != nil {
-		return err
-	}
-	if !safe {
-		return ErrUnsafeRole
-	}
 	milliseconds := strconv.FormatInt(s.timeout.Milliseconds(), 10)
 	if _, err := tx.ExecContext(ctx, `SELECT pg_catalog.set_config('statement_timeout', $1, true),
 pg_catalog.set_config('lock_timeout', $1, true),
@@ -78,10 +69,16 @@ pg_catalog.set_config('brain.project_id', $2, true),
 pg_catalog.set_config('brain.actor_id', $3, true)`, milliseconds, caller.ProjectID, caller.ActorID); err != nil {
 		return err
 	}
+	if err := validateRuntimeScope(ctx, tx, names); err != nil {
+		return err
+	}
 	if err := work(ctx, tx, names); err != nil {
 		return err
 	}
 	if err := authorizeCommit(); err != nil {
+		return err
+	}
+	if err := validateRuntimeScope(ctx, tx, names); err != nil {
 		return err
 	}
 	return tx.Commit()
