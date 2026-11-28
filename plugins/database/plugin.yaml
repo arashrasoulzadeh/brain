@@ -131,6 +131,8 @@ admin:
               type: string
             - name: descending
               type: boolean
+            - name: order_by
+              type: json
         - title: Insert record
           operation: database.records.insert
           fields:
