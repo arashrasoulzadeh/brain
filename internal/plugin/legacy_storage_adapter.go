@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"bytes"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -131,7 +132,9 @@ func prepareLegacyStorageEffect(storage *SQLiteStorage, request WorkerRequest) (
 	}
 
 	var input map[string]any
-	if json.Unmarshal(request.Payload, &input) != nil || input == nil {
+	decoder := json.NewDecoder(bytes.NewReader(request.Payload))
+	if request.PluginID == "tables" { decoder.UseNumber() }
+	if !json.Valid(request.Payload) || decoder.Decode(&input) != nil || input == nil {
 		return request, nil, ErrInvalidWorkerRequest
 	}
 	key := ""

@@ -2,6 +2,10 @@ import { adminHeaders, projectAdminURL } from "./admin-api";
 import type { AdminContribution } from "./admin-registry";
 import type { AdminInventoryPage } from "./admin-types";
 
+export class AdminActionError extends Error {
+  constructor(public readonly status: number, message: string) { super(message); this.name = "AdminActionError"; }
+}
+
 export async function invokeAdminAction(token: string, contribution: AdminContribution, operation: string, payload: unknown, signal: AbortSignal, query = false): Promise<unknown> {
   const action = contribution.page.actions.find(item => item.operation === operation);
   if (!action || (query && !action.read_only)) throw new Error("Action unavailable");
@@ -14,7 +18,12 @@ export async function invokeAdminAction(token: string, contribution: AdminContri
     headers: adminHeaders(token, { "content-type": "application/json" }),
     signal, body,
   });
-  if (!response.ok) throw new Error(await response.text());
+  if (!response.ok) {
+    const body = await response.text();
+    let message = body;
+    try { const decoded = JSON.parse(body); if (typeof decoded.message === "string") message = decoded.message; } catch { /* plain text response */ }
+    throw new AdminActionError(response.status, message || response.statusText);
+  }
   const result = await response.json() as { Success: boolean; Payload?: string; ErrorCode?: string };
   if (!result.Success) throw new Error(result.ErrorCode || "Plugin operation failed");
   if (!result.Payload) return null;

@@ -148,6 +148,8 @@ func (s *SQLiteStorage) Append(projectID, table string, row map[string]any) erro
 }
 
 func appendSQLiteRow(db sqliteExecutor, projectID, table string, row map[string]any) error {
+	if strings.TrimSpace(table) == "" { return ErrStorageTableRequired }
+	if row == nil { return ErrInvalidWorkerRequest }
 	encoded, err := json.Marshal(row)
 	if err != nil { return err }
 	// SQLite serializes the write statement. Do not fetch a snapshot and
