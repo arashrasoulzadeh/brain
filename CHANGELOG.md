@@ -3,6 +3,18 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `d481e6ff` — 2026-11-28 16:10:28 +0330 — Measure Node initialization, descriptor loading and VM setup
+  Files: scripts/function-worker.mjs
+- `3f115dcb` — 2026-11-28 16:09:44 +0330 — Display hierarchical function latency with fractional milliseconds
+  Files: admin-nextjs/app/functions/[name]/view.tsx
+- `579ea3fb` — 2026-11-28 16:09:37 +0330 — Add hierarchical latency rows and fractional millisecond helpers
+  Files: admin-nextjs/app/lib/function-inspection.ts
+- `c9761434` — 2026-11-28 16:09:30 +0330 — Expose cumulative lifecycle histograms through authenticated Prometheus endpoint
+  Files: internal/app/neuron_metrics.go
+- `cddeb7b9` — 2026-11-28 16:09:27 +0330 — Expose cumulative lifecycle histograms through authenticated Prometheus endpoint
+  Files: internal/cortex/scheduler.go
+- `385300ad` — 2026-11-28 12:39:05 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `6b457b5f` — 2026-11-28 16:08:08 +0330 — Add bounded cumulative function lifecycle histograms
   Files: internal/cortex/function_histograms.go
 - `d99990f8` — 2026-11-28 16:08:01 +0330 — Collect successful function lifecycle timing histograms
@@ -91,15 +103,3 @@ Automatically generated from commits on main.
   Files: Makefile,docs/developers.md scripts/dev-stack.py,tests/development/test_dev_stack.py
 - `0fd05f02` — 2026-11-28 14:43:45 +0330 — Wait for Brain HTTP liveness before launching development admin
   Files: docs/developers.md,scripts/dev-stack.py tests/development/test_dev_stack.py
-- `176a48d7` — 2026-11-28 14:41:38 +0330 — Distinguish admitted public function execution failures from concealed routes
-  Files: docs/functions-runtime.md,docs/http-api.md internal/admin/function_execution.go,internal/admin/functions.go internal/app/admin_functions.go,tests/admin/scheduled_function_test.go tests/app/function_http_test.go
-- `31e357c2` — 2026-11-28 14:37:51 +0330 — Allocate new immutable publication version when edited source conflicts
-  Files: admin-nextjs/app/functions/[name]/view.tsx,docs/admin-pages/function-detail.md docs/functions-runtime.md,docs/http-api.md internal/admin/function_publication.go,internal/admin/functions.go tests/admin/function_publication_test.go,tests/app/function_http_test.go
-- `43b69707` — 2026-11-28 14:34:36 +0330 — Merge pull request #61 from arashrasoulzadeh/architecture/cortex-execution-telemetry
-  Files: 
-- `2dfef6a1` — 2026-11-28 14:33:26 +0330 — Expose bounded Cortex execution telemetry and real launcher usage
-  Files: admin-nextjs/app/lib/neuron-dashboard.ts,admin-nextjs/app/workers/view.tsx docs/unified-execution-architecture.md,internal/cortex/scheduler.go internal/cortex/telemetry.go,internal/neuron/function_runtime.go internal/neuron/typescript.go,internal/plugin/process_usage.go internal/plugin/process_usage_other.go,internal/plugin/process_usage_unix.go tests/admin-ui/neuron-console.test.mjs,tests/cortex/telemetry_test.go
-- `85b5f2cb` — 2026-11-28 14:31:47 +0330 — Merge pull request #60 from arashrasoulzadeh/architecture/distributed-function-runtime
-  Files: 
-- `ae02ab4e` — 2026-11-28 14:31:22 +0330 — Exercise published function API in runtime integration tests
-  Files: internal/admin/function_execution.go,internal/admin/functions.go internal/neuron/function_runtime.go,scripts/test-runtime-api.mjs
