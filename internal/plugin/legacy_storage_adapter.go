@@ -133,7 +133,9 @@ func prepareLegacyStorageEffect(storage *SQLiteStorage, request WorkerRequest) (
 
 	var input map[string]any
 	decoder := json.NewDecoder(bytes.NewReader(request.Payload))
-	if request.PluginID == "tables" { decoder.UseNumber() }
+	if request.PluginID == "tables" {
+		decoder.UseNumber()
+	}
 	if !json.Valid(request.Payload) || decoder.Decode(&input) != nil || input == nil {
 		return request, nil, ErrInvalidWorkerRequest
 	}

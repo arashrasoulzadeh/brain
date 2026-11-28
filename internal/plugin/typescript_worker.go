@@ -48,18 +48,18 @@ type TypeScriptWorkerOptions struct {
 }
 
 type TypeScriptWorker struct {
-	command          *exec.Cmd
-	env              []string
-	stdin            io.WriteCloser
-	reader           *bufio.Reader
-	options          TypeScriptWorkerOptions
-	mutex            sync.Mutex
-	ready            bool
-	startupHandshake bool
+	command                    *exec.Cmd
+	env                        []string
+	stdin                      io.WriteCloser
+	reader                     *bufio.Reader
+	options                    TypeScriptWorkerOptions
+	mutex                      sync.Mutex
+	ready                      bool
+	startupHandshake           bool
 	spawnNanos, readinessNanos int64
-	launcherMarker bool
-	launcherNanos int64
-	done             chan struct{}
+	launcherMarker             bool
+	launcherNanos              int64
+	done                       chan struct{}
 }
 
 func NewTypeScriptWorker(command string, arguments ...string) *TypeScriptWorker {
@@ -198,7 +198,10 @@ func (w *TypeScriptWorker) StartContext(ctx context.Context) error {
 	w.stdin = stdin
 	w.reader = bufio.NewReader(stdout)
 	if w.startupHandshake {
-		type startupAck struct { line string; launcherNanos int64 }
+		type startupAck struct {
+			line          string
+			launcherNanos int64
+		}
 		ack := make(chan startupAck, 1)
 		go func() {
 			line, err := w.reader.ReadSlice('\n')
@@ -211,7 +214,7 @@ func (w *TypeScriptWorker) StartContext(ctx context.Context) error {
 				ack <- startupAck{}
 				return
 			}
-			ack <- startupAck{string(line),elapsed}
+			ack <- startupAck{string(line), elapsed}
 		}()
 		timer := time.NewTimer(15 * time.Second)
 		defer timer.Stop()

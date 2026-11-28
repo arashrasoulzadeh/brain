@@ -3,9 +3,9 @@ package plugin
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"sync"
-	"fmt"
 	"testing"
 )
 
@@ -101,43 +101,65 @@ func TestTableAdminPageAndRevisionCheckedMutation(t *testing.T) {
 }
 
 func TestTableConcurrentAppendsPreserveAllRows(t *testing.T) {
-	path := filepath.Join(t.TempDir(),"tables.sqlite")
-	first,err := OpenSQLiteStorage(path)
-	if err != nil { t.Fatal(err) }
+	path := filepath.Join(t.TempDir(), "tables.sqlite")
+	first, err := OpenSQLiteStorage(path)
+	if err != nil {
+		t.Fatal(err)
+	}
 	defer first.Close()
-	second,err := OpenSQLiteStorage(path)
-	if err != nil { t.Fatal(err) }
+	second, err := OpenSQLiteStorage(path)
+	if err != nil {
+		t.Fatal(err)
+	}
 	defer second.Close()
 	var wg sync.WaitGroup
-	for i:=0;i<64;i++ {
+	for i := 0; i < 64; i++ {
 		wg.Add(1)
-		go func(i int){
+		go func(i int) {
 			defer wg.Done()
 			store := first
-			if i%2 == 0 { store = second }
-			if err := store.Append("alpha","messages",map[string]any{"id":fmt.Sprint(i)}); err != nil { t.Error(err) }
+			if i%2 == 0 {
+				store = second
+			}
+			if err := store.Append("alpha", "messages", map[string]any{"id": fmt.Sprint(i)}); err != nil {
+				t.Error(err)
+			}
 		}(i)
 	}
 	wg.Wait()
-	rows,err := first.Rows("alpha","messages")
-	if err != nil || len(rows)!=64 { t.Fatalf("rows=%d err=%v",len(rows),err) }
+	rows, err := first.Rows("alpha", "messages")
+	if err != nil || len(rows) != 64 {
+		t.Fatalf("rows=%d err=%v", len(rows), err)
+	}
 	seen := map[string]bool{}
-	for _,row := range rows {
-		id,ok := row["id"].(string)
-		if !ok || seen[id] { t.Fatalf("duplicate or invalid id: %v",row) }
+	for _, row := range rows {
+		id, ok := row["id"].(string)
+		if !ok || seen[id] {
+			t.Fatalf("duplicate or invalid id: %v", row)
+		}
 		seen[id] = true
 	}
-	if err := first.Append("alpha"," ",map[string]any{}); !errors.Is(err,ErrStorageTableRequired) { t.Fatal(err) }
+	if err := first.Append("alpha", " ", map[string]any{}); !errors.Is(err, ErrStorageTableRequired) {
+		t.Fatal(err)
+	}
 }
 
 func TestTableAppendRetainsExactJSONNumbers(t *testing.T) {
-	s,err := OpenSQLiteStorage(filepath.Join(t.TempDir(),"tables.sqlite"))
-	if err != nil { t.Fatal(err) }
+	s, err := OpenSQLiteStorage(filepath.Join(t.TempDir(), "tables.sqlite"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	defer s.Close()
-	request := WorkerRequest{ProjectID:"alpha",PluginID:"tables",Operation:"tables.write",Payload:[]byte(`{"table":"messages","row":{"id":9007199254740993}}`)}
-	_,commit,err := prepareLegacyStorageRequest(s,request)
-	if err != nil || commit == nil { t.Fatal(err) }
-	if err := commit(); err != nil { t.Fatal(err) }
-	_,rows,err := tableSnapshot(s,"alpha","messages")
-	if err != nil || len(rows)!=1 || string(rows[0]) != `{"id":9007199254740993}` { t.Fatalf("precision lost: %s (%v)",rows,err) }
+	request := WorkerRequest{ProjectID: "alpha", PluginID: "tables", Operation: "tables.write", Payload: []byte(`{"table":"messages","row":{"id":9007199254740993}}`)}
+	_, commit, err := prepareLegacyStorageRequest(s, request)
+	if err != nil || commit == nil {
+		t.Fatal(err)
+	}
+	if err := commit(); err != nil {
+		t.Fatal(err)
+	}
+	_, rows, err := tableSnapshot(s, "alpha", "messages")
+	if err != nil || len(rows) != 1 || string(rows[0]) != `{"id":9007199254740993}` {
+		t.Fatalf("precision lost: %s (%v)", rows, err)
+	}
 }
