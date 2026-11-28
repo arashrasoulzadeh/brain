@@ -73,3 +73,33 @@ func (p FunctionProfile) Stages() []FunctionStage {
 		{"filesystem cleanup", p.FilesystemCleanupNanos},
 	}
 }
+
+ // FunctionRuntimeStages reads optional trusted-worker timing measurements.
+ // Missing or invalid fields are omitted, not treated as zero observations.
+ // Stage names and ordering are fixed for bounded metrics cardinality.
+func FunctionRuntimeStages(output json.RawMessage) []FunctionStage {
+	var envelope struct {
+		Timings struct {
+			NodeEntry *float64 `json:"node_entry_ms"`
+			Descriptor *float64 `json:"descriptor_ms"`
+			Source *float64 `json:"source_ms"`
+			Helper *float64 `json:"helper_ms"`
+			VMSetup *float64 `json:"vm_setup_ms"`
+		} `json:"timings"`
+	}
+	if json.Unmarshal(output, &envelope) != nil { return nil }
+	t := envelope.Timings
+	var stages []FunctionStage
+	for _, v := range []struct { name string; ms *float64 }{
+		{"node initialization",t.NodeEntry},
+		{"descriptor loading",t.Descriptor},
+		{"source loading",t.Source},
+		{"SDK helper loading",t.Helper},
+		{"VM setup",t.VMSetup},
+	} {
+		if v.ms != nil && *v.ms >= 0 && *v.ms <= 60000 {
+			stages = append(stages, FunctionStage{v.name,int64(*v.ms*1e6)})
+		}
+	}
+	return stages
+}
