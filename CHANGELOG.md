@@ -3,6 +3,16 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `9529c6e3` — 2026-11-29 01:27:06 +0330 — Consolidate remaining work into one active roadmap
+  Files: .agents/phase-00.md,AGENTS.md implementation/00-local-foundation.md,implementation/01-project-and-plugin-host.md implementation/02-co-op-arena.md,implementation/03-app-data-and-auth.md implementation/04-go-functions-and-turns.md,implementation/05-plugin-ui-and-workflows.md implementation/06-clients-and-release.md,implementation/dynamic-runtime.md implementation/plugin-context-observations.md,phases.md roadmap.md,roadmap_admin.md roadmap_backend.md,roadmap_client.md
+- `ceacebdd` — 2026-11-29 01:24:50 +0330 — Merge pull request #74 from arashrasoulzadeh/docs/brain-site-redesign
+  Files: 
+- `e5db9009` — 2026-11-29 01:23:15 +0330 — docs: redesign Brain landing, navigation, and documentation experience
+  Files: README.md,docs/admin-pages/README.md docs/admins.html,docs/admins.md docs/assets/brain.css,docs/assets/brain.svg docs/assets/brand.css,docs/browser-quickstart.md docs/deployment-runbook.md,docs/developers.html docs/developers.md,docs/flutter-quickstart.md docs/http-api.md,docs/index.html docs/index.md,docs/phase-options.html docs/plugin-guides/index.md,docs/plugin-manifest.md docs/quality.md,docs/restore-runbook.md docs/runtime-operations.md,docs/sdk-reference.md docs/site.css,mkdocs.yml scripts/docs_navigation.py,tests/documentation/test_docs_navigation.py
+- `d0756402` — 2026-11-29 01:22:14 +0330 — Prune verified roadmap tasks and reconcile duplicated backend checklist
+  Files: roadmap.md,roadmap_admin.md roadmap_backend.md
+- `cf757e8a` — 2026-11-28 21:50:54 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `c3552aeb` — 2026-11-29 01:18:59 +0330 — Merge pull request #71 from arashrasoulzadeh/database-live-watch-integration
   Files: 
 - `2b784d36` — 2026-11-29 01:18:44 +0330 — Merge main into database watch integration and reconcile verification roadmap
@@ -92,14 +102,4 @@ Automatically generated from commits on main.
 - `f331790b` — 2026-11-28 22:40:44 +0330 — Merge pull request #70 from arashrasoulzadeh/database-production-verification
   Files: 
 - `cc0d90e9` — 2026-11-28 22:33:42 +0330 — Record PR 69 verification failures and expanded database CI gate
-  Files: roadmap_backend.md
-- `fab25f44` — 2026-11-28 22:33:35 +0330 — Expose database formatting diffs and run broker regression contracts in database CI
-  Files: .github/workflows/database.yml
-- `f8f4930c` — 2026-11-28 22:33:01 +0330 — Include relational database in mandatory plugin guide index
-  Files: docs/plugin-guides/index.md
-- `9a0a47ee` — 2026-11-28 22:32:46 +0330 — Fix remaining PR 69 database and observation formatting failures
-  Files: internal/plugin/database_observation_reclaim.go,internal/plugin/database_watch.go internal/plugin/observation_handoff.go,internal/plugin/observations.go tests/database/scale_benchmark_test.go,tests/plugin/database_watch_broker_test.go
-- `681f1a4d` — 2026-11-28 18:54:31 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `ad4a9e1f` — 2026-11-28 22:18:24 +0330 — Record observed database baseline CI failures and executable release gates
   Files: roadmap_backend.md
