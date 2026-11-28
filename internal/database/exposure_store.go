@@ -79,6 +79,9 @@ WHERE n.nspname=$1 AND c.relname=$2 AND p.polname='_brain_published_read' AND p.
 	if err != nil || digest != exposureDigest(policy) {
 		return ErrSchemaDrift
 	}
+	if policy.Writes != nil {
+		return verifyOwnerWriteSafety(ctx, tx, ns, table.Name)
+	}
 	return nil
 }
 

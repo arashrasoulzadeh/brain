@@ -19,8 +19,12 @@ capabilities:
   - database.records.transaction
   - database.changes.read
   - database.published.read
+  - database.published.insert
+  - database.published.update
+  - database.published.delete
 config_schema:
   publishedReads: bool
+  publishedWrites: bool
 routes:
   - operation: database.tables.list
     method: POST
@@ -166,6 +170,30 @@ routes:
     function: preparePublishedRead
     helper: sdk.context
     capability: database.published.read
+    resource_field: table
+  - operation: database.published.user.insert
+    method: POST
+    path: /published/user/insert
+    auth: user
+    function: preparePublishedWrite
+    helper: sdk.context
+    capability: database.published.insert
+    resource_field: table
+  - operation: database.published.user.update
+    method: POST
+    path: /published/user/update
+    auth: user
+    function: preparePublishedWrite
+    helper: sdk.context
+    capability: database.published.update
+    resource_field: table
+  - operation: database.published.user.delete
+    method: POST
+    path: /published/user/delete
+    auth: user
+    function: preparePublishedWrite
+    helper: sdk.context
+    capability: database.published.delete
     resource_field: table
 admin:
   version: 1

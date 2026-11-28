@@ -57,7 +57,7 @@ func (p relationalStoragePlanner) prepareResponseWithObservations(request Worker
 	if !validAccessPrincipal(actor) || request.originalPrincipal() != actor || request.Project == nil || request.Project.ID != request.ProjectID || !request.Project.Active {
 		return request, nil, ErrActorDenied
 	}
-	kind, _, published := publishedReadKind(request.Operation)
+	kind, _, published := publishedDatabaseKind(request.Operation)
 	if !published {
 		if !strings.HasPrefix(actor, "operator:") || actor == database.LegacyImportPrincipal {
 			return request, nil, ErrActorDenied
@@ -103,12 +103,18 @@ func (p relationalStoragePlanner) prepareResponseWithObservations(request Worker
 		ctx := project.WithCaller(request.executionContext(), request.ProjectID, actor)
 		var result json.RawMessage
 		if published {
-			result, err := p.relational.ReadPublished(ctx, command, func() error {
+			authorize := func() error {
 				if err := request.executionContext().Err(); err != nil {
 					return err
 				}
 				return p.registry.authorizeInvocationLocked(request, false)
-			})
+			}
+			var err error
+			if command.IsWrite() {
+				result, err = p.relational.WritePublished(ctx, command, authorize)
+			} else {
+				result, err = p.relational.ReadPublished(ctx, command, authorize)
+			}
 			if err != nil {
 				return relationalError(err)
 			}

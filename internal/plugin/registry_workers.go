@@ -387,11 +387,11 @@ func (r *Registry) authorizeInvocationLocked(request WorkerRequest, observer boo
 		return ErrGrantDenied
 	}
 	if request.PluginID == "database" {
-		if _, _, published := publishedReadKind(request.Operation); published {
+		if _, _, published := publishedDatabaseKind(request.Operation); published {
 			if observer || scopeErr != nil {
 				return ErrActorDenied
 			}
-			if err := r.authorizePublishedReadLocked(request, route, installation, resource); err != nil {
+			if err := r.authorizePublishedDatabaseLocked(request, route, installation, resource); err != nil {
 				return err
 			}
 		}

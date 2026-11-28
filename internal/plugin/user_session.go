@@ -21,7 +21,7 @@ func (r *Registry) InvokeWithUserSession(request WorkerRequest, token string) (W
 	request.originPrincipal = ""
 	request.requireAccessPolicy = true
 	if request.PluginID == "database" {
-		if _, auth, published := publishedReadKind(request.Operation); published && auth == "user" {
+		if _, auth, published := publishedDatabaseKind(request.Operation); published && auth == "user" {
 			// Serialize with local auth session/account mutations, using the
 			// existing auth storage stripe. Never attach the raw token.
 			planner, unlock := r.lockStorageInvocation(WorkerRequest{ProjectID: request.ProjectID, PluginID: "auth"})
