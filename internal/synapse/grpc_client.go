@@ -5,6 +5,7 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"errors"
+	"io"
 	"sync"
 	"time"
 
@@ -54,6 +55,14 @@ func RunNeuron(ctx context.Context, address string, tlsConfig *tls.Config, cfg n
 	// Bound the handshake even if the address is unreachable.
 	handshakeTimeout := time.AfterFunc(5*time.Second, cancel)
 	if err = stream.Send(&pb.NeuronMessage{Body: &pb.NeuronMessage_Register{Register: reg}}); err != nil {
+		// A server can reject enrollment before receiving our registration.
+		// gRPC Send returns EOF in that race; Recv carries the authoritative
+		// status. Keep the existing handshake deadline active while reading it.
+		if errors.Is(err, io.EOF) {
+			if _, receiveErr := stream.Recv(); receiveErr != nil {
+				err = receiveErr
+			}
+		}
 		handshakeTimeout.Stop()
 		return err
 	}
