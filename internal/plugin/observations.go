@@ -23,6 +23,7 @@ type EventSpec struct {
 	Name   string            `yaml:"name" json:"name"`
 	Fields map[string]string `yaml:"fields" json:"fields"`
 	Source string            `yaml:"source,omitempty" json:"source,omitempty"`
+	ResourceField string    `yaml:"resource_field,omitempty" json:"resource_field,omitempty"`
 }
 
 type ObserverSpec struct {
@@ -31,6 +32,7 @@ type ObserverSpec struct {
 	Function   string `yaml:"function"`
 	Capability string `yaml:"capability"`
 	Persist    bool   `yaml:"persist,omitempty"`
+	ResourceField string `yaml:"resource_field,omitempty" json:",omitempty"`
 }
 
 type ObservationIntent struct {
@@ -57,6 +59,9 @@ func validateObservationContract(m Manifest, capabilities map[string]bool) error
 		if !eventIdentifier.MatchString(event.Name) || events[event.Name] || len(event.Fields) > 32 || (event.Source != "" && event.Source != "host") {
 			return ErrInvalidManifest
 		}
+		if event.ResourceField != "" && (event.Source != "host" || event.Fields[event.ResourceField] != "string" || !validResponseKey(event.ResourceField)) {
+			return ErrInvalidManifest
+		}
 		events[event.Name] = true
 		for field, kind := range event.Fields {
 			if !validResponseKey(field) || (kind != "string" && kind != "number" && kind != "boolean") {
@@ -69,7 +74,7 @@ func validateObservationContract(m Manifest, capabilities map[string]bool) error
 		if !eventIdentifier.MatchString(observer.Plugin) || !eventIdentifier.MatchString(observer.Event) ||
 			!validResponseKey(observer.Function) || !capabilities[observer.Capability] ||
 			observer.Capability != "observe."+observer.Plugin+"."+observer.Event ||
-			observers[observer.operation()] {
+			observers[observer.operation()] || (observer.ResourceField != "" && !validResponseKey(observer.ResourceField)) {
 			return ErrInvalidManifest
 		}
 		observers[observer.operation()] = true
@@ -104,6 +109,12 @@ func (m Manifest) acceptsObservation(intent ObservationIntent, source string) bo
 					return false
 				}
 			default:
+				return false
+			}
+		}
+		if event.ResourceField != "" {
+			value, ok := payload[event.ResourceField].(string)
+			if !ok || !validObservationResourceValue(value) {
 				return false
 			}
 		}
@@ -164,7 +175,7 @@ func (r *Registry) PublishHostObservationAs(projectID, pluginID, event, principa
 			continue
 		}
 		for _, spec := range manifest.Events {
-			if spec.Name == event && spec.Source == "host" {
+			if spec.Name == event && spec.Source == "host" && spec.ResourceField == "" {
 				if selected.ID != "" {
 					return // Do not guess a publisher version.
 				}
@@ -255,7 +266,7 @@ func (r *Registry) observationTargets(publisher WorkerRequest, event string) []W
 	return r.observationTargetsLocked(publisher, event)
 }
 
-func (r *Registry) observationTargetsLocked(publisher WorkerRequest, event string) []WorkerRequest {
+func (r *Registry) observationTargetsLocked(publisher WorkerRequest, event string, durableEnvelope ...[]byte) []WorkerRequest {
 	candidates := map[string][]WorkerRequest{}
 	for _, installation := range r.installations {
 		if installation.ProjectID != publisher.ProjectID || !installation.Enabled || installation.Draining {
@@ -271,6 +282,10 @@ func (r *Registry) observationTargetsLocked(publisher WorkerRequest, event strin
 		for _, observer := range manifest.Manifest.Observers {
 			if observer.Plugin == publisher.PluginID && observer.Event == event {
 				target := WorkerRequest{Protocol: publisher.Protocol, ProjectID: publisher.ProjectID, PluginID: installation.PluginID, Version: installation.Version, Operation: observer.operation(), accessPrincipal: pluginAccessPrincipal(publisher.PluginID, publisher.Version), originPrincipal: publisher.originalPrincipal(), requireAccessPolicy: publisher.requireAccessPolicy}
+				if len(durableEnvelope) == 1 {
+					target.Payload = durableEnvelope[0]
+					target.durableHostSource = &publisher
+				}
 				if r.authorizeInvocationLocked(target, true) == nil {
 					candidates[installation.PluginID] = append(candidates[installation.PluginID], target)
 				}

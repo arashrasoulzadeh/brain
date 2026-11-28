@@ -366,8 +366,12 @@ func (r *Registry) authorizeInvocationLocked(request WorkerRequest, observer boo
 		for _, subscription := range registered.Manifest.Observers {
 			if subscription.operation() == request.Operation {
 				route, declared = Route{Capability: subscription.Capability}, true
-				observerResource = subscription.Plugin + "." + subscription.Event
-				if resources := installation.Resources[route.Capability]; len(resources) > 0 && !resources[subscription.Plugin+"."+subscription.Event] {
+				var err error
+				observerResource, err = r.observerResourceLocked(request, subscription)
+				if err != nil {
+					return err
+				}
+				if resources := installation.Resources[route.Capability]; (subscription.ResourceField != "" || len(resources) > 0) && !resources[observerResource] {
 					return ErrGrantDenied
 				}
 				break

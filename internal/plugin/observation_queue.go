@@ -168,6 +168,11 @@ func (r *Registry) validateQueuedObservation(delivery observationDelivery) (Obse
 	if !published || !subscribed || !registeredPublisher.Manifest.acceptsObservation(ObservationIntent{Event: event.Event, Payload: event.Payload}, delivery.Source) {
 		return event, false, ErrInvalidWorkerRequest
 	}
+	for _, spec := range registeredPublisher.Manifest.Events {
+		if spec.Name == event.Event && spec.ResourceField != "" && !delivery.DurableHost {
+			return event, false, ErrGrantDenied
+		}
+	}
 	for _, spec := range registeredTarget.Manifest.Observers {
 		if spec.operation() == target.Operation {
 			if err := r.authorizeInvocation(target, true); err != nil {

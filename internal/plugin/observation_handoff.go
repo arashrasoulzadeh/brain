@@ -55,7 +55,7 @@ func (r *Registry) PublishDurableHostObservation(projectID, pluginID, version, e
 		return ErrInvalidWorkerRequest
 	}
 	digest := sha256.Sum256(envelope)
-	targets := r.observationTargetsLocked(publisher, event)
+	targets := r.observationTargetsLocked(publisher, event, envelope)
 	if len(targets) > maxObservationDeliveries {
 		return ErrObservationCapacity
 	}

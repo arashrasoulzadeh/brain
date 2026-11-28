@@ -312,7 +312,7 @@ func (r *Registry) validateAccessRuleLocked(req WorkerRequest) error {
 		return nil
 	}
 	for _, observer := range registered.Manifest.Observers {
-		if observer.operation() == operation && observer.Capability == capability && (resource == observer.Plugin+"."+observer.Event || resource == "*") {
+		if observer.operation() == operation && observer.Capability == capability && observerRuleResource(observer, resource) {
 			return nil
 		}
 	}
