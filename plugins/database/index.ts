@@ -11,14 +11,18 @@ type Approval = Readonly<{ approved: true; operation: string; table: string }>;
 // revalidates the original payload, resolves catalog metadata, executes SQL
 // under the project runtime role, and replaces this approval with the result.
 export function prepare(context: PluginContext, input: unknown): Approval {
-  return prepareIntent(context, input, false);
+  return prepareIntent(context, input, "operator");
 }
 
 export function preparePublishedRead(context: PluginContext, input: unknown): Approval {
-  return prepareIntent(context, input, true);
+  return prepareIntent(context, input, "publishedRead");
 }
 
-function prepareIntent(context: PluginContext, input: unknown, published: boolean): Approval {
+export function preparePublishedWrite(context: PluginContext, input: unknown): Approval {
+  return prepareIntent(context, input, "ownerWrite");
+}
+
+function prepareIntent(context: PluginContext, input: unknown, mode: "operator" | "publishedRead" | "ownerWrite"): Approval {
   const payload = requireProjectInput(context, input);
   const permissions = context.auth?.permissions;
   if (!permissions || permissions.length !== 1 || context.plugin.id !== "database") {
@@ -34,12 +38,14 @@ function prepareIntent(context: PluginContext, input: unknown, published: boolea
   }
   if (table) validateIdentifier(table);
   if (permission.resource !== table) throw new Error("database resource mismatch");
-  if (published) {
+  if (mode !== "operator") {
     const auth = context.auth;
+    const authenticated = auth?.caller.kind === "user" && auth.caller.authenticated;
+    const anonymousRead = mode === "publishedRead" && auth?.caller.kind === "public";
     if (!table || !auth || auth.actor.kind !== auth.caller.kind || auth.actor.id !== auth.caller.id ||
-        (auth.caller.kind !== "public" && !(auth.caller.kind === "user" && auth.caller.authenticated)) ||
+        (!authenticated && !anonymousRead) ||
         !auth.can(permission.capability, table)) {
-      throw new Error("published read authorization required");
+      throw new Error("published database authorization required");
     }
   } else {
     requireOperator(context, permission.capability, table);

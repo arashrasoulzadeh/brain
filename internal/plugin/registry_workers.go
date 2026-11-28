@@ -271,7 +271,7 @@ func (r *Registry) invokeUsingWorker(request WorkerRequest, observer bool, overr
 	if atomicCommit != nil && !observer {
 		deliveries = r.planWorkerObservations(request, response.Observations)
 	}
-	if request.httpRoute != nil {
+	if request.httpRoute != nil || request.durableHostSource != nil {
 		r.lifecycleMu.RLock()
 		defer r.lifecycleMu.RUnlock()
 	}
@@ -307,7 +307,7 @@ func (r *Registry) invokeUsingWorker(request WorkerRequest, observer bool, overr
 }
 
 func (r *Registry) authorizeInvocation(request WorkerRequest, observer bool) error {
-	if request.httpRoute != nil {
+	if request.httpRoute != nil || request.durableHostSource != nil {
 		r.lifecycleMu.RLock()
 		defer r.lifecycleMu.RUnlock()
 	}
@@ -323,6 +323,9 @@ func (r *Registry) authorizeInvocationLocked(request WorkerRequest, observer boo
 		if err := r.checkHTTPRouteLocked(request); err != nil {
 			return err
 		}
+	}
+	if err := r.authorizeDurableHostObservationLocked(request, observer); err != nil {
+		return err
 	}
 	if request.requireAccessPolicy && !r.accessInstalledLocked(request.ProjectID) {
 		return ErrActorDenied
@@ -363,8 +366,12 @@ func (r *Registry) authorizeInvocationLocked(request WorkerRequest, observer boo
 		for _, subscription := range registered.Manifest.Observers {
 			if subscription.operation() == request.Operation {
 				route, declared = Route{Capability: subscription.Capability}, true
-				observerResource = subscription.Plugin + "." + subscription.Event
-				if resources := installation.Resources[route.Capability]; len(resources) > 0 && !resources[subscription.Plugin+"."+subscription.Event] {
+				var err error
+				observerResource, err = r.observerResourceLocked(request, subscription)
+				if err != nil {
+					return err
+				}
+				if resources := installation.Resources[route.Capability]; (subscription.ResourceField != "" || len(resources) > 0) && !resources[observerResource] {
 					return ErrGrantDenied
 				}
 				break
@@ -386,12 +393,20 @@ func (r *Registry) authorizeInvocationLocked(request WorkerRequest, observer boo
 	if resources := installation.Resources[route.Capability]; len(resources) > 0 && (scopeErr != nil || resource == "" || !resources[resource]) {
 		return ErrGrantDenied
 	}
+	if request.functionTransaction != nil {
+		if observer || scopeErr != nil {
+			return ErrGrantDenied
+		}
+		if err := r.authorizeFunctionTransactionLocked(request, route, installation); err != nil {
+			return err
+		}
+	}
 	if request.PluginID == "database" {
-		if _, _, published := publishedReadKind(request.Operation); published {
+		if _, _, published := publishedDatabaseKind(request.Operation); published {
 			if observer || scopeErr != nil {
 				return ErrActorDenied
 			}
-			if err := r.authorizePublishedReadLocked(request, route, installation, resource); err != nil {
+			if err := r.authorizePublishedDatabaseLocked(request, route, installation, resource); err != nil {
 				return err
 			}
 		}

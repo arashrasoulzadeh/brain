@@ -1,13 +1,15 @@
 package database
 
 import (
+	"encoding/json"
 	"strings"
 )
 
 type ColumnDefinition struct {
-	Name     string `json:"name"`
-	Type     string `json:"type"`
-	Nullable bool   `json:"nullable"`
+	Name     string          `json:"name"`
+	Type     string          `json:"type"`
+	Nullable bool            `json:"nullable"`
+	Default  json.RawMessage `json:"default,omitempty"`
 }
 
 type TableDefinition struct {
@@ -16,6 +18,7 @@ type TableDefinition struct {
 	Indexes           []IndexDefinition      `json:"indexes,omitempty"`
 	UniqueConstraints []UniqueDefinition     `json:"unique_constraints,omitempty"`
 	ForeignKeys       []ForeignKeyDefinition `json:"foreign_keys,omitempty"`
+	Checks            []CheckDefinition      `json:"checks,omitempty"`
 }
 
 var columnTypes = map[string]string{
@@ -53,6 +56,7 @@ func CreateTablePlan(namespace Namespace, definition TableDefinition) ([]string,
 		`"_brain_updated_at" TIMESTAMPTZ NOT NULL DEFAULT pg_catalog.clock_timestamp()`,
 	}
 	seen := map[string]bool{"id": true}
+	metadata := map[string]Column{}
 	for _, column := range definition.Columns {
 		sqlType, ok := columnTypes[column.Type]
 		if !ok || seen[column.Name] || strings.HasPrefix(column.Name, "_brain_") {
@@ -67,11 +71,44 @@ func CreateTablePlan(namespace Namespace, definition TableDefinition) ([]string,
 		if !column.Nullable {
 			entry += " NOT NULL"
 		}
+		meta := Column{Name: column.Name, Type: column.Type, Nullable: column.Nullable}
+		metadata[column.Name] = meta
+		if column.Default != nil {
+			literal, err := schemaLiteral(meta, column.Default)
+			if err != nil {
+				return nil, err
+			}
+			entry += " DEFAULT " + literal
+		}
 		columns = append(columns, entry)
 	}
 	constraints, indexes, err := schemaObjectPlan(namespace, definition, table, seen)
 	if err != nil {
 		return nil, err
+	}
+	if len(definition.Checks)+len(definition.Indexes)+len(definition.UniqueConstraints)+len(definition.ForeignKeys) > 32 {
+		return nil, ErrQuery
+	}
+	objects := map[string]bool{definition.Name: true}
+	for _, item := range definition.Indexes {
+		objects[item.Name] = true
+	}
+	for _, item := range definition.UniqueConstraints {
+		objects[item.Name] = true
+	}
+	for _, item := range definition.ForeignKeys {
+		objects[item.Name] = true
+	}
+	for _, item := range definition.Checks {
+		if objects[item.Name] {
+			return nil, ErrQuery
+		}
+		objects[item.Name] = true
+		clause, err := checkClause(item, metadata)
+		if err != nil {
+			return nil, err
+		}
+		constraints = append(constraints, clause)
 	}
 	columns = append(columns, constraints...)
 	plan := []string{

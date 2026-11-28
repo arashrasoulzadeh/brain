@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { prepare, preparePublishedRead } from "../../plugins/database/index.js";
+import { prepare, preparePublishedRead, preparePublishedWrite } from "../../plugins/database/index.js";
 import type { PluginContext } from "../../plugins/sdk-typescript/src/index.js";
 
 const actor = { kind: "operator", id: "operator-1", authenticated: true, level: "authenticated" } as const;
@@ -123,4 +123,26 @@ test("published database intent cannot inherit operator or delegated identity", 
   assert.throws(() => preparePublishedRead(publishedContext, { table: "other" }), /resource mismatch/);
   assert.throws(() => preparePublishedRead({ ...publishedContext, auth: { ...publishedContext.auth!, actor } }, { table: "users" }), /authorization/);
   assert.throws(() => prepare(publishedContext, { table: "users" }), /operator authorization/);
+});
+
+test("owner write intent requires authenticated same-principal resource authorization", () => {
+  const user = { kind: "user", id: "alpha:alice", authenticated: true, level: "authenticated" } as const;
+  const anonymous = { kind: "public", id: "", authenticated: false, level: "anonymous" } as const;
+  const writeContext: PluginContext = {
+    ...context,
+    execution: { operation: "database.published.user.insert" },
+    auth: {
+      actor: user, caller: user,
+      permissions: [{ operation: "database.published.user.insert", capability: "database.published.insert", resource: "users" }],
+      can: (capability, resource) => capability === "database.published.insert" && resource === "users",
+    },
+  };
+  const payload = { table: "users", fields: { name: "Alice" }, idempotency_key: "retry" };
+  assert.deepEqual(preparePublishedWrite(writeContext, payload), {
+    approved: true, operation: "database.published.user.insert", table: "users",
+  });
+  assert.throws(() => preparePublishedWrite({ ...writeContext, auth: { ...writeContext.auth!, actor: anonymous, caller: anonymous } }, payload), /authorization/);
+  assert.throws(() => preparePublishedWrite({ ...writeContext, auth: { ...writeContext.auth!, actor } }, payload), /authorization/);
+  assert.throws(() => preparePublishedWrite({ ...writeContext, auth: { ...writeContext.auth!, can: () => false } }, payload), /authorization/);
+  assert.throws(() => preparePublishedWrite(writeContext, { ...payload, table: "other" }), /resource mismatch/);
 });

@@ -104,8 +104,10 @@ func (r *Registry) invocationContext(request WorkerRequest, observer bool) (*Inv
 		for _, subscription := range manifest.Observers {
 			if subscription.operation() == request.Operation {
 				route.Capability = subscription.Capability
-				resource = subscription.Plugin + "." + subscription.Event
-				scopeErr = nil
+				resource, scopeErr = r.observerResourceLocked(request, subscription)
+				if scopeErr != nil {
+					return nil, scopeErr
+				}
 				break
 			}
 		}

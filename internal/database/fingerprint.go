@@ -58,6 +58,10 @@ func schemaRegistryPlan(ns Namespace) ([]string, error) {
 		"CREATE TABLE IF NOT EXISTS " + history + ` (table_name TEXT NOT NULL, version BIGINT NOT NULL CHECK (version>0), migration_id TEXT NOT NULL UNIQUE, digest TEXT NOT NULL, before_fingerprint TEXT NOT NULL, after_fingerprint TEXT NOT NULL, definition JSONB NOT NULL, applied_by TEXT NOT NULL DEFAULT session_user, applied_at TIMESTAMPTZ NOT NULL DEFAULT pg_catalog.clock_timestamp(), PRIMARY KEY(table_name,version))`,
 		"REVOKE ALL ON " + registry + ", " + history + " FROM PUBLIC, " + runtime,
 		"GRANT SELECT ON " + registry + " TO " + runtime,
+		"ALTER TABLE " + history + " ENABLE ROW LEVEL SECURITY",
+		"DROP POLICY IF EXISTS _brain_history_operator ON " + history,
+		"CREATE POLICY _brain_history_operator ON " + history + " FOR SELECT TO " + runtime + " USING (pg_catalog.current_setting('brain.actor_id',true) LIKE 'operator:%')",
+		"GRANT SELECT (table_name,version,migration_id,before_fingerprint,after_fingerprint,applied_at) ON " + history + " TO " + runtime,
 	}, nil
 }
 

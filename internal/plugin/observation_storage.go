@@ -19,8 +19,18 @@ CREATE TABLE IF NOT EXISTS plugin_observation_receipts (
   PRIMARY KEY(project_id, plugin_id, observation_id)
 );
 CREATE INDEX IF NOT EXISTS plugin_observation_receipts_time ON plugin_observation_receipts(project_id, plugin_id, delivered_at);
+CREATE TABLE IF NOT EXISTS plugin_observation_handoffs (
+  project_id TEXT NOT NULL, publisher TEXT NOT NULL, observation_id TEXT NOT NULL,
+  digest TEXT NOT NULL, created_at INTEGER NOT NULL,
+  source_sequence INTEGER NOT NULL DEFAULT 0 CHECK (source_sequence>=0),
+  reclaim_after INTEGER NOT NULL DEFAULT 0 CHECK (reclaim_after>=0),
+  PRIMARY KEY(project_id, publisher, observation_id)
+);
 `)
-	return err
+	if err != nil {
+		return err
+	}
+	return s.initializeObservationHandoffMetadata()
 }
 
 func (s *SQLiteStorage) enqueueObservation(delivery observationDelivery, now time.Time) error {
@@ -105,6 +115,16 @@ func (s *SQLiteStorage) finishObservation(delivery observationDelivery, persist 
 		if _, err := tx.Exec(`INSERT OR IGNORE INTO plugin_observation_receipts(project_id,plugin_id,observation_id,delivered_at,payload_json) VALUES(?,?,?,?,?)`,
 			target.ProjectID, target.PluginID, delivery.ID, now.UnixMilli(), string(target.Payload)); err != nil {
 			return err
+		}
+		if delivery.DurableHost && delivery.Publisher.PluginID == "database" && target.PluginID == "subscriptions" && target.Operation == "@observe/database/"+databaseObservationEvent {
+			// Bound control-plane invalidation retention without deleting
+			// handoff deduplication receipts or unrelated observer history.
+			if _, err := tx.Exec(`DELETE FROM plugin_observation_receipts WHERE project_id=? AND plugin_id=? AND observation_id IN (
+SELECT observation_id FROM plugin_observation_receipts WHERE project_id=? AND plugin_id=?
+AND json_extract(payload_json,'$.pluginId')='database' AND json_extract(payload_json,'$.event')='tableChanged'
+ORDER BY delivered_at DESC,observation_id DESC LIMIT -1 OFFSET 1000)`, target.ProjectID, target.PluginID, target.ProjectID, target.PluginID); err != nil {
+				return err
+			}
 		}
 	}
 	if _, err := tx.Exec(`DELETE FROM plugin_observation_queue WHERE project_id=? AND target_plugin=? AND target_version=? AND observation_id=?`,

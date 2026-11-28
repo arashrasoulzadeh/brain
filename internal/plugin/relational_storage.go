@@ -57,7 +57,7 @@ func (p relationalStoragePlanner) prepareResponseWithObservations(request Worker
 	if !validAccessPrincipal(actor) || request.originalPrincipal() != actor || request.Project == nil || request.Project.ID != request.ProjectID || !request.Project.Active {
 		return request, nil, ErrActorDenied
 	}
-	kind, _, published := publishedReadKind(request.Operation)
+	kind, _, published := publishedDatabaseKind(request.Operation)
 	if !published {
 		if !strings.HasPrefix(actor, "operator:") || actor == database.LegacyImportPrincipal {
 			return request, nil, ErrActorDenied
@@ -69,6 +69,9 @@ func (p relationalStoragePlanner) prepareResponseWithObservations(request Worker
 		}
 	} else if request.httpRoute == nil || request.functionRead {
 		return request, nil, ErrActorDenied
+	}
+	if published && databaseWatchOperation(request.Operation) {
+		return p.prepareDatabaseWatch(request)
 	}
 	command, err := database.DecodeCommand(kind, request.Payload)
 	if err != nil {
@@ -103,12 +106,18 @@ func (p relationalStoragePlanner) prepareResponseWithObservations(request Worker
 		ctx := project.WithCaller(request.executionContext(), request.ProjectID, actor)
 		var result json.RawMessage
 		if published {
-			result, err := p.relational.ReadPublished(ctx, command, func() error {
+			authorize := func() error {
 				if err := request.executionContext().Err(); err != nil {
 					return err
 				}
 				return p.registry.authorizeInvocationLocked(request, false)
-			})
+			}
+			var err error
+			if command.IsWrite() {
+				result, err = p.relational.WritePublished(ctx, command, authorize)
+			} else {
+				result, err = p.relational.ReadPublished(ctx, command, authorize)
+			}
 			if err != nil {
 				return relationalError(err)
 			}
@@ -151,6 +160,16 @@ func (p relationalStoragePlanner) authorizeChildrenLocked(request WorkerRequest,
 			return ErrGrantDenied
 		}
 		child.httpRoute = nil
+		if scope := request.functionTransaction; scope != nil {
+			installation := p.registry.installations[request.ProjectID+":"+request.PluginID+"@"+request.Version]
+			if scope.allow == nil || !installation.Resources[route.Capability][required.Table] {
+				return ErrGrantDenied
+			}
+			if err := scope.allow(route.Capability); err != nil {
+				return err
+			}
+			child.functionTransaction = nil
+		}
 		payload, err := json.Marshal(map[string]string{"table": required.Table})
 		if err != nil {
 			return ErrInvalidWorkerRequest
@@ -173,7 +192,7 @@ func relationalError(err error) error {
 		return ErrStoredResourceMissing
 	case errors.Is(err, database.ErrScopeRequired), errors.Is(err, database.ErrUnsafeRole):
 		return ErrActorDenied
-	case errors.Is(err, ErrGrantDenied), errors.Is(err, ErrActorDenied), errors.Is(err, ErrProjectInvalid), errors.Is(err, ErrDisabled), errors.Is(err, ErrNotReady), errors.Is(err, ErrLifecycleStorage):
+	case errors.Is(err, ErrObservationCapacity), errors.Is(err, ErrGrantDenied), errors.Is(err, ErrActorDenied), errors.Is(err, ErrProjectInvalid), errors.Is(err, ErrDisabled), errors.Is(err, ErrNotReady), errors.Is(err, ErrLifecycleStorage):
 		return err
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 		return err

@@ -75,6 +75,14 @@ func subscriptionTicketCount(db sqliteExecutor, project string, now int64, activ
 // The worker validates the admitted operation using host-owned snapshots.
 // Ticket digests and the retained stream stay in separate durable namespaces.
 func prepareSubscriptionStorageEffect(storage *SQLiteStorage, request WorkerRequest) (WorkerRequest, func(sqliteExecutor) error, error) {
+	// The native database observer uses the existing durable observation receipt.
+	// It must never enter the legacy room stream or its in-memory fallback.
+	if request.Operation == "@observe/database/"+databaseObservationEvent {
+		if request.durableHostSource == nil || request.durableHostSource.PluginID != "database" {
+			return request, nil, ErrGrantDenied
+		}
+		return request, nil, nil
+	}
 	var input map[string]any
 	if json.Unmarshal(request.Payload, &input) != nil || input == nil {
 		return request, nil, ErrInvalidWorkerRequest

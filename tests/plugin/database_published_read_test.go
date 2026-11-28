@@ -97,8 +97,30 @@ func TestPublishedDatabaseReadBrokerGate(t *testing.T) {
 	if err := invoke(publicPath, "", list); !errors.Is(err, plugin.ErrStoredResourceMissing) || calls.Load() != 1 {
 		t.Fatalf("authorized read did not reach restricted storage: %v", err)
 	}
+	writeRoute, _ := m.Route("database.published.user.insert")
+	createAccessRule(t, r, "alpha", "user-write", "user:alpha:alice", m, writeRoute, "items", true)
+	const writePath = "/database/published/user/insert"
+	const write = `{"table":"items","fields":{"name":"Alice"},"idempotency_key":"retry"}`
+	if err := invoke(writePath, "valid-session", write); !errors.Is(err, plugin.ErrActorDenied) || calls.Load() != 1 {
+		t.Fatalf("disabled write dispatched: %v", err)
+	}
+	if err := r.Configure("alpha", m.ID, m.Version, map[string]interface{}{"publishedReads": true, "publishedWrites": true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := invoke(writePath, "valid-session", write); !errors.Is(err, plugin.ErrGrantDenied) || calls.Load() != 1 {
+		t.Fatalf("write inherited project-wide grant: %v", err)
+	}
+	if err := r.GrantResource("alpha", m.ID, m.Version, writeRoute.Capability, "items"); err != nil {
+		t.Fatal(err)
+	}
+	if err := invoke(writePath, "", write); !errors.Is(err, plugin.ErrActorDenied) || calls.Load() != 1 {
+		t.Fatalf("anonymous mutation dispatched: %v", err)
+	}
+	if err := invoke(writePath, "valid-session", write); !errors.Is(err, plugin.ErrStoredResourceMissing) || calls.Load() != 2 {
+		t.Fatalf("authorized write did not reach restricted storage: %v", err)
+	}
 	revokeSession = true
-	if err := invoke(userPath, "valid-session", list); !errors.Is(err, plugin.ErrActorDenied) || calls.Load() != 2 {
+	if err := invoke(userPath, "valid-session", list); !errors.Is(err, plugin.ErrActorDenied) || calls.Load() != 3 {
 		t.Fatalf("expired session passed commit checks: %v", err)
 	}
 }

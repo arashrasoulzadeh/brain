@@ -21,6 +21,7 @@ type observationDelivery struct {
 	Source              string
 	Principal           string
 	RequireAccessPolicy bool
+	DurableHost         bool
 	Attempts            int
 }
 
@@ -45,12 +46,14 @@ func (r *Registry) RunObservationDelivery(ctx context.Context, interval time.Dur
 	}
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
+	databaseCursor := ""
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case now := <-ticker.C:
 			_, _ = r.DrainObservations(now, maxObservationDeliveries)
+			databaseCursor = r.runDatabaseObservationTick(ctx, databaseCursor)
 		}
 	}
 }
@@ -78,6 +81,9 @@ func (r *Registry) DrainObservations(now time.Time, limit int) (int, error) {
 		delivery.Target.requireAccessPolicy = delivery.RequireAccessPolicy
 		delivery.Target.accessPrincipal = pluginAccessPrincipal(delivery.Publisher.PluginID, delivery.Publisher.Version)
 		delivery.Target.originPrincipal = delivery.Publisher.originalPrincipal()
+		if delivery.DurableHost {
+			delivery.Target.durableHostSource = &delivery.Publisher
+		}
 		event, persist, err := r.validateQueuedObservation(delivery)
 		// Lack of a compatible Neuron is not an observer execution attempt.
 		// Keep the bounded durable queue intact until capacity returns. Never
@@ -97,6 +103,17 @@ func (r *Registry) DrainObservations(now time.Time, limit int) (int, error) {
 			}
 		}
 		detail := delivery.Publisher.PluginID + "." + event.Event
+		if err == nil && delivery.DurableHost {
+			authorizationErr, storageErr := r.finishAuthorizedDurableObservation(store, delivery, persist, now)
+			if storageErr != nil {
+				return i, storageErr
+			}
+			if authorizationErr == nil {
+				r.recordObservation("observation_delivered", delivery.Target, detail)
+				continue
+			}
+			err = authorizationErr
+		}
 		if err == nil {
 			if err := store.finishObservation(delivery, persist, now); err != nil {
 				return i, err
@@ -146,6 +163,9 @@ func (r *Registry) validateQueuedObservation(delivery observationDelivery) (Obse
 	if _, err := r.resolveProject(target.ProjectID); err != nil {
 		return event, false, ErrProjectInvalid
 	}
+	if delivery.DurableHost && (delivery.Source != "host" || delivery.Principal != "host") {
+		return event, false, ErrInvalidWorkerRequest
+	}
 	if delivery.Source == "" {
 		if err := r.authorizeInvocation(publisher, false); err != nil {
 			return event, false, err
@@ -161,6 +181,11 @@ func (r *Registry) validateQueuedObservation(delivery observationDelivery) (Obse
 	if !published || !subscribed || !registeredPublisher.Manifest.acceptsObservation(ObservationIntent{Event: event.Event, Payload: event.Payload}, delivery.Source) {
 		return event, false, ErrInvalidWorkerRequest
 	}
+	for _, spec := range registeredPublisher.Manifest.Events {
+		if spec.Name == event.Event && spec.ResourceField != "" && !delivery.DurableHost {
+			return event, false, ErrGrantDenied
+		}
+	}
 	for _, spec := range registeredTarget.Manifest.Observers {
 		if spec.operation() == target.Operation {
 			if err := r.authorizeInvocation(target, true); err != nil {
@@ -170,4 +195,19 @@ func (r *Registry) validateQueuedObservation(delivery observationDelivery) (Obse
 		}
 	}
 	return event, false, ErrGrantDenied
+}
+
+// Recheck source and recipient authorization while committing a durable
+// receipt, so concurrent revocation cannot authorize a success receipt.
+func (r *Registry) finishAuthorizedDurableObservation(store *SQLiteStorage, delivery observationDelivery, persist bool, now time.Time) (error, error) {
+	r.lifecycleMu.RLock()
+	defer r.lifecycleMu.RUnlock()
+	r.readinessMu.RLock()
+	defer r.readinessMu.RUnlock()
+	r.installationMu.RLock()
+	defer r.installationMu.RUnlock()
+	if err := r.authorizeInvocationLocked(delivery.Target, true); err != nil {
+		return err, nil
+	}
+	return nil, store.finishObservation(delivery, persist, now)
 }

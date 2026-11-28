@@ -19,8 +19,21 @@ capabilities:
   - database.records.transaction
   - database.changes.read
   - database.published.read
+  - database.published.insert
+  - database.published.update
+  - database.published.delete
 config_schema:
   publishedReads: bool
+  publishedWrites: bool
+  functionWrites: bool
+  observationDelivery: bool
+  publishedSubscriptions: bool
+events:
+  - name: tableChanged
+    source: host
+    resource_field: table
+    fields:
+      table: string
 routes:
   - operation: database.tables.list
     method: POST
@@ -32,6 +45,14 @@ routes:
   - operation: database.tables.describe
     method: POST
     path: /tables/describe
+    auth: operator
+    function: prepare
+    helper: sdk.context
+    capability: database.schema.read
+    resource_field: table
+  - operation: database.tables.history
+    method: POST
+    path: /tables/history
     auth: operator
     function: prepare
     helper: sdk.context
@@ -167,6 +188,54 @@ routes:
     helper: sdk.context
     capability: database.published.read
     resource_field: table
+  - operation: database.published.user.watch.open
+    method: POST
+    path: /published/user/watch/open
+    auth: user
+    function: preparePublishedRead
+    helper: sdk.context
+    capability: database.published.read
+    resource_field: table
+  - operation: database.published.user.watch.poll
+    method: POST
+    path: /published/user/watch/poll
+    auth: user
+    function: preparePublishedRead
+    helper: sdk.context
+    capability: database.published.read
+    resource_field: table
+  - operation: database.published.user.watch.close
+    method: POST
+    path: /published/user/watch/close
+    auth: user
+    function: preparePublishedRead
+    helper: sdk.context
+    capability: database.published.read
+    resource_field: table
+  - operation: database.published.user.insert
+    method: POST
+    path: /published/user/insert
+    auth: user
+    function: preparePublishedWrite
+    helper: sdk.context
+    capability: database.published.insert
+    resource_field: table
+  - operation: database.published.user.update
+    method: POST
+    path: /published/user/update
+    auth: user
+    function: preparePublishedWrite
+    helper: sdk.context
+    capability: database.published.update
+    resource_field: table
+  - operation: database.published.user.delete
+    method: POST
+    path: /published/user/delete
+    auth: user
+    function: preparePublishedWrite
+    helper: sdk.context
+    capability: database.published.delete
+    resource_field: table
 admin:
   version: 1
   pages:
@@ -188,6 +257,17 @@ admin:
             - name: table
               type: string
               required: true
+        - title: Inspect migration history
+          operation: database.tables.history
+          read_only: true
+          fields:
+            - name: table
+              type: string
+              required: true
+            - name: after
+              type: string
+            - name: limit
+              type: number
         - title: Get record
           operation: database.records.get
           read_only: true

@@ -226,12 +226,18 @@ func Documentation(m Manifest) string {
 			}
 			sort.Strings(fields)
 			fmt.Fprintf(&b, "- `%s.%s` (%s): %s\n", m.ID, event.Name, source, strings.Join(fields, ", "))
+			if event.ResourceField != "" {
+				fmt.Fprintf(&b, "  - Durable host resource: `%s`\n", event.ResourceField)
+			}
 		}
 	}
 	if len(m.Observers) > 0 {
 		fmt.Fprint(&b, "\n## Observations\n\n")
 		for _, observer := range m.Observers {
 			fmt.Fprintf(&b, "- `%s.%s` → `%s` (capability: `%s`, persist: %t)\n", observer.Plugin, observer.Event, observer.Function, observer.Capability, observer.Persist)
+			if observer.ResourceField != "" {
+				fmt.Fprintf(&b, "  - Exact installation resource: `%s.%s:<%s>`\n", observer.Plugin, observer.Event, observer.ResourceField)
+			}
 		}
 	}
 	return b.String()

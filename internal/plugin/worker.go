@@ -31,6 +31,8 @@ type WorkerRequest struct {
 	requireAccessPolicy bool
 	httpRoute           *HTTPRouteMatch
 	functionRead        bool
+	functionTransaction *functionTransactionScope
+	durableHostSource   *WorkerRequest
 	userSessionDigest   string
 	callContext         context.Context
 }
