@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `9f610ec9` — 2026-11-28 16:19:11 +0330 — Profile trusted macOS shell boundary and post-launcher readiness remainder
+  Files: internal/admin/functions.go,internal/cortex/function_histograms.go internal/execution/function_profile.go,internal/neuron/function_runtime.go internal/plugin/macos_worker.go,internal/plugin/typescript_worker.go scripts/run-macos-typescript-worker.sh
+- `65cfaa82` — 2026-11-28 16:18:38 +0330 — Add opt-in artifact-bound single-use macOS function sandbox prewarming
+  Files: cmd/brain/dev_neurons.go,cmd/brain/neuron.go internal/admin/functions.go,internal/cortex/function_histograms.go internal/execution/function_profile.go,internal/neuron/function_runtime.go internal/neuron/function_warm_pool.go
+- `f12f2f88` — 2026-11-28 12:45:35 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `a93140fb` — 2026-11-28 16:15:15 +0330 — Eliminate external uname and basename processes from macOS sandbox startup
   Files: scripts/run-macos-typescript-worker.sh
 - `e2a4af57` — 2026-11-28 12:43:30 +0000 — docs: update changelog [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: internal/cortex/telemetry.go
 - `e48918b3` — 2026-11-28 15:06:31 +0330 — Fix Go formatting of execution trace fields
   Files: internal/cortex/telemetry.go
-- `b6c972d0` — 2026-11-28 15:05:09 +0330 — Verify durable history diagnostics in the operator console
-  Files: internal/cortex/scheduler.go,internal/cortex/telemetry.go tests/admin-ui/neuron-console.test.mjs
-- `fa6237fb` — 2026-11-28 15:04:36 +0330 — Retain bounded redacted Cortex execution history across Brain restarts
-  Files: admin-nextjs/app/lib/neuron-dashboard.ts,admin-nextjs/app/workers/view.tsx cmd/brain/main.go,docs/unified-execution-architecture.md internal/cortex/history.go,internal/cortex/scheduler.go internal/cortex/telemetry.go,internal/plugin/execution_history.go tests/cortex/history_test.go
-- `f708a410` — 2026-11-28 15:03:10 +0330 — Test authenticated Neuron controls and managed process recovery
-  Files: admin-nextjs/app/workers/view.tsx,tests/admin-ui/neuron-console.test.mjs tests/app/neuron_status_test.go,tests/cortex/management_test.go tests/development/test_dev_neurons.py
