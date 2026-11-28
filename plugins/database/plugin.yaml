@@ -49,6 +49,14 @@ routes:
     helper: sdk.context
     capability: database.records.read
     resource_field: table
+  - operation: database.records.aggregate
+    method: POST
+    path: /records/aggregate
+    auth: operator
+    function: prepare
+    helper: sdk.context
+    capability: database.records.read
+    resource_field: table
   - operation: database.records.insert
     method: POST
     path: /records/insert
@@ -133,6 +141,20 @@ admin:
               type: boolean
             - name: order_by
               type: json
+        - title: Aggregate records
+          operation: database.records.aggregate
+          read_only: true
+          fields:
+            - name: table
+              type: string
+              required: true
+            - name: filters
+              type: json
+            - name: metrics
+              type: json
+              required: true
+            - name: max_rows
+              type: number
         - title: Insert record
           operation: database.records.insert
           fields:
