@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `bf40682a` — 2026-11-28 16:30:55 +0330 — Benchmark exact local warm and cold stage percentiles without metrics credentials
+  Files: docs/functions-runtime.md,scripts/benchmark-functions.py
+- `200aba3d` — 2026-11-28 13:00:45 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `2505d647` — 2026-11-28 16:30:35 +0330 — Test SQLite migration and concurrent logs; correct nested timing precision
   Files: admin-nextjs/app/functions/[name]/view.tsx,admin-nextjs/app/lib/function-inspection.ts docs/functions-runtime.md,internal/admin/function_logs_test.go internal/admin/functions.go,internal/cortex/scheduler.go
 - `72a8ab87` — 2026-11-28 13:00:13 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `0b7f3ec5` — 2026-11-28 15:39:31 +0330 — Fix managed Neuron drain calls to target the selected identity
   Files: cmd/brain/dev_neuron_management.go
-- `fae344ae` — 2026-11-28 11:52:59 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `714c4281` — 2026-11-28 15:21:16 +0330 — Classify Core placement and reject host-only manifest operations before Neuron dispatch
-  Files: docs/unified-execution-architecture.md,internal/plugin/execution_boundary.go internal/plugin/manifest.go,internal/plugin/scheduled_execution.go tests/plugin/execution_boundary_test.go
