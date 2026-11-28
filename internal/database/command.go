@@ -20,6 +20,7 @@ type Command struct {
 	Descending     bool                   `json:"descending,omitempty"`
 	OrderBy        []Sort                 `json:"order_by,omitempty"`
 	Metrics        []Metric               `json:"metrics,omitempty"`
+	Rows           []BulkInput            `json:"rows,omitempty"`
 	MaxRows        *int                   `json:"max_rows,omitempty"`
 	ID             string                 `json:"id,omitempty"`
 	Version        string                 `json:"version,omitempty"`
@@ -29,15 +30,18 @@ type Command struct {
 }
 
 var commandFields = map[string][]string{
-	"tables.list":       {"after", "limit"},
-	"tables.describe":   {"table"},
-	"records.get":       {"table", "id", "columns"},
-	"records.list":      {"table", "columns", "filters", "limit", "after", "descending", "order_by"},
-	"records.aggregate": {"table", "filters", "metrics", "max_rows"},
-	"records.insert":    {"table", "fields", "idempotency_key"},
-	"records.update":    {"table", "id", "version", "fields", "idempotency_key"},
-	"records.delete":    {"table", "id", "version", "idempotency_key"},
-	"changes.list":      {"table", "after", "limit"},
+	"tables.list":         {"after", "limit"},
+	"tables.describe":     {"table"},
+	"records.get":         {"table", "id", "columns"},
+	"records.list":        {"table", "columns", "filters", "limit", "after", "descending", "order_by"},
+	"records.aggregate":   {"table", "filters", "metrics", "max_rows"},
+	"records.bulk_insert": {"table", "rows", "idempotency_key"},
+	"records.bulk_update": {"table", "rows", "idempotency_key"},
+	"records.bulk_delete": {"table", "rows", "idempotency_key"},
+	"records.insert":      {"table", "fields", "idempotency_key"},
+	"records.update":      {"table", "id", "version", "fields", "idempotency_key"},
+	"records.delete":      {"table", "id", "version", "idempotency_key"},
+	"changes.list":        {"table", "after", "limit"},
 }
 
 func DecodeCommand(kind string, payload []byte) (Command, error) {
@@ -95,11 +99,16 @@ func DecodeCommand(kind string, payload []byte) (Command, error) {
 			return Command{}, ErrQuery
 		}
 	}
+	if command.isBulk() {
+		if err := validateBulkInput(kind, command.Rows); err != nil {
+			return Command{}, err
+		}
+	}
 	if command.IsWrite() {
 		if !keyPattern.MatchString(command.IdempotencyKey) {
 			return Command{}, ErrIdempotency
 		}
-		if kind != "records.delete" && command.Fields == nil {
+		if (kind == "records.insert" || kind == "records.update") && command.Fields == nil {
 			return Command{}, ErrQuery
 		}
 	}
@@ -131,7 +140,11 @@ func DecodeCommand(kind string, payload []byte) (Command, error) {
 }
 
 func (command Command) IsWrite() bool {
-	return command.Kind == "records.insert" || command.Kind == "records.update" || command.Kind == "records.delete"
+	return command.Kind == "records.insert" || command.Kind == "records.update" || command.Kind == "records.delete" || command.isBulk()
+}
+
+func (command Command) isBulk() bool {
+	return command.Kind == "records.bulk_insert" || command.Kind == "records.bulk_update" || command.Kind == "records.bulk_delete"
 }
 
 func (command Command) pageLimit() int {
@@ -188,6 +201,8 @@ func (command Command) execute(ctx context.Context, tx *sql.Tx, namespace Namesp
 	}
 	relation := table.Relation()
 	switch command.Kind {
+	case "records.bulk_insert", "records.bulk_update", "records.bulk_delete":
+		return executeBulk(ctx, tx, namespace, table, command.Kind, command.Rows)
 	case "records.aggregate":
 		if err := validateFilterTree(command.Filters); err != nil {
 			return nil, err
