@@ -1,5 +1,7 @@
 # Flutter quickstart
 
+Start the [local development stack](developers.md#quickstart) if testing against a Brain installation. The transport callback is application-owned; this guide does not assume a generic RPC gateway.
+
 Install the Flutter SDK and run:
 
 ```sh

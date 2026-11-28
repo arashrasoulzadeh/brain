@@ -1,0 +1,12 @@
+/* Brain identity: shared by the generated documentation and local HTML previews. */
+:root {
+  --brain-ink: #15241f;
+  --brain-muted: #52665d;
+  --brain-paper: #f7f9f5;
+  --brain-surface: #fff;
+  --brain-line: #dce5dd;
+  --brain-green: #176b4d;
+  --brain-dark: #102a22;
+  --brain-mint: #c9f5a6;
+  --brain-radius: 12px;
+}

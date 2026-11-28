@@ -1,56 +1,71 @@
-# Brain documentation
+---
+hide:
+  - navigation
+  - toc
+---
+
+# Brain
 
 <div class="brain-hero" markdown="1">
 
-**PROJECT-ISOLATED BACKEND · PLUGIN PLATFORM**
+<span class="brain-kicker">Go control plane / TypeScript plugins / Project isolation</span>
 
-## Build apps, websites and games on a composable backend.
+## Build on a backend with clear boundaries.
 
-Brain combines a Go host, versioned TypeScript plugins, scoped durable storage and one operator control plane.
+Brain is a multi-tenant backend foundation for applications, websites and games. Keep product capabilities in versioned plugins, while the host manages identity, permissions, storage and execution.
 
-[Start developing](developers.md){ .md-button .md-button--primary } [Operate Brain](admins.md){ .md-button }
+[Get started](developers.md){ .md-button .md-button--primary } [Operator guide](admins.md){ .md-button } [View source](https://github.com/arashrasoulzadeh/brain){ .md-button }
 
 </div>
 
-## Start here
+## Start locally
+
+Install the tools listed in the [developer guide](developers.md#quickstart), then run:
+
+```bash
+make setup
+make dev
+```
+
+Open the [local control plane](http://127.0.0.1:3000/_system/ui). Managed development starts the Go host, Next.js admin and four independent Neurons by default. Local development uses SQLite and does not require Docker.
+
+## Choose your path
 
 <div class="grid cards" markdown="1">
 
-- **Developer quickstart**
+- **Build an application**
 
-    [Set up locally](developers.md), [write plugins](sdk-reference.md), and [build functions](functions-runtime.md).
+    Learn [client integration](browser-quickstart.md), [functions](functions-runtime.md) and [the TypeScript SDK](sdk-reference.md).
 
-- **HTTP and security**
+- **Extend the platform**
 
-    [API reference](http-api.md), [auth context](plugin-auth-context.md), and [plugin communication](plugin-communication.md).
+    Explore [plugin guides](plugin-guides/index.md), [manifest declarations](plugin-manifest.md) and [declarative execution](declarative-runtime.md).
 
-- **Operate the host**
+- **Operate an installation**
 
-    [Runtime settings](runtime-operations.md), [admin pages](admin-pages/README.md), and [deployment](deployment-runbook.md).
+    Find [runtime configuration](runtime-operations.md), [admin page contracts](admin-pages/README.md) and [recovery](restore-runbook.md).
 
-- **Integrate clients**
+- **Understand the contract**
 
-    [JavaScript](browser-quickstart.md), [Flutter](flutter-quickstart.md), and [Kotlin](../clients/android/README.md).
+    Read [HTTP routes](http-api.md), [authorization context](plugin-auth-context.md) and [plugin communication](plugin-communication.md).
 
 </div>
 
-## Architecture
+## Architecture at a glance
 
-```mermaid
-flowchart LR
-  C[Client or operator] --> H[Go transport]
-  H --> P[Project and authenticated actor]
-  P --> B[Permission broker]
-  B --> W[Declared plugin worker]
-  W --> S[Scoped storage commit]
-  S --> O[Observation outbox]
-  O --> A[Authorized subscriber]
-```
+<div class="brain-flow">
+  <div class="brain-node"><span>01 / Entry</span><strong>Client or operator</strong><small>Project-prefixed HTTP or system control plane</small></div>
+  <div class="brain-node"><span>02 / Trust</span><strong>Brain host</strong><small>Authenticate identity and authorize declared operations</small></div>
+  <div class="brain-node"><span>03 / Compute</span><strong>Cortex + Neurons</strong><small>Schedule eligible work on sandboxed execution resources</small></div>
+  <div class="brain-node"><span>04 / State</span><strong>Scoped commit</strong><small>Recheck permissions, version and lifecycle before effects</small></div>
+</div>
 
-The host binds project identity before authorization and rechecks grants, lifecycle, versions and invocation credentials at commit. A plugin cannot authorize itself.
+Project identity is authenticated by the host, never selected by a plugin. Cortex schedules invocations, Neurons provide execution capacity and Synapse connects them. See the [execution architecture and migration plan](unified-execution-architecture.md) for the distinction between implemented and planned behavior.
 
-## Current scope
+## What is available today?
 
-The running application uses SQLite and sandboxed TypeScript workers, with a separate restricted user-function VM. Generic end-user HTTP RPC, distributed observation delivery, PostgreSQL application storage and full production Go/WASM function deployment remain separate integration/release work. The [roadmap](../roadmap.md) tracks these items; API and plugin references describe what is implemented now.
+Managed development uses Cortex for manifest-selected plugin computation and isolated user-function execution. Production routing, PostgreSQL application storage and distributed observation delivery have separate release gates. The running application uses SQLite; do not treat a roadmap entry or an inventory count as production readiness.
 
-See [quality and coverage](quality.md) for verification and [restore procedures](restore-runbook.md) for recovery.
+<div class="brain-note" markdown="1">
+**Verify before deploying.** Consult the [roadmap](../roadmap.md), [quality gates](quality.md) and [deployment runbook](deployment-runbook.md) for current limitations and operational evidence.
+</div>

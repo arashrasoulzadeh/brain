@@ -36,3 +36,5 @@ mkdocs serve
 ```
 
 The generated site uses existing Markdown guides and the host's own manifest documentation command in Markdown and TypeScript formats. The documentation inventory test fails for missing or stale HTTP routes, admin commands, function commands, plugin guides or undocumented public SDK exports. The build also requires developer, administrator, examples and limitations sections in every plugin guide. Inventory coverage is not proof that every narrative claim is correct; review examples and operational procedures independently. Do not edit the generated directories. Update the original Markdown or manifest and rebuild. The Pages workflow builds PR previews and deploys only from main.
+
+The published site at [meetarash.ir/brain](https://meetarash.ir/brain/) uses a shared visual identity and reader-oriented navigation. The navigation hook includes every staged documentation page, including generated references. The standalone HTML files are lightweight previews; the published guides are rendered from Markdown. Preserve canonical paths and run the documentation tests and strict MkDocs build after changing navigation, styles or links.

@@ -1,5 +1,7 @@
 # Developer guide
 
+Build and test project-scoped applications, plugins and functions. Begin with the local stack; then use the [HTTP contract](http-api.md), [SDK reference](sdk-reference.md), [plugin guides](plugin-guides/index.md) and [function runtime](functions-runtime.md) as implementation references.
+
 ## Quickstart
 
 With Go 1.26.11, Python 3, Node.js 20.15+, npm and Make installed, install the locked Node dependencies once:

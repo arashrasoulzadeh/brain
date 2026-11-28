@@ -1,10 +1,14 @@
-# Brain\n\n**Breaking API namespace:** All HTTP resources require a project prefix (`/{project}/...`) or the reserved `/_system` prefix. See [HTTP API migration](docs/http-api.md). mBaaS
+# Brain
 
-Go multi-tenant backend for apps, websites, and games.
+**Project-isolated backend for apps, websites, and games.**
+
+[Documentation](https://meetarash.ir/brain/) · [Developer guide](docs/developers.md) · [Operator guide](docs/admins.md) · [Roadmap](roadmap.md)
+
+Brain combines a Go control plane with versioned TypeScript plugins, scoped durable storage and independently scheduled execution. All HTTP resources require a project prefix (`/{project}/...`) or the reserved `/_system` prefix; see the [HTTP contract](docs/http-api.md).
 
 ## Status
 
-The host, plugin runtime, and administration surface are implemented and covered by automated checks. See the roadmap for the remaining release and client work. The codebase includes:
+The host, plugin runtime and administration surface are implemented, with automated checks in the repository. Production cutover and client integration have separate release gates; see the roadmap and quality guide for verification status. The codebase includes:
 
 - Go HTTP host with `/_system/livez`.
 - Configuration validation and isolated local test settings.
@@ -38,9 +42,9 @@ make dev WORKERS=6 WORKER_SLOTS=2
 make dev WORKERS=0
 ```
 
-Open [the Neurons console](http://127.0.0.1:3000/_system/ui/workers) after signing in. The console reports the real scheduler snapshot, including connections, capacity, runtime profiles, heartbeats and current queue state. The standalone TypeScript pool is separate from existing plugin execution; application routing migration remains outstanding.
+Open [the Neurons console](http://127.0.0.1:3000/_system/ui/workers) after signing in. The console reports the real scheduler snapshot, including connections, capacity, runtime profiles, heartbeats and current queue state. Managed development uses Cortex for manifest-selected plugin computation by default, with no legacy fallback when capacity is unavailable. Published functions and operator draft tests use the isolated user-function runtime in Cortex mode. Production cutover remains separate.
 
-For separate server/admin processes without the managed pool, use `make dev server` and `make dev admin`.
+For separate server/admin processes, use `make dev server` (Brain plus the managed pool) and `make dev admin`. Set `WORKERS=0` to omit the pool.
 
 The Go server listens on `http://127.0.0.1:18082` and uses local SQLite storage at `.local/brain.sqlite`. The Next.js admin listens on `http://127.0.0.1:3000` and proxies to the server. Stop the stack or individually launched services with Ctrl+C. The local startup script supports `HTTP_ADDRESS`, `PROJECTS_FILE`, `OPERATOR_USERNAME` and `OPERATOR_SECRET` overrides. The admin supports `ADMIN_HOST`, `ADMIN_PORT` and `BRAIN_API_ORIGIN`, for example:
 
@@ -61,7 +65,7 @@ PostgreSQL and Compose checks are explicit integration checks and are not run by
 
 ## Documentation
 
-- [Documentation site](docs/index.md)
+- [Published documentation](https://meetarash.ir/brain/) ([source](docs/index.md))
 - [Developers](docs/developers.md)
 - [Administrators](docs/admins.md)
 - [Phase options and decisions](docs/phase-options.md)

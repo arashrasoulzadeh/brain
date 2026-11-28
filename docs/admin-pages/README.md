@@ -1,5 +1,7 @@
 # Admin page contract
 
+This is the reference for the authenticated Next.js admin application, not the public documentation website. Start with the [administrator guide](../admins.md) and [runtime settings](../runtime-operations.md).
+
 Every authenticated admin page uses the shared persistent shell in `admin-nextjs/app/components/admin-shell.tsx`:
 
 - `AdminPageFrame` registers its heading and checks required-plugin access; the persistent shell owns the layout.
