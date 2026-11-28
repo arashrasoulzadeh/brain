@@ -112,6 +112,42 @@ func BuildSelect(namespace Namespace, relation Relation, query Select) (Statemen
 			}
 			operator := map[string]string{"eq": "=", "ne": "<>", "lt": "<", "lte": "<=", "gt": ">", "gte": ">="}[predicate.Operator]
 			conditions = append(conditions, column+" "+operator+" "+statement.bind(predicate.Value))
+		case "in", "not_in", "between":
+			values, err := filterOperands(predicate)
+			if err != nil {
+				return Statement{}, err
+			}
+			parameters := make([]string, 0, len(values))
+			for _, value := range values {
+				if !validScalar(value) {
+					return Statement{}, ErrQuery
+				}
+				parameters = append(parameters, statement.bind(value))
+			}
+			switch predicate.Operator {
+			case "between":
+				conditions = append(conditions, column+" BETWEEN "+parameters[0]+" AND "+parameters[1])
+			case "in", "not_in":
+				operator := " IN "
+				if predicate.Operator == "not_in" {
+					operator = " NOT IN "
+				}
+				conditions = append(conditions, column+operator+"("+strings.Join(parameters, ", ")+")")
+			}
+		case "contains", "starts_with", "ends_with":
+			value, ok := predicate.Value.(string)
+			if !ok || !validScalar(value) {
+				return Statement{}, ErrQuery
+			}
+			parameter := statement.bind(value)
+			switch predicate.Operator {
+			case "contains":
+				conditions = append(conditions, "pg_catalog.strpos("+column+", "+parameter+") > 0")
+			case "starts_with":
+				conditions = append(conditions, "pg_catalog.starts_with("+column+", "+parameter+")")
+			case "ends_with":
+				conditions = append(conditions, "pg_catalog.right("+column+", pg_catalog.length("+parameter+")) = "+parameter)
+			}
 		default:
 			return Statement{}, ErrQuery
 		}
@@ -138,4 +174,13 @@ func BuildSelect(namespace Namespace, relation Relation, query Select) (Statemen
 func (statement *Statement) bind(value interface{}) string {
 	statement.Args = append(statement.Args, value)
 	return fmt.Sprintf("$%d", len(statement.Args))
+}
+
+// filterOperands bounds SQL parameter counts and rejects ambiguous empty collections.
+func filterOperands(predicate Predicate) ([]interface{}, error) {
+	values, ok := predicate.Value.([]interface{})
+	if !ok || len(values) == 0 || len(values) > 100 || (predicate.Operator == "between" && len(values) != 2) {
+		return nil, ErrQuery
+	}
+	return values, nil
 }
