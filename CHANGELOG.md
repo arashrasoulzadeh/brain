@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `ce75ca81` — 2026-11-29 01:40:09 +0330 — Prune verified roadmap subtasks and consolidate remaining gates
+  Files: roadmap.md
+- `885c09df` — 2026-11-28 22:02:00 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `9529c6e3` — 2026-11-29 01:27:06 +0330 — Consolidate remaining work into one active roadmap
   Files: .agents/phase-00.md,AGENTS.md implementation/00-local-foundation.md,implementation/01-project-and-plugin-host.md implementation/02-co-op-arena.md,implementation/03-app-data-and-auth.md implementation/04-go-functions-and-turns.md,implementation/05-plugin-ui-and-workflows.md implementation/06-clients-and-release.md,implementation/dynamic-runtime.md implementation/plugin-context-observations.md,phases.md roadmap.md,roadmap_admin.md roadmap_backend.md,roadmap_client.md
 - `ceacebdd` — 2026-11-29 01:24:50 +0330 — Merge pull request #74 from arashrasoulzadeh/docs/brain-site-redesign
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: tests/plugin/database_watch_postgres_test.go
 - `86e7f743` — 2026-11-28 19:11:12 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
-- `f331790b` — 2026-11-28 22:40:44 +0330 — Merge pull request #70 from arashrasoulzadeh/database-production-verification
-  Files: 
-- `cc0d90e9` — 2026-11-28 22:33:42 +0330 — Record PR 69 verification failures and expanded database CI gate
-  Files: roadmap_backend.md
