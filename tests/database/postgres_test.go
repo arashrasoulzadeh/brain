@@ -278,6 +278,71 @@ func TestPostgresNativeRecords(t *testing.T) {
 			t.Fatalf("unsafe aggregate accepted: %s: %v", payload, err)
 		}
 	}
+	bulkPayload := `{"table":"items","rows":[{"fields":{"name":"bulk-a","amount":"5"}},{"fields":{"id":"00000000-0000-4000-8000-000000000001","name":"bulk-b","amount":"6","rank":2}}],"idempotency_key":"bulk-create"}`
+	bulkInserted, err := run(alpha, actor, "records.bulk_insert", bulkPayload, allow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bulkRows := bulkInserted["rows"].([]interface{})
+	if len(bulkRows) != 2 || bulkRows[1].(map[string]interface{})["id"] != "00000000-0000-4000-8000-000000000001" {
+		t.Fatalf("bulk insert order: %#v", bulkInserted)
+	}
+	bulkA := bulkRows[0].(map[string]interface{})["id"].(string)
+	bulkB := bulkRows[1].(map[string]interface{})["id"].(string)
+	if replay, err := run(alpha, actor, "records.bulk_insert", bulkPayload, allow); err != nil || !reflect.DeepEqual(replay, bulkInserted) {
+		t.Fatalf("bulk idempotency failed: %#v %v", replay, err)
+	}
+	bulkUpdate := fmt.Sprintf(`{"table":"items","rows":[{"id":%q,"version":"1","fields":{"name":"bulk-updated"}},{"id":%q,"version":"1","fields":{"amount":"7"}}],"idempotency_key":"bulk-update"}`, bulkA, bulkB)
+	bulkUpdated, err := run(alpha, actor, "records.bulk_update", bulkUpdate, allow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, value := range bulkUpdated["rows"].([]interface{}) {
+		row := value.(map[string]interface{})
+		if row[database.VersionColumn] != "2" || row["id"] != []string{bulkA, bulkB}[i] {
+			t.Fatalf("bulk update versions or ordering: %#v", bulkUpdated)
+		}
+	}
+	staleBulk := fmt.Sprintf(`{"table":"items","rows":[{"id":%q,"version":"2","fields":{"name":"should-rollback"}},{"id":%q,"version":"1","fields":{"name":"stale"}}],"idempotency_key":"bulk-stale"}`, bulkA, bulkB)
+	if _, err := run(alpha, actor, "records.bulk_update", staleBulk, allow); !errors.Is(err, database.ErrConflict) {
+		t.Fatalf("stale bulk update accepted: %v", err)
+	}
+	getBulkA := fmt.Sprintf(`{"table":"items","id":%q}`, bulkA)
+	bulkRecord, err := run(alpha, actor, "records.get", getBulkA, allow)
+	if err != nil || bulkRecord["record"].(map[string]interface{})["name"] != "bulk-updated" || bulkRecord["record"].(map[string]interface{})[database.VersionColumn] != "2" {
+		t.Fatalf("stale bulk update did not roll back: %#v %v", bulkRecord, err)
+	}
+	staleDelete := fmt.Sprintf(`{"table":"items","rows":[{"id":%q,"version":"2"},{"id":%q,"version":"1"}],"idempotency_key":"bulk-stale-delete"}`, bulkA, bulkB)
+	if _, err := run(alpha, actor, "records.bulk_delete", staleDelete, allow); !errors.Is(err, database.ErrConflict) {
+		t.Fatalf("stale bulk delete accepted: %v", err)
+	}
+	if _, err := run(alpha, actor, "records.get", getBulkA, allow); err != nil {
+		t.Fatalf("stale bulk delete did not roll back: %v", err)
+	}
+	deleteBulk := fmt.Sprintf(`{"table":"items","rows":[{"id":%q,"version":"2"},{"id":%q,"version":"2"}],"idempotency_key":"bulk-delete"}`, bulkA, bulkB)
+	if _, err := run(beta, actor, "records.bulk_delete", deleteBulk, allow); !errors.Is(err, database.ErrConflict) {
+		t.Fatalf("cross-project bulk delete accepted: %v", err)
+	}
+	if _, err := run(alpha, actor, "records.bulk_delete", deleteBulk, func() error { return denied }); !errors.Is(err, denied) {
+		t.Fatalf("bulk commit guard not enforced: %v", err)
+	}
+	if _, err := run(alpha, actor, "records.get", getBulkA, allow); err != nil {
+		t.Fatalf("denied bulk delete did not roll back: %v", err)
+	}
+	bulkDeleted, err := run(alpha, actor, "records.bulk_delete", deleteBulk, allow)
+	if err != nil || len(bulkDeleted["rows"].([]interface{})) != 2 {
+		t.Fatalf("bulk delete failed: %#v %v", bulkDeleted, err)
+	}
+	if _, err := run(alpha, actor, "records.get", getBulkA, allow); !errors.Is(err, database.ErrConflict) {
+		t.Fatalf("bulk delete did not remove record: %v", err)
+	}
+	if _, err := run(alpha, "user:untrusted", "records.bulk_insert", bulkPayload, allow); err == nil {
+		t.Fatal("RLS allowed untrusted bulk insert")
+	}
+	allChanges, err := run(alpha, actor, "changes.list", list, allow)
+	if err != nil || len(allChanges["rows"].([]interface{})) != 12 {
+		t.Fatalf("bulk outbox atomicity: %#v %v", allChanges, err)
+	}
 	var current string
 	if err := runtimePool.QueryRowContext(ctx, "SELECT current_user").Scan(&current); err != nil || current != login {
 		t.Fatalf("transaction role leaked into pool: %q %v", current, err)
