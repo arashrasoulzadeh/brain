@@ -11,8 +11,11 @@ type ColumnDefinition struct {
 }
 
 type TableDefinition struct {
-	Name    string             `json:"name"`
-	Columns []ColumnDefinition `json:"columns"`
+	Name              string                 `json:"name"`
+	Columns           []ColumnDefinition     `json:"columns"`
+	Indexes           []IndexDefinition      `json:"indexes,omitempty"`
+	UniqueConstraints []UniqueDefinition     `json:"unique_constraints,omitempty"`
+	ForeignKeys       []ForeignKeyDefinition `json:"foreign_keys,omitempty"`
 }
 
 var columnTypes = map[string]string{
@@ -66,7 +69,12 @@ func CreateTablePlan(namespace Namespace, definition TableDefinition) ([]string,
 		}
 		columns = append(columns, entry)
 	}
-	return []string{
+	constraints, indexes, err := schemaObjectPlan(namespace, definition, table, seen)
+	if err != nil {
+		return nil, err
+	}
+	columns = append(columns, constraints...)
+	plan := []string{
 		"CREATE TABLE " + table + " (" + strings.Join(columns, ", ") + ")",
 		"CREATE OR REPLACE FUNCTION " + function + `() RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog AS $brain$
 BEGIN
@@ -85,5 +93,6 @@ $brain$`,
 			` USING (pg_catalog.current_setting('brain.actor_id', true) LIKE 'operator:%') WITH CHECK (pg_catalog.current_setting('brain.actor_id', true) LIKE 'operator:%')`,
 		"REVOKE ALL ON " + table + " FROM PUBLIC",
 		"GRANT SELECT, INSERT, UPDATE, DELETE ON " + table + " TO " + runtime,
-	}, nil
+	}
+	return append(plan, indexes...), nil
 }
