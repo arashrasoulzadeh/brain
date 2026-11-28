@@ -1,0 +1,107 @@
+package database
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+)
+
+// Provision creates an isolated project namespace using an explicit migration
+// connection. Never call it with credentials from a plugin or public payload.
+// The host runtime login must already exist and must be restricted.
+func Provision(ctx context.Context, migration *sql.DB, projectID, login string) error {
+	if migration == nil {
+		return ErrUnavailable
+	}
+	names, err := Names(projectID)
+	if err != nil {
+		return err
+	}
+	loginSQL, err := QuoteIdentifier(login)
+	if err != nil || login == names.Runtime || login == names.Owner || login == names.Writer {
+		return ErrUnsafeRole
+	}
+	tx, err := migration.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended($1, 0))`, names.Schema); err != nil {
+		return err
+	}
+	var safe bool
+	if err := tx.QueryRowContext(ctx, `SELECT rolcanlogin AND NOT (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication OR rolinherit)
+FROM pg_catalog.pg_roles WHERE rolname=$1`, login).Scan(&safe); err != nil || !safe {
+		return ErrUnsafeRole
+	}
+	for _, role := range []string{names.Owner, names.Runtime, names.Writer} {
+		quoted, err := QuoteIdentifier(role)
+		if err != nil {
+			return err
+		}
+		err = tx.QueryRowContext(ctx, `SELECT NOT (rolcanlogin OR rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication OR rolinherit)
+AND NOT EXISTS (SELECT 1 FROM pg_catalog.pg_auth_members WHERE member=pg_roles.oid)
+FROM pg_catalog.pg_roles WHERE rolname=$1`, role).Scan(&safe)
+		if errors.Is(err, sql.ErrNoRows) {
+			if _, err := tx.ExecContext(ctx, "CREATE ROLE "+quoted+" NOLOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS"); err != nil {
+				return err
+			}
+		} else if err != nil || !safe {
+			return ErrUnsafeRole
+		}
+	}
+	schema, _ := QuoteIdentifier(names.Schema)
+	owner, _ := QuoteIdentifier(names.Owner)
+	runtime, _ := QuoteIdentifier(names.Runtime)
+	writer, _ := QuoteIdentifier(names.Writer)
+	if _, err := tx.ExecContext(ctx, "CREATE SCHEMA IF NOT EXISTS "+schema+" AUTHORIZATION "+owner); err != nil {
+		return err
+	}
+	if err := tx.QueryRowContext(ctx, `SELECT pg_catalog.pg_get_userbyid(nspowner)=$2 FROM pg_catalog.pg_namespace WHERE nspname=$1`, names.Schema, names.Owner).Scan(&safe); err != nil || !safe {
+		return ErrUnsafeRole
+	}
+	for _, statement := range []string{
+		"REVOKE ALL ON SCHEMA " + schema + " FROM PUBLIC",
+		"GRANT USAGE ON SCHEMA " + schema + " TO " + runtime + ", " + writer,
+		"GRANT " + runtime + " TO " + loginSQL,
+	} {
+		if _, err := tx.ExecContext(ctx, statement); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+// ApplyTableDefinition runs only under the project schema owner and applies
+// the complete guided table definition atomically. No arbitrary SQL input.
+func ApplyTableDefinition(ctx context.Context, migration *sql.DB, projectID string, definition TableDefinition) error {
+	if migration == nil {
+		return ErrUnavailable
+	}
+	names, err := Names(projectID)
+	if err != nil {
+		return err
+	}
+	plan, err := CreateTablePlan(names, definition)
+	if err != nil {
+		return err
+	}
+	tx, err := migration.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	owner, _ := QuoteIdentifier(names.Owner)
+	if _, err := tx.ExecContext(ctx, "SET LOCAL ROLE "+owner); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, "SET LOCAL search_path = pg_catalog"); err != nil {
+		return err
+	}
+	for _, statement := range plan {
+		if _, err := tx.ExecContext(ctx, statement); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
