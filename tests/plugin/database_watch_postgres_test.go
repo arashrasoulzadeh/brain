@@ -10,6 +10,7 @@ import (
 	"errors"
 	"net/url"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -134,6 +135,7 @@ func TestDatabaseWatchPostgresHandoff(t *testing.T) {
 		t.Fatal(err)
 	}
 	principal := "user:" + projectID + ":alice"
+	var readRevision string
 	for _, operation := range []string{"database.published.user.watch.open", "database.published.user.watch.poll", "database.published.user.watch.close", "database.published.user.list", "database.changes.list"} {
 		route, exists := m.Route(operation)
 		if !exists {
@@ -146,7 +148,10 @@ func TestDatabaseWatchPostgresHandoff(t *testing.T) {
 		if operation == "database.changes.list" {
 			actor = "host"
 		}
-		createAccessRule(t, r, projectID, operation, actor, m, route, table.Name, true)
+		revision := createAccessRule(t, r, projectID, strings.ReplaceAll(operation, ".", "-"), actor, m, route, table.Name, true)
+		if operation == "database.published.user.list" {
+			readRevision = revision
+		}
 	}
 	invoke := func(operation string, payload map[string]string) (plugin.WorkerResponse, error) {
 		t.Helper()
@@ -266,5 +271,11 @@ func TestDatabaseWatchPostgresHandoff(t *testing.T) {
 	}
 	if _, err := invoke("database.published.user.watch.poll", map[string]string{"table": table.Name, "ticket": second.Ticket, "after": second.Revision}); !errors.Is(err, plugin.ErrActorDenied) {
 		t.Fatalf("expired session admitted: %v", err)
+	}
+	seedVerifiedSession(t, storage, projectID)
+	third := watch("database.published.user.watch.open", map[string]string{"table": table.Name})
+	revokeAccessRule(t, r, projectID, "database-published-user-list", readRevision)
+	if _, err := invoke("database.published.user.watch.poll", map[string]string{"table": table.Name, "ticket": third.Ticket, "after": third.Revision}); !errors.Is(err, plugin.ErrActorDenied) {
+		t.Fatalf("revoked published read admitted: %v", err)
 	}
 }
