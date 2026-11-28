@@ -305,6 +305,14 @@ func testDatabasePublishedFunction(t *testing.T, native bool) {
 		t.Fatal("failed function committed a stage")
 	}
 	failAfterStage = false
+	revokeAfterRead = true
+	if _, err := user(); err == nil {
+		t.Fatal("mutation committed after its pinned permission was revoked during execution")
+	}
+	revokeAfterRead = false
+	if err := service.UpdateFunctionPermissions(actor, projectID, "sample", permissions, true); err != nil {
+		t.Fatal(err)
+	}
 	operation, payload = "database.records.list", json.RawMessage(`{"table":"items"}`)
 	if _, err := user(); err != nil {
 		t.Fatal(err)

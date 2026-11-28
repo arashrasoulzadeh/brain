@@ -267,13 +267,27 @@ export default async function handler(input, context) {
 	}
 	assertRows(request("GET", "", nil, 200)["result"], 1)
 	request("GET", "forged", nil, 404)
+	const unsafeGET = `export const config = { method: "GET" };
+export default async function handler(input, context) {
+  try {
+    await context.plugins.call("database.records.insert", {table:"items",fields:{name:"forbidden"},idempotency_key:"get"});
+  } catch {}
+  return {ok:true};
+}`
+	if _, err := service.UpdateFunctionDraft(actor, projectID, "sample", unsafeGET, 2); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.PublishFunction(actor, projectID, "sample", "GET"); err != nil {
+		t.Fatal(err)
+	}
+	request("GET", "valid-session", nil, 500)
 	const writable = `export const config = { method: "POST" };
 export default async function handler(input, context) {
   const result = await context.plugins.call(input.operation, input.payload);
   if (input.fail) throw new Error("fixture");
   return result.rows ?? result;
 }`
-	if _, err := service.UpdateFunctionDraft(actor, projectID, "sample", writable, 2); err != nil {
+	if _, err := service.UpdateFunctionDraft(actor, projectID, "sample", writable, 3); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := service.PublishFunction(actor, projectID, "sample", "POST"); err != nil {
