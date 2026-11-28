@@ -1,0 +1,38 @@
+package cortex
+
+import "brain/internal/execution"
+
+// Fixed buckets and stage names keep memory and metric cardinality bounded.
+// Histograms count successful profiled assignments during this Brain lifetime.
+var functionStageBuckets = [...]int64{100000,500000,1000000,5000000,10000000,25000000,50000000,100000000,250000000,500000000,1000000000,2500000000,5000000000,15000000000,60000000000}
+
+type FunctionStageHistogram struct {
+	Name string
+	Count uint64
+	SumSeconds float64
+	Buckets [len(functionStageBuckets)]uint64
+}
+
+type FunctionStageHistograms [10]FunctionStageHistogram
+
+func (h *FunctionStageHistograms) observe(p execution.FunctionProfile) {
+	stages := append(p.Stages(), execution.FunctionStage{Name:"process spawn",Nanos:p.ProcessSpawnNanos}, execution.FunctionStage{Name:"runtime readiness",Nanos:p.RuntimeReadinessNanos})
+	for i, stage := range stages {
+		v := &h[i]
+		v.Name = stage.Name
+		v.Count++
+		v.SumSeconds += float64(stage.Nanos)/1e9
+		for j, bound := range functionStageBuckets {
+			if stage.Nanos <= bound {
+				v.Buckets[j]++
+			}
+		}
+	}
+}
+
+// FunctionStageBucketSeconds returns a copy, not mutable global state.
+func FunctionStageBucketSeconds() []float64 {
+	out := make([]float64, len(functionStageBuckets))
+	for i, nanos := range functionStageBuckets { out[i] = float64(nanos)/1e9 }
+	return out
+}
