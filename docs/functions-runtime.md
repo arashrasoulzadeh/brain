@@ -111,3 +111,49 @@ The macOS launcher marker records the host-observed shell preparation
 boundary. The post-launcher readiness remainder includes Seatbelt, dynamic
 loading, scheduling and acknowledgement overhead; it is **not** an exact
 measure of Seatbelt itself. No isolation policy or CPU limit is relaxed.
+
+
+## Local function performance benchmark
+
+Use a disposable local project and a side-effect-free function. Enable a
+dedicated metrics token in the terminal before starting Brain:
+
+```sh
+export BRAIN_METRICS_TOKEN="$(openssl rand -hex 32)"
+BRAIN_DEV_WARM_FUNCTIONS=1 make dev WORKERS=10
+```
+
+In a second terminal export the same metrics token (do not commit it).
+Publish the test function and use its actual declared method; GET is the
+default, or pass `--method POST --data '{}'`. Run a paced workload followed
+by an unpaced load test:
+
+```sh
+python3 scripts/benchmark-functions.py --requests 1000 --concurrency 10 --rate 30 --output warm-paced.json
+python3 scripts/benchmark-functions.py --requests 1000 --concurrency 10 --output warm-saturated.json
+```
+
+For a cold baseline, restart Brain with `BRAIN_DEV_WARM_FUNCTIONS=0` and
+repeat the same workload with separate output filenames. Run no unrelated
+function traffic while measuring: Prometheus counters are cluster-wide.
+The default 20 warm-up calls and one preflight call are excluded. HTTP
+latency includes transport, scheduling, execution and synchronous log
+persistence; Neuron duration metrics exclude Brain-side logging. The
+existing function log adapter rewrites the complete log file on each call,
+so log size can influence results; compare equivalent initial disposable
+state and do not delete real execution history.
+
+For an operator draft test instead of publication, save the identical module
+source to a local file, enable `BRAIN_DEV_WARM_DRAFTS=1` alongside the warm
+pool, export a valid local operator session as
+`BRAIN_BENCH_OPERATOR_TOKEN`, and pass
+`--draft-source ./hello.mjs --data '{}'`. The runner reads the file once
+and posts the unchanged source to the authenticated function-run endpoint.
+Never use a production operator session. Public user tokens, when required,
+use the separate `BRAIN_BENCH_USER_TOKEN` variable.
+
+The report includes exact client p50/p95/p99, successful throughput, HTTP
+status counts, and metrics-derived warm/cold counts and means. A rate
+target is best effort, not a guaranteed open-loop arrival process when
+all client threads are busy. Without the metrics token, the HTTP report
+still works but warm hit rate is unavailable.

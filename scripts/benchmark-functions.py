@@ -91,8 +91,9 @@ def metric_delta(before, after):
 
 
 def run(args):
-    host, port, path = endpoint(args.url)
-    metric_host, metric_port, _ = endpoint(args.metrics_url or args.url)
+    url = args.url or ("http://127.0.0.1:18082/%s/admin/functions" % args.project if args.draft_source else "http://127.0.0.1:18082/%s/functions/%s" % (args.project, args.name))
+    host, port, path = endpoint(url)
+    metric_host, metric_port, _ = endpoint(args.metrics_url or url)
     token = os.environ.get("BRAIN_METRICS_TOKEN")
     bearer = os.environ.get("BRAIN_BENCH_USER_TOKEN")
     headers = {"Accept": "application/json"}
@@ -102,6 +103,16 @@ def run(args):
     if args.method != "GET":
         body = json.dumps(json.loads(args.data)).encode()
         headers["Content-Type"] = "application/json"
+    if args.draft_source:
+        operator_token = os.environ.get("BRAIN_BENCH_OPERATOR_TOKEN")
+        if not operator_token:
+            raise ValueError("draft benchmarking requires BRAIN_BENCH_OPERATOR_TOKEN")
+        with open(args.draft_source, encoding="utf-8") as file:
+            source = file.read()
+        body = json.dumps({"operation": "functions.run", "project_id": args.project, "name": args.name, "source": source, "input": json.loads(args.data)}).encode()
+        headers["Authorization"] = "Bearer " + operator_token
+        headers["Content-Type"] = "application/json"
+        args.method = "POST"
     conn = http.client.HTTPConnection(host, port, timeout=args.timeout)
     try:
         # A preflight call is always excluded from measured results.
@@ -170,7 +181,10 @@ def run(args):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--url", default="http://127.0.0.1:18082/local-demo/functions/hello")
+    parser.add_argument("--url", help="override default local function or draft endpoint")
+    parser.add_argument("--project", default="local-demo")
+    parser.add_argument("--name", default="hello")
+    parser.add_argument("--draft-source", help="read unchanged local module source and run authenticated operator draft tests")
     parser.add_argument("--metrics-url", help="optional Brain metrics origin, if testing through the admin proxy")
     parser.add_argument("--method", choices=("GET", "POST", "PUT", "PATCH"), default="GET")
     parser.add_argument("--data", default="null", help="JSON body for non-GET methods")
