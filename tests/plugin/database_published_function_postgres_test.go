@@ -162,6 +162,9 @@ func testDatabasePublishedFunction(t *testing.T, native bool) {
 		{"database.published.public.list", "public", "public_items", "public-read"},
 		{"database.published.user.list", principal, "items", "owner-read"},
 		{"database.published.user.insert", principal, "items", "owner-insert"},
+		{"database.published.user.get", principal, "items", "owner-get"},
+		{"database.published.user.update", principal, "items", "owner-update"},
+		{"database.published.user.delete", principal, "items", "owner-delete"},
 	} {
 		route, exists := m.Route(scope.operation)
 		if !exists {
@@ -234,7 +237,7 @@ func testDatabasePublishedFunction(t *testing.T, native bool) {
 		t.Fatal(err)
 	}
 	const source = "export const config = { method: 'POST' }; export default () => []"
-	permissions := []string{"database.published.read:public_items", "database.published.read:items", "database.published.insert:items"}
+	permissions := []string{"database.published.read:public_items", "database.published.read:items", "database.published.insert:items", "database.published.update:items", "database.published.delete:items"}
 	if _, err := service.CreateFunctionDraftWithSettings(actor, projectID, "sample", source, 1, false, permissions, "POST"); err != nil {
 		t.Fatal(err)
 	}
@@ -263,6 +266,26 @@ func testDatabasePublishedFunction(t *testing.T, native bool) {
 		t.Fatal(err)
 	}
 	assertRows(1)
+	if err := r.Configure(projectID, m.ID, m.Version, map[string]any{"publishedReads": false}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := public(); err == nil {
+		t.Fatal("disabled read gate admitted published function")
+	}
+	if err := r.Configure(projectID, m.ID, m.Version, map[string]any{"publishedReads": true}); err != nil {
+		t.Fatal(err)
+	}
+	for _, invalid := range []json.RawMessage{
+		json.RawMessage(`{"table":"public_items","project_id":"another-project"}`),
+		json.RawMessage(`{"table":"public_items","projectId":"another-project"}`),
+		json.RawMessage(`{"table":"_brain_schema_registry"}`),
+		json.RawMessage(`{"table":"public_items","columns":["owner"]}`),
+	} {
+		payload = invalid
+		if _, err := public(); err == nil {
+			t.Fatal("invalid public database request admitted")
+		}
+	}
 	payload = json.RawMessage(`{"table":"items"}`)
 	if _, err := public(); err == nil {
 		t.Fatal("anonymous caller read owner table")
@@ -286,6 +309,17 @@ func testDatabasePublishedFunction(t *testing.T, native bool) {
 	}
 	assertRows(0)
 	operation, payload = "database.records.insert", json.RawMessage(`{"table":"items","fields":{"name":"owned"},"idempotency_key":"one"}`)
+	for _, gate := range []string{"publishedWrites", "functionWrites"} {
+		if err := r.Configure(projectID, m.ID, m.Version, map[string]any{gate: false}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := user(); err == nil {
+			t.Fatalf("disabled %s admitted function mutation", gate)
+		}
+		if err := r.Configure(projectID, m.ID, m.Version, map[string]any{gate: true}); err != nil {
+			t.Fatal(err)
+		}
+	}
 	result, err := user()
 	if err != nil || result["database_transaction"] == nil {
 		t.Fatalf("missing mutation receipt: %v", err)
@@ -298,6 +332,68 @@ func testDatabasePublishedFunction(t *testing.T, native bool) {
 		t.Fatal(err)
 	}
 	assertRows(1)
+	var snapshot struct {
+		Rows []struct {
+			ID      string `json:"id"`
+			Version string `json:"_brain_version"`
+		}
+	}
+	if err := json.Unmarshal(seen, &snapshot); err != nil || len(snapshot.Rows) != 1 || snapshot.Rows[0].ID == "" || snapshot.Rows[0].Version != "1" {
+		t.Fatal("missing owner record identity", err)
+	}
+	id := snapshot.Rows[0].ID
+	encode := func(fields map[string]any) json.RawMessage {
+		t.Helper()
+		raw, err := json.Marshal(fields)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	operation = "database.records.get"
+	payload = encode(map[string]any{"table": "items", "id": id})
+	if _, err := user(); err != nil {
+		t.Fatal(err)
+	}
+	var record struct {
+		Record map[string]any
+	}
+	if err := json.Unmarshal(seen, &record); err != nil || record.Record["name"] != "owned" || record.Record["owner"] != nil {
+		t.Fatal("invalid authorized get", err)
+	}
+	operation = "database.records.update"
+	payload = encode(map[string]any{"table": "items", "id": id, "version": "1", "fields": map[string]string{"name": "updated"}, "idempotency_key": "update"})
+	if _, err := user(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := user(); err != nil {
+		t.Fatal("update retry failed", err)
+	}
+	payload = encode(map[string]any{"table": "items", "id": id, "version": "1", "fields": map[string]string{"name": "stale"}, "idempotency_key": "stale"})
+	if _, err := user(); err == nil {
+		t.Fatal("stale optimistic version admitted")
+	}
+	operation = "database.records.get"
+	payload = encode(map[string]any{"table": "items", "id": id})
+	if _, err := user(); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(seen, &record); err != nil || record.Record["name"] != "updated" || record.Record["_brain_version"] != "2" {
+		t.Fatal("unexpected post-update record", err)
+	}
+	operation = "database.records.delete"
+	payload = encode(map[string]any{"table": "items", "id": id, "version": "2", "idempotency_key": "delete"})
+	if _, err := user(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := user(); err != nil {
+		t.Fatal("delete retry failed", err)
+	}
+	operation, payload = "database.records.list", json.RawMessage(`{"table":"items"}`)
+	if _, err := user(); err != nil {
+		t.Fatal(err)
+	}
+	assertRows(0)
 	revokeAfterRead = true
 	if _, err := user(); err == nil {
 		t.Fatal("data returned after a permission was revoked during execution")
