@@ -68,8 +68,7 @@ Start a fresh local stack with:
 BRAIN_DEV_WARM_FUNCTIONS=1 make dev WORKERS=10
 ```
 
-By default the pool is disabled. This flag is passed only to managed local
-Neurons; it does not enable warm workers in production. Each Neuron retains
+Warm pools are enabled by default for managed local macOS development Neurons. Set `BRAIN_DEV_WARM_FUNCTIONS=0` to disable them. Linux and production remain cold. Each Neuron retains
 at most one ready or starting sandbox for the last successfully executed
 published function. The first call is cold. After a successful call, a fresh
 sandbox may be started in the background. Subsequent requests can claim it
@@ -78,9 +77,7 @@ the project, function resource, version, digest and operation. Transient
 invocation IDs deliberately do not participate in this identity. The
 process is never reused after invocation and does not receive request
 inputs or credentials until claimed. Idle entries expire after 30 seconds.
-Operator draft tests are cold by default. To explicitly opt in to retaining
-one draft sandbox for at most 30 seconds in the same local-only pool, use
-`BRAIN_DEV_WARM_FUNCTIONS=1 BRAIN_DEV_WARM_DRAFTS=1 make dev WORKERS=10`.
+Operator draft tests also use the local pool by default, retaining a draft sandbox for at most 30 seconds. Set `BRAIN_DEV_WARM_DRAFTS=0` to disable draft warming independently.
 Drafts and published calls use distinct pool identities. Each draft call
 still requires fresh operator authorization and receives a fresh invocation
 context and host-call bridge. The pool does not execute the draft before

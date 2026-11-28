@@ -148,16 +148,15 @@ func (s *SQLiteStorage) Append(projectID, table string, row map[string]any) erro
 }
 
 func appendSQLiteRow(db sqliteExecutor, projectID, table string, row map[string]any) error {
-	rows, err := sqliteRows(db, projectID, table)
-	if err != nil {
-		return err
-	}
-	rows = append(rows, row)
-	encoded, err := json.Marshal(rows)
-	if err != nil {
-		return err
-	}
-	_, err = db.Exec(`INSERT INTO plugin_table_rows(project_id, table_name, rows_json) VALUES (?, ?, ?) ON CONFLICT(project_id, table_name) DO UPDATE SET rows_json=excluded.rows_json`, projectID, table, string(encoded))
+	encoded, err := json.Marshal(row)
+	if err != nil { return err }
+	// SQLite serializes the write statement. Do not fetch a snapshot and
+	// overwrite it: concurrent appends must not lose each other's rows.
+	_, err = db.Exec(`INSERT INTO plugin_table_rows(project_id,table_name,rows_json)
+		VALUES(?,?,json_array(json(?)))
+		ON CONFLICT(project_id,table_name) DO UPDATE SET
+		rows_json=json_insert(plugin_table_rows.rows_json,'$[#]',json(?))`,
+		projectID,table,string(encoded),string(encoded))
 	return err
 }
 

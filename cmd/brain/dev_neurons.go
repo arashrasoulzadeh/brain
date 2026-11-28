@@ -226,7 +226,7 @@ func startDevCluster(server *app.Server, httpAddress string) (*devCluster, error
 		}
 		cmd := exec.Command(binary, args...)
 		cmd.Env = []string{}
-		if runtime.GOOS == "darwin" && os.Getenv("BRAIN_DEV_WARM_FUNCTIONS") == "1" {
+		if runtime.GOOS == "darwin" && os.Getenv("BRAIN_DEV_WARM_FUNCTIONS") != "0" {
 			cmd.Env = append(cmd.Env, "BRAIN_DEV_WARM_GATE_DIR="+dir)
 		}
 		// Do not pass operator credentials, application storage configuration,

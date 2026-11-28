@@ -99,8 +99,8 @@ func neuronConnect(args []string) error {
 	cfg := neuron.Config{ID: *id, Slots: *slots, MaxArtifactBytes: execution.MaxBundleBytes, Adapters: adapters}
 	log.Printf("%s: isolated runtime probe passed (%s)", *id, runner.Capability().Profile)
 	for ctx.Err() == nil {
-		if functionRuntime != nil && *localMacOS && os.Getenv("BRAIN_DEV_WARM_FUNCTIONS") == "1" {
-			if os.Getenv("BRAIN_DEV_WARM_DRAFTS") == "1" {
+		if functionRuntime != nil && *localMacOS && *pluginRuntime && os.Getenv("BRAIN_DEV_WARM_FUNCTIONS") != "0" {
+			if os.Getenv("BRAIN_DEV_WARM_DRAFTS") != "0" {
 				functionRuntime.EnableWarmPoolIncludingDrafts(ctx)
 			} else {
 				functionRuntime.EnableWarmPool(ctx)

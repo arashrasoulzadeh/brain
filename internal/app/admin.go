@@ -1,6 +1,7 @@
 package app
 
 import (
+	"errors"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -268,7 +269,9 @@ func AdminHandler(service *admin.LifecycleService) http.Handler {
 			}
 			response, invokeErr := invoke(actor, command.PageID, admin.PluginInvocation{ProjectID: command.ProjectID, PluginID: command.PluginID, Version: command.Version, Operation: command.TargetOperation, Payload: command.Payload})
 			if invokeErr != nil {
-				http.Error(w, invokeErr.Error(), http.StatusForbidden)
+				status := http.StatusForbidden
+				if errors.Is(invokeErr, plugin.ErrTableRevision) || errors.Is(invokeErr, plugin.ErrModelConflict) { status = http.StatusConflict }
+				http.Error(w, invokeErr.Error(), status)
 				return
 			}
 			w.Header().Set("Content-Type", "application/json")
@@ -277,7 +280,9 @@ func AdminHandler(service *admin.LifecycleService) http.Handler {
 		case "plugin.invoke":
 			response, invokeErr := service.InvokePlugin(actor, admin.PluginInvocation{ProjectID: command.ProjectID, PluginID: command.PluginID, Version: command.Version, Operation: command.TargetOperation, Payload: command.Payload})
 			if invokeErr != nil {
-				http.Error(w, invokeErr.Error(), http.StatusForbidden)
+				status := http.StatusForbidden
+				if errors.Is(invokeErr, plugin.ErrTableRevision) || errors.Is(invokeErr, plugin.ErrModelConflict) { status = http.StatusConflict }
+				http.Error(w, invokeErr.Error(), status)
 				return
 			}
 			w.Header().Set("Content-Type", "application/json")
