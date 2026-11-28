@@ -2,30 +2,13 @@
 
 Backend infrastructure, release, deployment, backup, capacity, and security work. This is the active roadmap.
 
-## Backend laws
-
-- [x] Keep the core host limited to shared infrastructure and contracts. Verified with `go test ./...`, `go vet ./...`, and the plugin-first source layout: product capabilities remain under `plugins/`; Go host packages provide transport, isolation, lifecycle, permissions, storage primitives, worker supervision, and contracts.
-- [x] Enforce project isolation at every request, job, socket, worker, and commit boundary. Verified by Go project middleware/SQL/plugin/worker/WebSocket/WASM tests, packaged isolation tests, and TypeScript isolation gates across dashboard, files, tables, auth, functions, rooms, matchmaking, subscriptions, and arena.
-- [x] Require host-authenticated execution context for every production plugin handler. Verified by project middleware trust checks, broker authorization, worker invocation binding, credential tamper/replay tests, and publish-credential boundary tests.
-- [x] Bind every production commit to a single-use host-issued invocation credential. Verified by credential project/operation binding, tamper rejection, replay rejection, concurrent single-use, and revoked-grant recheck tests; raw host-call commits remain test-only.
-- [x] Complete a deep security audit across every plugin and add regression tests for every finding. Verified across analytics, arena, auth, dashboard, files, functions, invites, matchmaking, rooms, subscriptions, tables, and SDK/host boundaries, including project binding, authorization, replay/idempotency, input/path validation, network targets, secret handling, and manifest boundaries.
-- [x] Keep operator access separate from end-user access. Verified by isolated operator/end-user token stores, cross-use rejection tests, and operator revocation coverage in `tests/auth/auth.test.ts`.
-- [x] Treat destructive actions, migrations, releases, and permission changes as audited operations. Verified by the audited `LifecycleService` wrapper, denied/failure/success audit tests, and admin HTTP boundary tests in `tests/admin/` and `tests/app/`.
-
-## Backup and restore
-
-
-## Final backend gates
-
-- [x] Project isolation holds across APIs, SQL, workers, jobs, sockets, and WASM. Verified by the full Go suite, race suite, TypeScript isolation gates, and the plugin project-boundary audit commits.
-- [x] Recovery works after connection, worker, and deployment failures. Verified by connection/reconnect tests, bounded worker restart tests, idempotent invocation recovery, release rollback compatibility tests, and deployment recovery-record/runbook checks.
-- [x] Multi-architecture images are digest-pinned. Verified by release-manifest validation requiring immutable SHA-256 references for backend, compiler, and runner images.
-- [x] Compose deployment and rollback are rehearsed in CI. Verified by the `test.yml` clean-environment and full deploy/rollback/restore rehearsal jobs, with local development explicitly remaining Docker-free.
-- [x] Production limits are based on measured capacity. Verified by bounded memory/capacity validation and the eight-player capacity gate.
+Backend invariants remain mandatory; see [AGENTS.md](AGENTS.md). Historical completed checks and their evidence are retained in Git history.
 
 ## Project-first HTTP migration (PR #38)
 
-- [ ] Finish all required Go, macOS, TypeScript, admin-browser, security, deployment, documentation and race checks; merge the breaking URL and plugin manifest migration only after all checks pass.
+PR #38 was merged as `05ba5ce08c844a508013eee8ba64da83a02de101`. Its final-head test, documentation and admin-browser workflows passed, but [coverage failed](https://github.com/arashrasoulzadeh/brain/actions/runs/46029148869).
+
+- [ ] Complete remaining project-scoped routing verification: coverage, cross-platform clients, security, deployment and race checks on current main.
 
 ## Relational database redesign (release candidate)
 
@@ -56,57 +39,22 @@ PR #70 was merged as `f331790be4b9baed993038455bdedf0d3390f393`. Its [database w
 
 PR #71 adds `TestDatabaseWatchPostgresHandoff` for real PostgreSQL capture and lease draining, the existing permission broker, and SQLite watch/receipt storage, including owner isolation, initial snapshot, retry, ownership transfer, cancellation, session expiry and policy revocation. Its [database workflow](https://github.com/arashrasoulzadeh/brain/actions/runs/46179998338) passed; general tests and coverage failed. Worker replies are fixtures; actual HTTP/WebSocket client transport and production worker execution remain separate end-to-end gates.
 
-- [ ] Re-run `BRAIN_TEST_POSTGRES_DSN=... go test -count=1 -v ./tests/plugin -run '^TestDatabaseWatchPostgresHandoff
-
-- [ ] Verify native PostgreSQL pool, project roles, RLS, transaction lifecycle and integration suite.
-- [ ] Verify operator-only database plugin, broker binding, schema inspection, CRUD, idempotency and change history.
-- [ ] Verify guided versioned migrations, transactional dry runs, native indexes/constraints and structural drift fingerprints (implemented; PostgreSQL execution pending); verify typed constant defaults, native CHECK constraints and guided nullability/default changes (implemented; focused planner tests pass); finish destructive DDL, type changes, full dependency validation and restore/review.
-- [ ] Verify gated public/authenticated/owner read exposure, migration metadata, native SELECT RLS, column/filter/sort allowlists, broker grants and session rechecks (implemented; real PostgreSQL and full broker CI pending); verify owner-only writes, write-column allowlists and authorization-aware retry receipts (implemented behind a separate default-denied gate); complete relationship-aware user writes and server credentials; verify versioned old/new scoped capture and lease-bound table invalidation preparation (implemented); integrate existing subscriptions/functions consumers and realtime authorization.
-- [ ] Verify legacy snapshot and resumable import integrity, interruption/resume, duplicate detection and rollback; rehearse cutover/recovery (streaming parser unit tests pass; PostgreSQL/SQLite integration pending).
-- [ ] Complete dedicated admin workspace (native schema description and paginated migration audit action implemented; real PostgreSQL/browser verification pending), client subscription integration and SDK parity; JavaScript/TypeScript operator and published public/user contracts implemented and isolated tests passed. Kotlin published public/user structured transport implemented and focused test body passed; Flutter equivalent implemented, execution pending. Full client and browser gates pending.
-- [ ] Verify bounded membership, range and literal text filters (unit and real PostgreSQL CI; implementation merged in PR #68).
-- [ ] Verify nested AND/OR filters, multi-column sorting, stable composite cursors, counts and bounded aggregations in full CI and real PostgreSQL (implemented; focused unit tests pass).
-- [ ] Verify bounded homogeneous bulk operations in full CI and real PostgreSQL (implemented; focused unit tests pass).
-- [ ] Verify version-checked upsert and broker-authorized mixed-operation/cross-table transactions (implemented; focused tests pass; broker and PostgreSQL integration pending).
-- [ ] Verify PostgreSQL 16 role memberships, session identity, permission revocation, idempotency races, and connection reuse (role admission/commit checks implemented; integration pending).
-- [ ] Verify creation-time native indexes, unique constraints and same-project foreign keys (implemented; focused plan tests pass).
-- [ ] Verify durable outbox claims, leases, retries, dead letters, retention and backpressure without sequence-watermark loss (storage and bounded host lease-draining contract implemented; stable project-scoped event IDs, revocation and stale-lease tests pass in isolated harness; generic atomic durable observation-queue handoff and manifest-scoped observer authorization implemented (restart, retry, rollback and resource revocation tests added); leased PostgreSQL handoff and a scoped control-plane subscriptions observer implemented behind default-denied gate; verify broker/PostgreSQL integration, verify terminal-event identity-checked receipt reclamation and metadata upgrade (implemented; PostgreSQL execution pending), authenticated session-bound watch polling and lease-scoped revision relay implemented behind default-denied gates; verify end-to-end, verify SDK watch polling methods (JS and Kotlin focused tests passed; Flutter unexecuted); add automatic reconnect and WebSocket support; complete function consumers; delivery remains disabled).
-- [ ] Verify operator function reads through existing function bridge; verify staged scheduled operator function transactions through the existing Neuron bridge (implemented behind default-denied gate; focused intent tests pass, broker/host/PostgreSQL integration pending); complete change/scheduled triggers, multi-host function permission coordination and scoped subscription delivery with existing Cortex, Neuron, Synapse and observations.
-- [ ] Verify resumable SQLite inventory, explicit mapping, durable checkpoints and source/target integrity checks (implemented); exercise large snapshots and rehearse safe cutover/rollback with original snapshots retained.
-- [ ] Measure 1K, 100K and 1M record workloads; verify pool limits, concurrent writes, outbox lag and function overhead (legacy invocation serialization bypassed only for native relational planner; measurement pending).
-- [ ] Rehearse production provisioning, TLS, separate credentials, backups, restore, monitoring and release rollback.
-- [ ] Retire legacy Tables only after all migration and release gates pass.
-
-- [ ] Execute opt-in PostgreSQL scale benchmark at 1K/100K/1M rows (harness and manual workflow added); publish measured latency, throughput, memory, query plans, pool waits, concurrent version checks and outbox lag; complete CPU, end-to-end and function overhead measurements.
-
-
-### Published function database bridge — implementation under review
-
-PR #73 adds exact `database.published.<capability>:<table>` grants pinned with immutable publication source/method, immediate settings revocation checks, original-caller public/user get/list routing, staged authenticated owner insert/update/delete (non-GET only), and bounded Cortex/Synapse/Neuron host calls. Production flags remain unchanged. The local publication metadata lock spans host database commit; this is not multi-host coordination.
-
-- [x] Verify the initial real PostgreSQL published function integration regression (fixture worker replies), durable permission snapshot test, and authenticated insert rollback/idempotency and revocation tests. [Database CI at 1ea62fba](https://github.com/arashrasoulzadeh/brain/actions/runs/46192261300) executed TestDatabasePublishedFunctionPostgres (3.65s), TestPublishedDatabasePermissionsRequireRepublish, TestPublishedDatabaseHostCallLeasePreservesCaller and TestGRPCNestedReadOnSameTwoSlotNeuron; all passed. Native runtime test was explicitly skipped in that job.
-- [x] Verify expanded native PostgreSQL get/update/delete, feature-gate and forged project/projection regressions. [Database CI at 4290c47](https://github.com/arashrasoulzadeh/brain/actions/runs/46192587190) passed the expanded fixture (0.41s) and full native HTTP/Cortex/Synapse/Neuron/PostgreSQL test (6.55s).
-- [ ] Verify final branch after staging admission, call-budget hardening and sanitized operator denial diagnostics.
-- [x] Verify gRPC parent/child published database transport and native macOS sandbox host calls; run the combined actual HTTP/worker/PostgreSQL deployment path. Database run 46192587190 and [macOS job](https://github.com/arashrasoulzadeh/brain/actions/runs/46192587135/job/141126537659) at 4290c47 passed. The native regression uses real HTTP handler, gRPC and isolated auth/database/function workers, with fixture-seeded access rules and session state. These test durations are not performance benchmarks.
-- [ ] Retain default-denied gates until all production integration, security and recovery criteria pass.
-
-The first PR #73 head passed database and documentation CI before the new integration test was added. Full general tests exposed the existing database admin workspace inventory and enrollment status failures, a macOS stale-pin fixture newline bug, and an initial transport regression; corrective commits are included. Latest-head CI is not yet verified.
-` on a disposable PostgreSQL instance against the combined main branch and run full repository checks before enabling any production watch or delivery gate.
+- [ ] Re-run `BRAIN_TEST_POSTGRES_DSN=... go test -count=1 -v ./tests/plugin -run '^TestDatabaseWatchPostgresHandoff$'` on a disposable PostgreSQL instance against the combined main branch and run full repository checks before enabling any production watch or delivery gate.
 
 ### Existing implementation acceptance criteria
 
+Completed focused verification: [database CI at a2b3946](https://github.com/arashrasoulzadeh/brain/actions/runs/46180416599/job/141088474398) passed `go test -count=1 -v ./tests/database`, including the real `TestPostgresNativeRecords` membership/range/literal-text filters and creation-time native indexes, unique constraints and same-project foreign keys. These checks are removed from the TODO list; broader release, security and combined-head verification remain open.
+
 - [ ] Verify native PostgreSQL pool, project roles, RLS, transaction lifecycle and integration suite.
 - [ ] Verify operator-only database plugin, broker binding, schema inspection, CRUD, idempotency and change history.
 - [ ] Verify guided versioned migrations, transactional dry runs, native indexes/constraints and structural drift fingerprints (implemented; PostgreSQL execution pending); verify typed constant defaults, native CHECK constraints and guided nullability/default changes (implemented; focused planner tests pass); finish destructive DDL, type changes, full dependency validation and restore/review.
 - [ ] Verify gated public/authenticated/owner read exposure, migration metadata, native SELECT RLS, column/filter/sort allowlists, broker grants and session rechecks (implemented; real PostgreSQL and full broker CI pending); verify owner-only writes, write-column allowlists and authorization-aware retry receipts (implemented behind a separate default-denied gate); complete relationship-aware user writes and server credentials; verify versioned old/new scoped capture and lease-bound table invalidation preparation (implemented); integrate existing subscriptions/functions consumers and realtime authorization.
 - [ ] Verify legacy snapshot and resumable import integrity, interruption/resume, duplicate detection and rollback; rehearse cutover/recovery (streaming parser unit tests pass; PostgreSQL/SQLite integration pending).
 - [ ] Complete dedicated admin workspace (native schema description and paginated migration audit action implemented; real PostgreSQL/browser verification pending), client subscription integration and SDK parity; JavaScript/TypeScript operator and published public/user contracts implemented and isolated tests passed. Kotlin published public/user structured transport implemented and focused test body passed; Flutter equivalent implemented, execution pending. Full client and browser gates pending.
-- [ ] Verify bounded membership, range and literal text filters (unit and real PostgreSQL CI; implementation merged in PR #68).
 - [ ] Verify nested AND/OR filters, multi-column sorting, stable composite cursors, counts and bounded aggregations in full CI and real PostgreSQL (implemented; focused unit tests pass).
 - [ ] Verify bounded homogeneous bulk operations in full CI and real PostgreSQL (implemented; focused unit tests pass).
 - [ ] Verify version-checked upsert and broker-authorized mixed-operation/cross-table transactions (implemented; focused tests pass; broker and PostgreSQL integration pending).
 - [ ] Verify PostgreSQL 16 role memberships, session identity, permission revocation, idempotency races, and connection reuse (role admission/commit checks implemented; integration pending).
-- [ ] Verify creation-time native indexes, unique constraints and same-project foreign keys (implemented; focused plan tests pass).
 - [ ] Verify durable outbox claims, leases, retries, dead letters, retention and backpressure without sequence-watermark loss (storage and bounded host lease-draining contract implemented; stable project-scoped event IDs, revocation and stale-lease tests pass in isolated harness; generic atomic durable observation-queue handoff and manifest-scoped observer authorization implemented (restart, retry, rollback and resource revocation tests added); leased PostgreSQL handoff and a scoped control-plane subscriptions observer implemented behind default-denied gate; verify broker/PostgreSQL integration, verify terminal-event identity-checked receipt reclamation and metadata upgrade (implemented; PostgreSQL execution pending), authenticated session-bound watch polling and lease-scoped revision relay implemented behind default-denied gates; verify end-to-end, verify SDK watch polling methods (JS and Kotlin focused tests passed; Flutter unexecuted); add automatic reconnect and WebSocket support; complete function consumers; delivery remains disabled).
 - [ ] Verify operator function reads through existing function bridge; verify staged scheduled operator function transactions through the existing Neuron bridge (implemented behind default-denied gate; focused intent tests pass, broker/host/PostgreSQL integration pending); complete change/scheduled triggers, multi-host function permission coordination and scoped subscription delivery with existing Cortex, Neuron, Synapse and observations.
 - [ ] Verify resumable SQLite inventory, explicit mapping, durable checkpoints and source/target integrity checks (implemented); exercise large snapshots and rehearse safe cutover/rollback with original snapshots retained.
@@ -116,15 +64,13 @@ The first PR #73 head passed database and documentation CI before the new integr
 
 - [ ] Execute opt-in PostgreSQL scale benchmark at 1K/100K/1M rows (harness and manual workflow added); publish measured latency, throughput, memory, query plans, pool waits, concurrent version checks and outbox lag; complete CPU, end-to-end and function overhead measurements.
 
+### Published function database bridge — merged; verification pending
 
-### Published function database bridge — implementation under review
+PR #73 (merged as `a1983cd94d9bff589289caacb1e26d3e23e23d25`) adds exact `database.published.<capability>:<table>` grants pinned with immutable publication source/method, immediate settings revocation checks, original-caller public/user get/list routing, staged authenticated owner insert/update/delete (non-GET only), and bounded Cortex/Synapse/Neuron host calls. Production flags remain unchanged. The local publication metadata lock spans host database commit; this is not multi-host coordination.
 
-PR #73 adds exact `database.published.<capability>:<table>` grants pinned with immutable publication source/method, immediate settings revocation checks, original-caller public/user get/list routing, staged authenticated owner insert/update/delete (non-GET only), and bounded Cortex/Synapse/Neuron host calls. Production flags remain unchanged. The local publication metadata lock spans host database commit; this is not multi-host coordination.
+Earlier [database CI](https://github.com/arashrasoulzadeh/brain/actions/runs/46192587190) and [macOS CI](https://github.com/arashrasoulzadeh/brain/actions/runs/46192587135/job/141126537659) passed focused published-function database, transport and native runtime checks; those are no longer separate TODOs.
 
-- [x] Verify the initial real PostgreSQL published function integration regression (fixture worker replies), durable permission snapshot test, and authenticated insert rollback/idempotency and revocation tests. [Database CI at 1ea62fba](https://github.com/arashrasoulzadeh/brain/actions/runs/46192261300) executed TestDatabasePublishedFunctionPostgres (3.65s), TestPublishedDatabasePermissionsRequireRepublish, TestPublishedDatabaseHostCallLeasePreservesCaller and TestGRPCNestedReadOnSameTwoSlotNeuron; all passed. Native runtime test was explicitly skipped in that job.
-- [x] Verify expanded native PostgreSQL get/update/delete, feature-gate and forged project/projection regressions. [Database CI at 4290c47](https://github.com/arashrasoulzadeh/brain/actions/runs/46192587190) passed the expanded fixture (0.41s) and full native HTTP/Cortex/Synapse/Neuron/PostgreSQL test (6.55s).
-- [ ] Verify final branch after staging admission, call-budget hardening and sanitized operator denial diagnostics.
-- [x] Verify gRPC parent/child published database transport and native macOS sandbox host calls; run the combined actual HTTP/worker/PostgreSQL deployment path. Database run 46192587190 and [macOS job](https://github.com/arashrasoulzadeh/brain/actions/runs/46192587135/job/141126537659) at 4290c47 passed. The native regression uses real HTTP handler, gRPC and isolated auth/database/function workers, with fixture-seeded access rules and session state. These test durations are not performance benchmarks.
+- [ ] Verify the combined main branch after staging admission, call-budget hardening and sanitized operator denial diagnostics.
 - [ ] Retain default-denied gates until all production integration, security and recovery criteria pass.
 
 The first PR #73 head passed database and documentation CI before the new integration test was added. Full general tests exposed the existing database admin workspace inventory and enrollment status failures, a macOS stale-pin fixture newline bug, and an initial transport regression; corrective commits are included. Latest-head CI is not yet verified.
