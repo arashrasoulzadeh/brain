@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `ced6b1e6` — 2026-11-28 16:05:15 +0330 — Skip unnecessary tsx loader for isolated JavaScript function worker
+  Files: scripts/run-sandboxed-typescript-worker.sh
+- `f1c0c78a` — 2026-11-28 16:05:12 +0330 — Skip unnecessary tsx loader for isolated JavaScript function worker
+  Files: scripts/run-macos-typescript-worker.sh
+- `663d29ed` — 2026-11-28 12:33:01 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `8646f062` — 2026-11-28 16:02:41 +0330 — Instrument function execution lifecycle timings (#66)
   Files: internal/admin/functions.go,internal/execution/function_profile.go internal/neuron/engine.go,internal/neuron/function_runtime.go internal/plugin/typescript_worker.go
 - `868d30e4` — 2026-11-28 12:22:19 +0000 — docs: update changelog [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: Dockerfile,cmd/brain/main.go cmd/brain/neuron.go,internal/admin/function_execution.go internal/admin/functions.go,internal/admin/lifecycle.go internal/execution/catalog.go,internal/execution/function.go internal/execution/runtime_identity.go,internal/neuron/function_runtime.go scripts/function-worker.mjs,scripts/run-macos-typescript-worker.sh scripts/run-sandboxed-typescript-worker.sh,tests/execution/runtime_identity_test.go tests/execution/transient_catalog_test.go
 - `51f4d574` — 2026-11-28 14:26:34 +0330 — Pin published function source versions independently from editable drafts
   Files: docs/functions-runtime.md,docs/unified-execution-architecture.md internal/admin/function_publication.go,internal/admin/functions.go tests/admin/function_publication_test.go
-- `0e64ea4e` — 2026-11-28 14:24:34 +0330 — Merge pull request #59 from arashrasoulzadeh/architecture/production-synapse
-  Files: 
-- `60b6c817` — 2026-11-28 14:24:08 +0330 — Wire explicitly enrolled Linux production Neurons to Cortex
-  Files: cmd/brain/dev_neurons.go,cmd/brain/main.go cmd/brain/neuron.go,cmd/brain/production_neurons.go docs/admins.md,docs/developers.md docs/unified-execution-architecture.md,internal/execution/runtime_identity.go internal/synapse/enrollment.go,internal/synapse/grpc_server.go tests/execution/runtime_identity_test.go,tests/synapse/enrollment_test.go
-- `0285a832` — 2026-11-28 14:22:20 +0330 — Merge pull request #58 from arashrasoulzadeh/architecture/cortex-default-execution
-  Files: 
