@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { prepare } from "../../plugins/database/index.js";
+import { prepare, preparePublishedRead } from "../../plugins/database/index.js";
 import type { PluginContext } from "../../plugins/sdk-typescript/src/index.js";
 
 const actor = { kind: "operator", id: "operator-1", authenticated: true, level: "authenticated" } as const;
@@ -104,4 +104,23 @@ test("transaction intent requires the parent capability and bounded operations",
   });
   assert.throws(() => prepare(transactionContext, { operations: [] }), /transaction size/);
   assert.throws(() => prepare(transactionContext, { operations: Array.from({ length: 17 }, () => ({})) }), /transaction size/);
+});
+
+test("published database intent cannot inherit operator or delegated identity", () => {
+  const anonymous = { kind: "public", id: "", authenticated: false, level: "anonymous" } as const;
+  const publishedContext: PluginContext = {
+    ...context,
+    execution: { operation: "database.published.public.list" },
+    auth: {
+      actor: anonymous, caller: anonymous,
+      permissions: [{ operation: "database.published.public.list", capability: "database.published.read", resource: "users" }],
+      can: (capability, resource) => capability === "database.published.read" && resource === "users",
+    },
+  };
+  assert.deepEqual(preparePublishedRead(publishedContext, { table: "users" }), {
+    approved: true, operation: "database.published.public.list", table: "users",
+  });
+  assert.throws(() => preparePublishedRead(publishedContext, { table: "other" }), /resource mismatch/);
+  assert.throws(() => preparePublishedRead({ ...publishedContext, auth: { ...publishedContext.auth!, actor } }, { table: "users" }), /authorization/);
+  assert.throws(() => prepare(publishedContext, { table: "users" }), /operator authorization/);
 });

@@ -1,6 +1,7 @@
 package plugin_test
 
 import (
+	"strings"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -149,6 +150,11 @@ func TestAccessManagementGatesEveryDiscoveredFeatureRoute(t *testing.T) {
 	checked := 0
 	for _, m := range ordered {
 		for _, route := range m.Routes {
+			// Published database reads have separate actor-specific broker tests.
+			// They intentionally reject the operator-only inventory fixture.
+			if m.ID == "database" && strings.HasPrefix(route.Operation, "database.published.") {
+				continue
+			}
 			// Delegated and model operations have dedicated integration tests.
 			if route.Call != nil || route.Model != nil {
 				continue

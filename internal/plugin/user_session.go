@@ -20,6 +20,18 @@ func (r *Registry) InvokeWithUserSession(request WorkerRequest, token string) (W
 	request.accessPrincipal = "user:" + actor.ID
 	request.originPrincipal = ""
 	request.requireAccessPolicy = true
+	if request.PluginID == "database" {
+		if _, auth, published := publishedReadKind(request.Operation); published && auth == "user" {
+			// Serialize with local auth session/account mutations, using the
+			// existing auth storage stripe. Never attach the raw token.
+			planner, unlock := r.lockStorageInvocation(WorkerRequest{ProjectID: request.ProjectID, PluginID: "auth"})
+			defer unlock()
+			if _, ok := planner.(relationalStoragePlanner); !ok {
+				return WorkerResponse{}, ErrStoredResourceMissing
+			}
+			request.userSessionDigest = authTokenDigest(token)
+		}
+	}
 	return r.Invoke(request)
 }
 
@@ -55,6 +67,10 @@ func (r *Registry) sessionAuthVersion(projectID string) (string, error) {
 	defer r.readinessMu.RUnlock()
 	r.installationMu.RLock()
 	defer r.installationMu.RUnlock()
+	return r.sessionAuthVersionLocked(projectID)
+}
+
+func (r *Registry) sessionAuthVersionLocked(projectID string) (string, error) {
 	if !r.accessInstalledLocked(projectID) {
 		return "", ErrActorDenied
 	}

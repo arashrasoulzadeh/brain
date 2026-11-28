@@ -54,12 +54,21 @@ func (p relationalStoragePlanner) prepareResponseWithObservations(request Worker
 		return request, nil, ErrStoredResourceMissing
 	}
 	actor := request.accessPrincipal
-	if !strings.HasPrefix(actor, "operator:") || actor == database.LegacyImportPrincipal || !validAccessPrincipal(actor) || request.originalPrincipal() != actor || request.Project == nil || request.Project.ID != request.ProjectID || !request.Project.Active {
+	if !validAccessPrincipal(actor) || request.originalPrincipal() != actor || request.Project == nil || request.Project.ID != request.ProjectID || !request.Project.Active {
 		return request, nil, ErrActorDenied
 	}
-	kind, ok := strings.CutPrefix(request.Operation, "database.")
-	if !ok {
-		return request, nil, ErrInvalidWorkerRequest
+	kind, _, published := publishedReadKind(request.Operation)
+	if !published {
+		if !strings.HasPrefix(actor, "operator:") || actor == database.LegacyImportPrincipal {
+			return request, nil, ErrActorDenied
+		}
+		var ok bool
+		kind, ok = strings.CutPrefix(request.Operation, "database.")
+		if !ok {
+			return request, nil, ErrInvalidWorkerRequest
+		}
+	} else if request.httpRoute == nil || request.functionRead {
+		return request, nil, ErrActorDenied
 	}
 	command, err := database.DecodeCommand(kind, request.Payload)
 	if err != nil {
@@ -93,6 +102,19 @@ func (p relationalStoragePlanner) prepareResponseWithObservations(request Worker
 		}
 		ctx := project.WithCaller(request.executionContext(), request.ProjectID, actor)
 		var result json.RawMessage
+		if published {
+			result, err := p.relational.ReadPublished(ctx, command, func() error {
+				if err := request.executionContext().Err(); err != nil {
+					return err
+				}
+				return p.registry.authorizeInvocationLocked(request, false)
+			})
+			if err != nil {
+				return relationalError(err)
+			}
+			response.Payload = result
+			return nil
+		}
 		err := p.relational.WithinProject(ctx, !command.IsWrite(), func(ctx context.Context, tx *sql.Tx, namespace database.Namespace) error {
 			var err error
 			result, err = command.Execute(ctx, tx, namespace, actor)

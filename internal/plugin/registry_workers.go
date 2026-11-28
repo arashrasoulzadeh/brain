@@ -166,6 +166,11 @@ func (r *Registry) invokeUsingWorker(request WorkerRequest, observer bool, overr
 	if err := r.authorizeInvocation(request, observer); err != nil {
 		return WorkerResponse{}, err
 	}
+	if request.PluginID == "database" {
+		if _, ok := planner.(relationalStoragePlanner); !ok {
+			return WorkerResponse{}, ErrStoredResourceMissing
+		}
+	}
 	key := request.ProjectID + ":" + request.PluginID + "@" + request.Version
 	worker := override
 	r.workerMu.RLock()
@@ -380,6 +385,16 @@ func (r *Registry) authorizeInvocationLocked(request WorkerRequest, observer boo
 	}
 	if resources := installation.Resources[route.Capability]; len(resources) > 0 && (scopeErr != nil || resource == "" || !resources[resource]) {
 		return ErrGrantDenied
+	}
+	if request.PluginID == "database" {
+		if _, _, published := publishedReadKind(request.Operation); published {
+			if observer || scopeErr != nil {
+				return ErrActorDenied
+			}
+			if err := r.authorizePublishedReadLocked(request, route, installation, resource); err != nil {
+				return err
+			}
+		}
 	}
 	return r.authorizeAccessLocked(request.ProjectID, request.accessPrincipal, request.PluginID, request.Version, request.Operation, route.Capability, resource, scopeErr)
 }

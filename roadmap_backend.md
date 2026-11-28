@@ -32,7 +32,7 @@ Backend infrastructure, release, deployment, backup, capacity, and security work
 - [ ] Verify native PostgreSQL pool, project roles, RLS, transaction lifecycle and integration suite.
 - [ ] Verify operator-only database plugin, broker binding, schema inspection, CRUD, idempotency and change history.
 - [ ] Verify guided versioned migrations, transactional dry runs, native indexes/constraints and structural drift fingerprints (implemented; PostgreSQL execution pending); finish advanced/destructive DDL, full dependency validation and restore/review.
-- [ ] Implement and verify published user/server resources, owner policies, column permissions and scoped realtime delivery.
+- [ ] Verify gated public/authenticated/owner read exposure, migration metadata, native SELECT RLS, column/filter/sort allowlists, broker grants and session rechecks (implemented; real PostgreSQL and full broker CI pending); complete user/server writes, server credentials and scoped realtime delivery.
 - [ ] Verify legacy snapshot and resumable import integrity, interruption/resume, duplicate detection and rollback; rehearse cutover/recovery (streaming parser unit tests pass; PostgreSQL/SQLite integration pending).
 - [ ] Complete dedicated admin workspace, Flutter/Android SDK parity, public/user SDK exposure and subscriptions; JavaScript/TypeScript operator transport query/mutation/transaction contract implemented and isolated type-check/transport test passed. Full client and browser gates pending.
 - [ ] Verify bounded membership, range and literal text filters (unit and real PostgreSQL CI; implementation on follow-up branch).

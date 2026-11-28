@@ -11,6 +11,14 @@ type Approval = Readonly<{ approved: true; operation: string; table: string }>;
 // revalidates the original payload, resolves catalog metadata, executes SQL
 // under the project runtime role, and replaces this approval with the result.
 export function prepare(context: PluginContext, input: unknown): Approval {
+  return prepareIntent(context, input, false);
+}
+
+export function preparePublishedRead(context: PluginContext, input: unknown): Approval {
+  return prepareIntent(context, input, true);
+}
+
+function prepareIntent(context: PluginContext, input: unknown, published: boolean): Approval {
   const payload = requireProjectInput(context, input);
   const permissions = context.auth?.permissions;
   if (!permissions || permissions.length !== 1 || context.plugin.id !== "database") {
@@ -26,7 +34,16 @@ export function prepare(context: PluginContext, input: unknown): Approval {
   }
   if (table) validateIdentifier(table);
   if (permission.resource !== table) throw new Error("database resource mismatch");
-  requireOperator(context, permission.capability, table);
+  if (published) {
+    const auth = context.auth;
+    if (!table || !auth || auth.actor.kind !== auth.caller.kind || auth.actor.id !== auth.caller.id ||
+        (auth.caller.kind !== "public" && !(auth.caller.kind === "user" && auth.caller.authenticated)) ||
+        !auth.can(permission.capability, table)) {
+      throw new Error("published read authorization required");
+    }
+  } else {
+    requireOperator(context, permission.capability, table);
+  }
   if (payload.limit !== undefined &&
       (typeof payload.limit !== "number" || !Number.isSafeInteger(payload.limit) || payload.limit < 1 || payload.limit > 100)) {
     throw new Error("invalid database page size");

@@ -8,12 +8,12 @@ import (
 // MigrationDefinition describes a single-table, forward-only, guided migration.
 // A reviewed pre-migration fingerprint and sequential version are mandatory.
 type MigrationDefinition struct {
-	ID                  string           `json:"id"`
-	Version             int64            `json:"version"`
-	Table               string           `json:"table"`
-	ExpectedFingerprint string           `json:"expected_fingerprint"`
-	Steps               []MigrationStep  `json:"steps"`
-	ReadExposure        *ReadExposure    `json:"read_exposure,omitempty"`
+	ID                  string          `json:"id"`
+	Version             int64           `json:"version"`
+	Table               string          `json:"table"`
+	ExpectedFingerprint string          `json:"expected_fingerprint"`
+	Steps               []MigrationStep `json:"steps"`
+	ReadExposure        *ReadExposure   `json:"read_exposure,omitempty"`
 }
 
 type MigrationStep struct {
