@@ -29,6 +29,7 @@ type ExecutionTrace struct {
 
 type executionTelemetry struct {
 	totals   ExecutionTotals
+	functionStages FunctionStageHistograms
 	ring     [executionHistoryLimit]ExecutionTrace
 	next     int
 	count    int
@@ -59,6 +60,11 @@ func (t *executionTelemetry) finish(req execution.Request, a *assignment, result
 	if cause == nil && err == nil {
 		trace.CPUTimeNanos = int64(result.Usage.CPUTime)
 		trace.PeakMemoryBytes = result.Usage.PeakMemoryBytes
+	}
+	if outcome == "succeeded" && req.Runtime.Kind == execution.UserFunctionRuntimeKind {
+		if profile, ok := execution.ReadFunctionProfile(result.Output); ok {
+			t.functionStages.observe(profile)
+		}
 	}
 	t.record(trace)
 	return trace
