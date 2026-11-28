@@ -3,6 +3,14 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `47cf3dcd` — 2026-11-28 16:21:04 +0330 — Allow explicit local-only prewarming of operator draft tests
+  Files: cmd/brain/dev_neurons.go,cmd/brain/neuron.go docs/functions-runtime.md,internal/neuron/function_runtime.go internal/neuron/function_warm_pool.go
+- `97e5653b` — 2026-11-28 16:20:36 +0330 — Add opt-in real Seatbelt warm sandbox isolation smoke test
+  Files: tests/neuron/function_warm_macos_test.go
+- `5e4e4707` — 2026-11-28 16:20:15 +0330 — Scope warm pool lifetime to Synapse sessions and document local benchmarks
+  Files: cmd/brain/neuron.go,docs/functions-runtime.md internal/neuron/function_warm_pool.go
+- `57be20cc` — 2026-11-28 12:50:03 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `350a81b7` — 2026-11-28 16:19:49 +0330 — Key warm pools by stable verified identity and test single-use lifecycle
   Files: internal/cortex/function_histograms.go,internal/neuron/function_runtime.go internal/neuron/function_warm_pool.go,internal/neuron/function_warm_pool_test.go tests/execution/function_profile_test.go
 - `dac53628` — 2026-11-28 12:49:38 +0000 — docs: update changelog [skip ci]
@@ -95,11 +103,3 @@ Automatically generated from commits on main.
   Files: docs/unified-execution-architecture.md,internal/cortex/scheduler.go
 - `470d264e` — 2026-11-28 11:46:37 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
-- `368de351` — 2026-11-28 15:16:16 +0330 — Merge pull request #62 from arashrasoulzadeh/architecture/nested-draft-execution
-  Files: 
-- `13e24737` — 2026-11-28 11:44:17 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `00f9888e` — 2026-11-28 15:06:51 +0330 — Fix Go formatting of execution trace fields
-  Files: internal/cortex/telemetry.go
-- `e52a7401` — 2026-11-28 15:06:45 +0330 — Fix Go formatting of execution trace fields
-  Files: internal/cortex/telemetry.go
