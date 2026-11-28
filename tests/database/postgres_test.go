@@ -244,6 +244,40 @@ func TestPostgresNativeRecords(t *testing.T) {
 			t.Fatalf("invalid sort cursor or order accepted: %s: %v", payload, err)
 		}
 	}
+	aggregate, err := run(alpha, actor, "records.aggregate", `{"table":"items","metrics":[{"function":"count"},{"function":"count","column":"rank"},{"function":"sum","column":"amount"}],"max_rows":5}`, allow)
+	if err != nil || aggregate["matched"] != "5" || aggregate["limit_exceeded"] != false {
+		t.Fatalf("aggregate failed: %#v %v", aggregate, err)
+	}
+	metrics := aggregate["metrics"].([]interface{})
+	if metrics[0].(map[string]interface{})["value"] != "5" ||
+		metrics[1].(map[string]interface{})["value"] != "3" ||
+		metrics[2].(map[string]interface{})["value"] != "12345678901234567931.123456" {
+		t.Fatalf("aggregate lost precision or counted NULL: %#v", metrics)
+	}
+	limited, err := run(alpha, actor, "records.aggregate", `{"table":"items","metrics":[{"function":"sum","column":"amount"}],"max_rows":2}`, allow)
+	if err != nil || limited["limit_exceeded"] != true || limited["metrics"] != nil || limited["matched"] != nil {
+		t.Fatalf("aggregate returned partial results: %#v %v", limited, err)
+	}
+	filtered, err := run(alpha, actor, "records.aggregate", `{"table":"items","filters":[{"column":"rank","operator":"eq","value":1}],"metrics":[{"function":"sum","column":"amount"},{"function":"min","column":"amount"},{"function":"max","column":"amount"}]}`, allow)
+	if err != nil || filtered["matched"] != "3" {
+		t.Fatalf("filtered aggregate failed: %#v %v", filtered, err)
+	}
+	filteredMetrics := filtered["metrics"].([]interface{})
+	if filteredMetrics[0].(map[string]interface{})["value"] != "40" ||
+		filteredMetrics[1].(map[string]interface{})["value"] != "10" ||
+		filteredMetrics[2].(map[string]interface{})["value"] != "20" {
+		t.Fatalf("filtered aggregate values: %#v", filteredMetrics)
+	}
+	for _, payload := range []string{
+		`{"table":"items","metrics":[{"function":"count","column":"hidden"}]}`,
+		`{"table":"items","metrics":[{"function":"sum","column":"name"}]}`,
+		`{"table":"items","metrics":[{"function":"count"}],"max_rows":1000001}`,
+		`{"table":"items","metrics":[{"function":"count"}],"max_rows":null}`,
+	} {
+		if _, err := run(alpha, actor, "records.aggregate", payload, allow); !errors.Is(err, database.ErrQuery) {
+			t.Fatalf("unsafe aggregate accepted: %s: %v", payload, err)
+		}
+	}
 	var current string
 	if err := runtimePool.QueryRowContext(ctx, "SELECT current_user").Scan(&current); err != nil || current != login {
 		t.Fatalf("transaction role leaked into pool: %q %v", current, err)
