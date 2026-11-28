@@ -11,6 +11,14 @@ type Approval = Readonly<{ approved: true; operation: string; table: string }>;
 // revalidates the original payload, resolves catalog metadata, executes SQL
 // under the project runtime role, and replaces this approval with the result.
 export function prepare(context: PluginContext, input: unknown): Approval {
+  return prepareIntent(context, input, false);
+}
+
+export function preparePublishedRead(context: PluginContext, input: unknown): Approval {
+  return prepareIntent(context, input, true);
+}
+
+function prepareIntent(context: PluginContext, input: unknown, published: boolean): Approval {
   const payload = requireProjectInput(context, input);
   const permissions = context.auth?.permissions;
   if (!permissions || permissions.length !== 1 || context.plugin.id !== "database") {
@@ -26,7 +34,16 @@ export function prepare(context: PluginContext, input: unknown): Approval {
   }
   if (table) validateIdentifier(table);
   if (permission.resource !== table) throw new Error("database resource mismatch");
-  requireOperator(context, permission.capability, table);
+  if (published) {
+    const auth = context.auth;
+    if (!table || !auth || auth.actor.kind !== auth.caller.kind || auth.actor.id !== auth.caller.id ||
+        (auth.caller.kind !== "public" && !(auth.caller.kind === "user" && auth.caller.authenticated)) ||
+        !auth.can(permission.capability, table)) {
+      throw new Error("published read authorization required");
+    }
+  } else {
+    requireOperator(context, permission.capability, table);
+  }
   if (payload.limit !== undefined &&
       (typeof payload.limit !== "number" || !Number.isSafeInteger(payload.limit) || payload.limit < 1 || payload.limit > 100)) {
     throw new Error("invalid database page size");
@@ -40,6 +57,32 @@ export function prepare(context: PluginContext, input: unknown): Approval {
   if (payload.columns !== undefined && (!Array.isArray(payload.columns) || payload.columns.length > 128 ||
       payload.columns.some(column => typeof column !== "string" || column.length > 63 || !validateIdentifier(column)))) {
     throw new Error("invalid projection");
+  }
+  if (payload.order_by !== undefined &&
+      (!Array.isArray(payload.order_by) || payload.order_by.length < 1 ||
+       payload.order_by.length > 4 || payload.descending === true)) {
+    throw new Error("invalid database ordering");
+  }
+  if (permission.operation === "database.records.aggregate") {
+    if (!Array.isArray(payload.metrics) || payload.metrics.length < 1 || payload.metrics.length > 8) {
+      throw new Error("invalid database metrics");
+    }
+    if (payload.max_rows !== undefined &&
+        (typeof payload.max_rows !== "number" || !Number.isSafeInteger(payload.max_rows) ||
+         payload.max_rows < 1 || payload.max_rows > 1000000)) {
+      throw new Error("invalid database aggregate limit");
+    }
+  }
+  if (permission.operation === "database.records.bulk_insert" ||
+      permission.operation === "database.records.bulk_update" ||
+      permission.operation === "database.records.bulk_delete") {
+    if (!Array.isArray(payload.rows) || payload.rows.length < 1 || payload.rows.length > 100) {
+      throw new Error("invalid database bulk size");
+    }
+  }
+  if (permission.operation === "database.records.transaction" &&
+      (!Array.isArray(payload.operations) || payload.operations.length < 1 || payload.operations.length > 16)) {
+    throw new Error("invalid database transaction size");
   }
   return { approved: true, operation: permission.operation, table };
 }

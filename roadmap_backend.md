@@ -31,8 +31,19 @@ Backend infrastructure, release, deployment, backup, capacity, and security work
 
 - [ ] Verify native PostgreSQL pool, project roles, RLS, transaction lifecycle and integration suite.
 - [ ] Verify operator-only database plugin, broker binding, schema inspection, CRUD, idempotency and change history.
-- [ ] Implement and verify versioned migration planning, native indexes/constraints and full schema drift detection.
-- [ ] Implement and verify published user/server resources, owner policies, column permissions and scoped realtime delivery.
-- [ ] Implement and verify SQLite snapshot import, integrity validation and rollback.
-- [ ] Implement and verify dedicated admin workspace, browser/Flutter/Android SDK contracts, performance and deployment gates.
+- [ ] Verify guided versioned migrations, transactional dry runs, native indexes/constraints and structural drift fingerprints (implemented; PostgreSQL execution pending); finish advanced/destructive DDL, full dependency validation and restore/review.
+- [ ] Verify gated public/authenticated/owner read exposure, migration metadata, native SELECT RLS, column/filter/sort allowlists, broker grants and session rechecks (implemented; real PostgreSQL and full broker CI pending); complete user/server writes, server credentials and scoped realtime delivery.
+- [ ] Verify legacy snapshot and resumable import integrity, interruption/resume, duplicate detection and rollback; rehearse cutover/recovery (streaming parser unit tests pass; PostgreSQL/SQLite integration pending).
+- [ ] Complete dedicated admin workspace, Flutter/Android SDK parity, public/user SDK exposure and subscriptions; JavaScript/TypeScript operator transport query/mutation/transaction contract implemented and isolated type-check/transport test passed. Full client and browser gates pending.
+- [ ] Verify bounded membership, range and literal text filters (unit and real PostgreSQL CI; implementation on follow-up branch).
+- [ ] Verify nested AND/OR filters, multi-column sorting, stable composite cursors, counts and bounded aggregations in full CI and real PostgreSQL (implemented; focused unit tests pass).
+- [ ] Verify bounded homogeneous bulk operations in full CI and real PostgreSQL (implemented; focused unit tests pass).
+- [ ] Verify version-checked upsert and broker-authorized mixed-operation/cross-table transactions (implemented; focused tests pass; broker and PostgreSQL integration pending).
+- [ ] Verify PostgreSQL 16 role memberships, session identity, permission revocation, idempotency races, and connection reuse (role admission/commit checks implemented; integration pending).
+- [ ] Verify creation-time native indexes, unique constraints and same-project foreign keys (implemented; focused plan tests pass).
+- [ ] Verify durable outbox claims, leases, retries, dead letters, retention and backpressure without sequence-watermark loss (storage implemented, delivery disabled pending authorized consumers; real PostgreSQL pending).
+- [ ] Verify operator function reads through existing function bridge; complete transactional function writes, change/scheduled triggers and scoped subscription delivery with existing Cortex, Neuron, Synapse and observations.
+- [ ] Verify resumable SQLite inventory, explicit mapping, durable checkpoints and source/target integrity checks (implemented); exercise large snapshots and rehearse safe cutover/rollback with original snapshots retained.
+- [ ] Measure 1K, 100K and 1M record workloads; verify pool limits, concurrent writes, outbox lag and function overhead (legacy invocation serialization bypassed only for native relational planner; measurement pending).
+- [ ] Rehearse production provisioning, TLS, separate credentials, backups, restore, monitoring and release rollback.
 - [ ] Retire legacy Tables only after all migration and release gates pass.

@@ -54,16 +54,36 @@ func (p relationalStoragePlanner) prepareResponseWithObservations(request Worker
 		return request, nil, ErrStoredResourceMissing
 	}
 	actor := request.accessPrincipal
-	if !strings.HasPrefix(actor, "operator:") || !validAccessPrincipal(actor) || request.originalPrincipal() != actor || request.Project == nil || request.Project.ID != request.ProjectID || !request.Project.Active {
+	if !validAccessPrincipal(actor) || request.originalPrincipal() != actor || request.Project == nil || request.Project.ID != request.ProjectID || !request.Project.Active {
 		return request, nil, ErrActorDenied
 	}
-	kind, ok := strings.CutPrefix(request.Operation, "database.")
-	if !ok {
-		return request, nil, ErrInvalidWorkerRequest
+	kind, _, published := publishedReadKind(request.Operation)
+	if !published {
+		if !strings.HasPrefix(actor, "operator:") || actor == database.LegacyImportPrincipal {
+			return request, nil, ErrActorDenied
+		}
+		var ok bool
+		kind, ok = strings.CutPrefix(request.Operation, "database.")
+		if !ok {
+			return request, nil, ErrInvalidWorkerRequest
+		}
+	} else if request.httpRoute == nil || request.functionRead {
+		return request, nil, ErrActorDenied
 	}
 	command, err := database.DecodeCommand(kind, request.Payload)
 	if err != nil {
 		return request, nil, relationalError(err)
+	}
+	if request.functionRead && command.IsWrite() {
+		return request, nil, ErrGrantDenied
+	}
+	p.registry.readinessMu.RLock()
+	p.registry.installationMu.RLock()
+	err = p.authorizeChildrenLocked(request, command)
+	p.registry.installationMu.RUnlock()
+	p.registry.readinessMu.RUnlock()
+	if err != nil {
+		return request, nil, err
 	}
 	return request, func(response *WorkerResponse, deliveries []observationDelivery) error {
 		if response == nil || len(response.Observations) != 0 || len(deliveries) != 0 {
@@ -77,8 +97,24 @@ func (p relationalStoragePlanner) prepareResponseWithObservations(request Worker
 		if json.Unmarshal(response.Payload, &approval) != nil || !approval.Approved || approval.Operation != request.Operation || approval.Table != command.Table {
 			return ErrInvalidWorkerRequest
 		}
+		if err := p.authorizeChildrenLocked(request, command); err != nil {
+			return err
+		}
 		ctx := project.WithCaller(request.executionContext(), request.ProjectID, actor)
 		var result json.RawMessage
+		if published {
+			result, err := p.relational.ReadPublished(ctx, command, func() error {
+				if err := request.executionContext().Err(); err != nil {
+					return err
+				}
+				return p.registry.authorizeInvocationLocked(request, false)
+			})
+			if err != nil {
+				return relationalError(err)
+			}
+			response.Payload = result
+			return nil
+		}
 		err := p.relational.WithinProject(ctx, !command.IsWrite(), func(ctx context.Context, tx *sql.Tx, namespace database.Namespace) error {
 			var err error
 			result, err = command.Execute(ctx, tx, namespace, actor)
@@ -89,7 +125,10 @@ func (p relationalStoragePlanner) prepareResponseWithObservations(request Worker
 			if err := request.executionContext().Err(); err != nil {
 				return err
 			}
-			return p.registry.authorizeInvocationLocked(request, false)
+			if err := p.registry.authorizeInvocationLocked(request, false); err != nil {
+				return err
+			}
+			return p.authorizeChildrenLocked(request, command)
 		})
 		if err != nil {
 			return relationalError(err)
@@ -97,6 +136,31 @@ func (p relationalStoragePlanner) prepareResponseWithObservations(request Worker
 		response.Payload = result
 		return nil
 	}, nil
+}
+
+// authorizeChildrenLocked reuses the active installation and actor policy of
+// the parent invocation. It does not issue a new credential or accept a
+// caller-supplied scope. Registry readiness/installation locks must be held.
+func (p relationalStoragePlanner) authorizeChildrenLocked(request WorkerRequest, command database.Command) error {
+	manifest := p.registry.registered[request.PluginID+"@"+request.Version].Manifest
+	for _, required := range command.RequiredAuthorizations() {
+		child := request
+		child.Operation = "database." + required.Kind
+		route, exists := manifest.Route(child.Operation)
+		if !exists || route.ResourceField != "table" || route.Auth != "operator" || route.Helper != "sdk.context" {
+			return ErrGrantDenied
+		}
+		child.httpRoute = nil
+		payload, err := json.Marshal(map[string]string{"table": required.Table})
+		if err != nil {
+			return ErrInvalidWorkerRequest
+		}
+		child.Payload = payload
+		if err := p.registry.authorizeInvocationLocked(child, false); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func relationalError(err error) error {
@@ -119,6 +183,8 @@ func relationalError(err error) error {
 		switch string(pgError.Code) {
 		case "23505", "23503", "23514", "23502":
 			return ErrModelConflict
+		case "53400":
+			return ErrObservationCapacity
 		case "42501":
 			return ErrActorDenied
 		}

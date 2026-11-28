@@ -30,9 +30,8 @@ func Provision(ctx context.Context, migration *sql.DB, projectID, login string) 
 		return err
 	}
 	var safe bool
-	if err := tx.QueryRowContext(ctx, `SELECT rolcanlogin AND NOT (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolreplication OR rolinherit)
-FROM pg_catalog.pg_roles WHERE rolname=$1`, login).Scan(&safe); err != nil || !safe {
-		return ErrUnsafeRole
+	if err := validateRuntimeLogin(ctx, tx, login); err != nil {
+		return err
 	}
 	for _, role := range []string{names.Owner, names.Runtime, names.Writer} {
 		quoted, err := QuoteIdentifier(role)
@@ -63,11 +62,21 @@ FROM pg_catalog.pg_roles WHERE rolname=$1`, role).Scan(&safe)
 	for _, statement := range []string{
 		"REVOKE ALL ON SCHEMA " + schema + " FROM PUBLIC",
 		"GRANT USAGE ON SCHEMA " + schema + " TO " + runtime + ", " + writer,
-		"GRANT " + runtime + " TO " + loginSQL,
+		"GRANT " + runtime + " TO " + loginSQL + " WITH INHERIT FALSE, SET TRUE, ADMIN FALSE",
 	} {
 		if _, err := tx.ExecContext(ctx, statement); err != nil {
 			return err
 		}
+	}
+	if err := validateRuntimeLogin(ctx, tx, login); err != nil {
+		return err
+	}
+	if err := tx.QueryRowContext(ctx, `SELECT NOT EXISTS (
+SELECT 1 FROM pg_catalog.pg_auth_members m
+JOIN pg_catalog.pg_roles api ON api.oid=m.roleid
+JOIN pg_catalog.pg_roles member ON member.oid=m.member
+WHERE api.rolname=$1 AND member.rolname<>$2)`, names.Runtime, login).Scan(&safe); err != nil || !safe {
+		return ErrUnsafeRole
 	}
 	if _, err := tx.ExecContext(ctx, "SET LOCAL ROLE "+owner); err != nil {
 		return err
@@ -79,6 +88,21 @@ FROM pg_catalog.pg_roles WHERE rolname=$1`, role).Scan(&safe)
 	if err != nil {
 		return err
 	}
+	registryPlan, err := schemaRegistryPlan(names)
+	if err != nil {
+		return err
+	}
+	plan = append(plan, registryPlan...)
+	deliveryPlan, err := outboxDeliveryPlan(names)
+	if err != nil {
+		return err
+	}
+	plan = append(plan, deliveryPlan...)
+	importPlan, err := importCheckpointPlan(names)
+	if err != nil {
+		return err
+	}
+	plan = append(plan, importPlan...)
 	for _, statement := range plan {
 		if _, err := tx.ExecContext(ctx, statement); err != nil {
 			return err
@@ -113,10 +137,32 @@ func ApplyTableDefinition(ctx context.Context, migration *sql.DB, projectID stri
 	if _, err := tx.ExecContext(ctx, "SET LOCAL search_path = pg_catalog"); err != nil {
 		return err
 	}
+	// Serialize guided DDL and validate all external references under the
+	// project owner. PostgreSQL also enforces key uniqueness and type compatibility.
+	if _, err := tx.ExecContext(ctx, `SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended($1, 0))`, names.Schema); err != nil {
+		return err
+	}
+	for _, key := range definition.ForeignKeys {
+		if key.ReferenceTable == definition.Name {
+			continue
+		}
+		target, err := Inspect(ctx, tx, names, key.ReferenceTable)
+		if err != nil {
+			return err
+		}
+		for _, column := range key.ReferenceColumns {
+			if target.Column(column).Name == "" {
+				return ErrSchemaDrift
+			}
+		}
+	}
 	for _, statement := range plan {
 		if _, err := tx.ExecContext(ctx, statement); err != nil {
 			return err
 		}
+	}
+	if err := registerFingerprint(ctx, tx, names, definition.Name, ""); err != nil {
+		return err
 	}
 	return tx.Commit()
 }

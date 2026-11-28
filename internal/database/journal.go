@@ -122,7 +122,7 @@ func ReadChanges(ctx context.Context, tx *sql.Tx, namespace Namespace, table str
 		return nil, err
 	}
 	return ExecuteRows(ctx, tx, Statement{
-		SQL:  "SELECT sequence,table_name,operation,record_id,record_version,occurred_at FROM " + outbox + " WHERE table_name=$1 AND sequence>$2 ORDER BY sequence LIMIT $3",
+		SQL:  "SELECT sequence,table_name,operation,record_id,record_version,occurred_at,delivery_state,attempts,failure_code FROM " + outbox + " WHERE table_name=$1 AND sequence>$2 ORDER BY sequence LIMIT $3",
 		Args: []interface{}{table, after, limit + 1},
 	}, limit+1)
 }

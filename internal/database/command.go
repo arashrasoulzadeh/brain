@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"strconv"
+	"strings"
 )
 
 type Command struct {
@@ -18,22 +19,34 @@ type Command struct {
 	Limit          *int                   `json:"limit,omitempty"`
 	After          string                 `json:"after,omitempty"`
 	Descending     bool                   `json:"descending,omitempty"`
+	OrderBy        []Sort                 `json:"order_by,omitempty"`
+	Metrics        []Metric               `json:"metrics,omitempty"`
+	Rows           []BulkInput            `json:"rows,omitempty"`
+	MaxRows        *int                   `json:"max_rows,omitempty"`
 	ID             string                 `json:"id,omitempty"`
 	Version        string                 `json:"version,omitempty"`
 	Fields         map[string]interface{} `json:"fields,omitempty"`
 	IdempotencyKey string                 `json:"idempotency_key,omitempty"`
+	Operations     []TransactionInput     `json:"operations,omitempty"`
+	children       []Command
 	digest         string
 }
 
 var commandFields = map[string][]string{
-	"tables.list":     {"after", "limit"},
-	"tables.describe": {"table"},
-	"records.get":     {"table", "id", "columns"},
-	"records.list":    {"table", "columns", "filters", "limit", "after", "descending"},
-	"records.insert":  {"table", "fields", "idempotency_key"},
-	"records.update":  {"table", "id", "version", "fields", "idempotency_key"},
-	"records.delete":  {"table", "id", "version", "idempotency_key"},
-	"changes.list":    {"table", "after", "limit"},
+	"tables.list":         {"after", "limit"},
+	"tables.describe":     {"table"},
+	"records.get":         {"table", "id", "columns"},
+	"records.list":        {"table", "columns", "filters", "limit", "after", "descending", "order_by"},
+	"records.aggregate":   {"table", "filters", "metrics", "max_rows"},
+	"records.bulk_insert": {"table", "rows", "idempotency_key"},
+	"records.bulk_update": {"table", "rows", "idempotency_key"},
+	"records.bulk_delete": {"table", "rows", "idempotency_key"},
+	"records.insert":      {"table", "fields", "idempotency_key"},
+	"records.transaction": {"operations", "idempotency_key"},
+	"records.upsert":      {"table", "id", "version", "fields", "idempotency_key"},
+	"records.update":      {"table", "id", "version", "fields", "idempotency_key"},
+	"records.delete":      {"table", "id", "version", "idempotency_key"},
+	"changes.list":        {"table", "after", "limit"},
 }
 
 func DecodeCommand(kind string, payload []byte) (Command, error) {
@@ -75,26 +88,53 @@ func DecodeCommand(kind string, payload []byte) (Command, error) {
 	if command.Limit != nil && (*command.Limit < 1 || *command.Limit > 100) {
 		return Command{}, ErrQuery
 	}
-	if kind != "tables.list" {
+	if _, present := raw["order_by"]; present && (len(command.OrderBy) == 0 || len(command.OrderBy) > 4 || command.Descending) {
+		return Command{}, ErrQuery
+	}
+	if kind == "records.aggregate" {
+		if len(command.Metrics) < 1 || len(command.Metrics) > 8 {
+			return Command{}, ErrQuery
+		}
+		if _, present := raw["max_rows"]; present && (command.MaxRows == nil || *command.MaxRows < 1 || *command.MaxRows > 1000000) {
+			return Command{}, ErrQuery
+		}
+	}
+	if kind != "tables.list" && kind != "records.transaction" {
 		if _, err := QuoteIdentifier(command.Table); err != nil {
 			return Command{}, ErrQuery
+		}
+	}
+	if kind == "records.transaction" {
+		command.children, err = decodeTransaction(command.Operations)
+		if err != nil {
+			return Command{}, err
+		}
+	}
+	if command.isBulk() {
+		if err := validateBulkInput(kind, command.Rows); err != nil {
+			return Command{}, err
 		}
 	}
 	if command.IsWrite() {
 		if !keyPattern.MatchString(command.IdempotencyKey) {
 			return Command{}, ErrIdempotency
 		}
-		if kind != "records.delete" && command.Fields == nil {
+		if (kind == "records.insert" || kind == "records.update" || kind == "records.upsert") && command.Fields == nil {
 			return Command{}, ErrQuery
 		}
 	}
-	if kind == "records.get" || kind == "records.update" || kind == "records.delete" {
+	if kind == "records.get" || kind == "records.update" || kind == "records.delete" || kind == "records.upsert" {
 		if !uuidPattern.MatchString(command.ID) {
 			return Command{}, ErrQuery
 		}
 	}
 	if kind == "records.update" || kind == "records.delete" {
 		if version, err := strconv.ParseInt(command.Version, 10, 64); err != nil || version < 1 {
+			return Command{}, ErrQuery
+		}
+	}
+	if kind == "records.upsert" {
+		if version, err := strconv.ParseInt(command.Version, 10, 64); err != nil || version < 0 || len(command.Fields) == 0 {
 			return Command{}, ErrQuery
 		}
 	}
@@ -116,7 +156,11 @@ func DecodeCommand(kind string, payload []byte) (Command, error) {
 }
 
 func (command Command) IsWrite() bool {
-	return command.Kind == "records.insert" || command.Kind == "records.update" || command.Kind == "records.delete"
+	return command.Kind == "records.transaction" || command.Kind == "records.insert" || command.Kind == "records.upsert" || command.Kind == "records.update" || command.Kind == "records.delete" || command.isBulk()
+}
+
+func (command Command) isBulk() bool {
+	return command.Kind == "records.bulk_insert" || command.Kind == "records.bulk_update" || command.Kind == "records.bulk_delete"
 }
 
 func (command Command) pageLimit() int {
@@ -127,6 +171,12 @@ func (command Command) pageLimit() int {
 }
 
 func (command Command) Execute(ctx context.Context, tx *sql.Tx, namespace Namespace, actor string) (json.RawMessage, error) {
+	if !strings.HasPrefix(actor, "operator:") || len(actor) == len("operator:") {
+		return nil, ErrScopeRequired
+	}
+	if command.Kind == "records.transaction" {
+		return command.executeTransaction(ctx, tx, namespace, actor)
+	}
 	if command.IsWrite() {
 		if _, err := Inspect(ctx, tx, namespace, command.Table); err != nil {
 			return nil, err
@@ -173,48 +223,36 @@ func (command Command) execute(ctx context.Context, tx *sql.Tx, namespace Namesp
 	}
 	relation := table.Relation()
 	switch command.Kind {
+	case "records.bulk_insert", "records.bulk_update", "records.bulk_delete":
+		return executeBulk(ctx, tx, namespace, table, command.Kind, command.Rows)
+	case "records.aggregate":
+		if err := validateFilterTree(command.Filters); err != nil {
+			return nil, err
+		}
+		filters, err := normalizeFilters(table, relation.Relation, command.Filters)
+		if err != nil {
+			return nil, err
+		}
+		if err := validateMetrics(table, command.Metrics); err != nil {
+			return nil, err
+		}
+		maxRows := 10000
+		if command.MaxRows != nil {
+			maxRows = *command.MaxRows
+		}
+		query := Aggregate{Metrics: command.Metrics, Filters: filters, MaxRows: maxRows}
+		statement, err := BuildAggregate(namespace, relation.Relation, query)
+		if err != nil {
+			return nil, err
+		}
+		rows, err := ExecuteRows(ctx, tx, statement, 1)
+		if err != nil {
+			return nil, err
+		}
+		return aggregateResult(command.Table, query, rows)
 	case "records.get", "records.list":
-		columns := command.Columns
-		if len(columns) == 0 {
-			columns = relation.ReadColumns
-		}
-		filters := make([]Predicate, 0, len(command.Filters)+1)
-		for _, filter := range command.Filters {
-			if filter.Operator != "is_null" && filter.Operator != "is_not_null" {
-				value, err := NormalizeValue(table.Column(filter.Column), filter.Value)
-				if err != nil {
-					return nil, err
-				}
-				filter.Value = value
-			}
-			filters = append(filters, filter)
-		}
-		query := Select{Columns: columns, Filters: filters, Limit: limit, Descending: command.Descending}
-		if command.Kind == "records.get" {
-			query.Filters = []Predicate{{Column: "id", Operator: "eq", Value: command.ID}}
-			query.Limit = 1
-		} else if command.After != "" {
-			query.After, err = NormalizeValue(table.Column("id"), command.After)
-			if err != nil {
-				return nil, err
-			}
-		}
-		statement, err := BuildSelect(namespace, relation.Relation, query)
-		if err != nil {
-			return nil, err
-		}
-		rows, err := ExecuteRows(ctx, tx, statement, query.Limit+1)
-		if err != nil {
-			return nil, err
-		}
-		if command.Kind == "records.get" {
-			if len(rows) != 1 {
-				return nil, ErrConflict
-			}
-			return json.Marshal(map[string]interface{}{"table": command.Table, "record": rows[0]})
-		}
-		return pageResult(command.Table, rows, limit, "id")
-	case "records.insert", "records.update", "records.delete":
+		return command.executeRead(ctx, tx, namespace, table, relation.Relation)
+	case "records.insert", "records.upsert", "records.update", "records.delete":
 		fields := make(map[string]interface{}, len(command.Fields))
 		for name, value := range command.Fields {
 			normalized, err := NormalizeValue(table.Column(name), value)
@@ -228,6 +266,8 @@ func (command Command) execute(ctx context.Context, tx *sql.Tx, namespace Namesp
 		switch command.Kind {
 		case "records.insert":
 			statement, err = BuildInsert(namespace, relation, fields)
+		case "records.upsert":
+			statement, err = BuildUpsert(namespace, relation, command.ID, version, fields)
 		case "records.update":
 			statement, err = BuildUpdate(namespace, relation, command.ID, version, fields)
 		case "records.delete":
@@ -248,10 +288,139 @@ func (command Command) execute(ctx context.Context, tx *sql.Tx, namespace Namesp
 	return nil, ErrQuery
 }
 
+func (command Command) executeRead(ctx context.Context, tx *sql.Tx, namespace Namespace, table Table, relation Relation) (json.RawMessage, error) {
+	limit := command.pageLimit()
+	columns := command.Columns
+	if len(columns) == 0 {
+		columns = relation.ReadColumns
+	}
+	if err := validateFilterTree(command.Filters); err != nil {
+		return nil, err
+	}
+	filters, err := normalizeFilters(table, relation, command.Filters)
+	if err != nil {
+		return nil, err
+	}
+	query := Select{Columns: columns, Filters: filters, Limit: limit, Descending: command.Descending, OrderBy: command.OrderBy}
+	var order []Sort
+	var scope string
+	if command.Kind == "records.get" {
+		query.Filters = []Predicate{{Column: "id", Operator: "eq", Value: command.ID}}
+		query.Limit = 1
+	} else if len(command.OrderBy) != 0 {
+		order, err = resolveOrder(relation, command.OrderBy)
+		if err != nil {
+			return nil, err
+		}
+		scope, err = sortScope(command.Filters)
+		if err != nil {
+			return nil, err
+		}
+		if command.After != "" {
+			query.SortAfter, err = decodeSortCursor(command.After, table, order, scope)
+			if err != nil {
+				return nil, err
+			}
+		}
+	} else if command.After != "" {
+		query.After, err = NormalizeValue(table.Column("id"), command.After)
+		if err != nil {
+			return nil, err
+		}
+	}
+	statement, err := BuildSelect(namespace, relation, query)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := ExecuteRows(ctx, tx, statement, query.Limit+1)
+	if err != nil {
+		return nil, err
+	}
+	if command.Kind == "records.get" {
+		if len(rows) != 1 {
+			return nil, ErrConflict
+		}
+		return json.Marshal(map[string]interface{}{"table": command.Table, "record": rows[0]})
+	}
+	if len(order) != 0 {
+		return sortedPageResult(command.Table, rows, limit, columns, order, scope)
+	}
+	return pageResult(command.Table, rows, limit, "id")
+}
+
 func pageResult(table string, rows []map[string]interface{}, limit int, key string) (json.RawMessage, error) {
 	result := map[string]interface{}{"table": table, "rows": rows}
 	if len(rows) > limit {
 		result["rows"], result["next_cursor"] = rows[:limit], rows[limit-1][key]
 	}
 	return json.Marshal(result)
+}
+
+// normalizePredicate validates every operand against the trusted column type.
+func normalizePredicate(column Column, predicate Predicate) (Predicate, error) {
+	switch predicate.Operator {
+	case "is_null", "is_not_null":
+		if predicate.Value != nil {
+			return Predicate{}, ErrQuery
+		}
+	case "in", "not_in", "between":
+		values, err := filterOperands(predicate)
+		if err != nil {
+			return Predicate{}, err
+		}
+		normalized := make([]interface{}, len(values))
+		for i, value := range values {
+			if value == nil {
+				return Predicate{}, ErrQuery
+			}
+			normalized[i], err = NormalizeValue(column, value)
+			if err != nil {
+				return Predicate{}, err
+			}
+		}
+		predicate.Value = normalized
+	case "eq", "ne", "lt", "lte", "gt", "gte", "contains", "starts_with", "ends_with":
+		switch predicate.Operator {
+		case "contains", "starts_with", "ends_with":
+			if column.Type != "string" {
+				return Predicate{}, ErrQuery
+			}
+		}
+		value, err := NormalizeValue(column, predicate.Value)
+		if err != nil || value == nil {
+			return Predicate{}, ErrQuery
+		}
+		predicate.Value = value
+	default:
+		return Predicate{}, ErrQuery
+	}
+	return predicate, nil
+}
+
+func normalizeFilters(table Table, relation Relation, filters []Predicate) ([]Predicate, error) {
+	normalized := make([]Predicate, 0, len(filters))
+	for _, filter := range filters {
+		if children, _ := filter.group(); children != nil {
+			nested, err := normalizeFilters(table, relation, children)
+			if err != nil {
+				return nil, err
+			}
+			if filter.And != nil {
+				filter.And = nested
+			} else {
+				filter.Or = nested
+			}
+		} else {
+			if _, err := allowedIdentifier(filter.Column, relation.FilterColumns); err != nil {
+				return nil, err
+			}
+			var err error
+			filter, err = normalizePredicate(table.Column(filter.Column), filter)
+			if err != nil {
+				return nil, err
+			}
+		}
+		normalized = append(normalized, filter)
+	}
+	return normalized, nil
 }

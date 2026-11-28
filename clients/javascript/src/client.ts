@@ -1,3 +1,5 @@
+import { DatabaseClient } from "./database.js";
+
 export type ClientTransport = <Response>(
   operation: string,
   projectId: string,
@@ -8,6 +10,8 @@ export type SignInResponse = { token: string; username: string };
 export type SessionResponse = { username: string };
 
 export class JavaScriptClient {
+  readonly database: DatabaseClient;
+
   constructor(
     private readonly projectId: string,
     private readonly transport: ClientTransport,
@@ -16,6 +20,7 @@ export class JavaScriptClient {
     if (!/^[a-zA-Z0-9]/.test(projectId) || /[^a-zA-Z0-9_-]/.test(projectId)) {
       throw new Error("invalid client project ID");
     }
+    this.database = new DatabaseClient(projectId, transport);
   }
 
   signIn(username: string, password: string): Promise<SignInResponse> {

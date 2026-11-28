@@ -64,3 +64,20 @@ func TestInsertAndDeleteAreParameterized(t *testing.T) {
 		t.Fatalf("delete = %#v, %v", deleted, err)
 	}
 }
+
+func TestVersionedUpsert(t *testing.T) {
+	ns, _ := database.Names("alpha")
+	fields := map[string]interface{}{"name": "x'; DROP TABLE users; --"}
+	stmt, err := database.BuildUpsert(ns, writableUsers(), "row-1", 7, fields)
+	if err != nil || !strings.Contains(stmt.SQL, `ON CONFLICT ("id") DO UPDATE SET "name" = EXCLUDED."name", "_brain_version" = target."_brain_version" + 1 WHERE target."_brain_version" = $3`) || !reflect.DeepEqual(stmt.Args, []interface{}{"row-1", fields["name"], int64(7)}) {
+		t.Fatalf("upsert: %#v %v", stmt, err)
+	}
+	for _, f := range []map[string]interface{}{{"id": "other"}, {"secret": "x"}, {database.VersionColumn: 1}, {}} {
+		if _, err := database.BuildUpsert(ns, writableUsers(), "row-1", 1, f); !errors.Is(err, database.ErrQuery) {
+			t.Fatalf("unsafe fields: %#v %v", f, err)
+		}
+	}
+	if _, err := database.BuildUpsert(ns, writableUsers(), "row-1", -1, fields); !errors.Is(err, database.ErrQuery) {
+		t.Fatal(err)
+	}
+}

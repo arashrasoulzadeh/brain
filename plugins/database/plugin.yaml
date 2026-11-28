@@ -14,9 +14,13 @@ capabilities:
   - database.records.read
   - database.records.insert
   - database.records.update
+  - database.records.upsert
   - database.records.delete
+  - database.records.transaction
   - database.changes.read
-config_schema: {}
+  - database.published.read
+config_schema:
+  publishedReads: bool
 routes:
   - operation: database.tables.list
     method: POST
@@ -34,6 +38,7 @@ routes:
     capability: database.schema.read
     resource_field: table
   - operation: database.records.get
+    function_read: true
     method: POST
     path: /records/get
     auth: operator
@@ -42,8 +47,18 @@ routes:
     capability: database.records.read
     resource_field: table
   - operation: database.records.list
+    function_read: true
     method: POST
     path: /records/list
+    auth: operator
+    function: prepare
+    helper: sdk.context
+    capability: database.records.read
+    resource_field: table
+  - operation: database.records.aggregate
+    function_read: true
+    method: POST
+    path: /records/aggregate
     auth: operator
     function: prepare
     helper: sdk.context
@@ -65,6 +80,14 @@ routes:
     helper: sdk.context
     capability: database.records.update
     resource_field: table
+  - operation: database.records.upsert
+    method: POST
+    path: /records/upsert
+    auth: operator
+    function: prepare
+    helper: sdk.context
+    capability: database.records.upsert
+    resource_field: table
   - operation: database.records.delete
     method: POST
     path: /records/delete
@@ -73,6 +96,37 @@ routes:
     helper: sdk.context
     capability: database.records.delete
     resource_field: table
+  - operation: database.records.bulk_insert
+    method: POST
+    path: /records/bulk-insert
+    auth: operator
+    function: prepare
+    helper: sdk.context
+    capability: database.records.insert
+    resource_field: table
+  - operation: database.records.bulk_update
+    method: POST
+    path: /records/bulk-update
+    auth: operator
+    function: prepare
+    helper: sdk.context
+    capability: database.records.update
+    resource_field: table
+  - operation: database.records.bulk_delete
+    method: POST
+    path: /records/bulk-delete
+    auth: operator
+    function: prepare
+    helper: sdk.context
+    capability: database.records.delete
+    resource_field: table
+  - operation: database.records.transaction
+    method: POST
+    path: /records/transaction
+    auth: operator
+    function: prepare
+    helper: sdk.context
+    capability: database.records.transaction
   - operation: database.changes.list
     method: POST
     path: /changes/list
@@ -80,6 +134,38 @@ routes:
     function: prepare
     helper: sdk.context
     capability: database.changes.read
+    resource_field: table
+  - operation: database.published.public.get
+    method: POST
+    path: /published/public/get
+    auth: public
+    function: preparePublishedRead
+    helper: sdk.context
+    capability: database.published.read
+    resource_field: table
+  - operation: database.published.public.list
+    method: POST
+    path: /published/public/list
+    auth: public
+    function: preparePublishedRead
+    helper: sdk.context
+    capability: database.published.read
+    resource_field: table
+  - operation: database.published.user.get
+    method: POST
+    path: /published/user/get
+    auth: user
+    function: preparePublishedRead
+    helper: sdk.context
+    capability: database.published.read
+    resource_field: table
+  - operation: database.published.user.list
+    method: POST
+    path: /published/user/list
+    auth: user
+    function: preparePublishedRead
+    helper: sdk.context
+    capability: database.published.read
     resource_field: table
 admin:
   version: 1
@@ -131,6 +217,22 @@ admin:
               type: string
             - name: descending
               type: boolean
+            - name: order_by
+              type: json
+        - title: Aggregate records
+          operation: database.records.aggregate
+          read_only: true
+          fields:
+            - name: table
+              type: string
+              required: true
+            - name: filters
+              type: json
+            - name: metrics
+              type: json
+              required: true
+            - name: max_rows
+              type: number
         - title: Insert record
           operation: database.records.insert
           fields:
@@ -161,6 +263,24 @@ admin:
             - name: idempotency_key
               type: string
               required: true
+        - title: Upsert record
+          operation: database.records.upsert
+          fields:
+            - name: table
+              type: string
+              required: true
+            - name: id
+              type: string
+              required: true
+            - name: version
+              type: string
+              required: true
+            - name: fields
+              type: json
+              required: true
+            - name: idempotency_key
+              type: string
+              required: true
         - title: Delete record
           operation: database.records.delete
           fields:
@@ -172,6 +292,51 @@ admin:
               required: true
             - name: version
               type: string
+              required: true
+            - name: idempotency_key
+              type: string
+              required: true
+        - title: Bulk insert records
+          operation: database.records.bulk_insert
+          fields:
+            - name: table
+              type: string
+              required: true
+            - name: rows
+              type: json
+              required: true
+            - name: idempotency_key
+              type: string
+              required: true
+        - title: Bulk update records
+          operation: database.records.bulk_update
+          fields:
+            - name: table
+              type: string
+              required: true
+            - name: rows
+              type: json
+              required: true
+            - name: idempotency_key
+              type: string
+              required: true
+        - title: Bulk delete records
+          operation: database.records.bulk_delete
+          fields:
+            - name: table
+              type: string
+              required: true
+            - name: rows
+              type: json
+              required: true
+            - name: idempotency_key
+              type: string
+              required: true
+        - title: Atomic transaction
+          operation: database.records.transaction
+          fields:
+            - name: operations
+              type: json
               required: true
             - name: idempotency_key
               type: string

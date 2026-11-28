@@ -109,3 +109,38 @@ func bindFields(statement *Statement, fields map[string]interface{}, allowed []s
 	}
 	return columns, values, nil
 }
+
+// BuildUpsert inserts a complete insert-ready record or conditionally updates
+// the existing primary key. Version zero allows creation only; a positive
+// version permits updating that version or creating a missing record. Every
+// field must be writable on both paths. The caller must authorize both effects.
+func BuildUpsert(namespace Namespace, relation WritableRelation, id string, expected int64, fields map[string]interface{}) (Statement, error) {
+	table, key, version, err := mutationTarget(namespace, relation)
+	if err != nil {
+		return Statement{}, err
+	}
+	if !validScalar(id) || id == "" || expected < 0 || len(fields) == 0 || len(fields) > 127 {
+		return Statement{}, ErrQuery
+	}
+	statement := Statement{}
+	if _, err := allowedIdentifier(relation.PrimaryKey, relation.InsertColumns); err != nil {
+		return Statement{}, err
+	}
+	idParam := statement.bind(id)
+	columns, values, err := bindFields(&statement, fields, relation.InsertColumns, relation.PrimaryKey)
+	if err != nil {
+		return Statement{}, err
+	}
+	for name := range fields {
+		if _, err := allowedIdentifier(name, relation.UpdateColumns); err != nil {
+			return Statement{}, err
+		}
+	}
+	assignments := make([]string, 0, len(columns)+1)
+	for _, column := range columns {
+		assignments = append(assignments, column+" = EXCLUDED."+column)
+	}
+	assignments = append(assignments, version+" = target."+version+" + 1")
+	statement.SQL = "INSERT INTO " + table + " AS target (" + strings.Join(append([]string{key}, columns...), ", ") + ") VALUES (" + strings.Join(append([]string{idParam}, values...), ", ") + ") ON CONFLICT (" + key + ") DO UPDATE SET " + strings.Join(assignments, ", ") + " WHERE target." + version + " = " + statement.bind(expected) + " RETURNING target." + key + ", target." + version
+	return statement, nil
+}
