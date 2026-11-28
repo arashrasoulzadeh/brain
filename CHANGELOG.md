@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `947ce27b` — 2026-11-28 16:29:16 +0330 — Replace quadratic function log rewrites with indexed SQLite inserts and atomic migration
+  Files: docs/functions-runtime.md,internal/admin/function_logs.go internal/admin/functions.go
+- `325ea134` — 2026-11-28 12:55:09 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `65c539af` — 2026-11-28 16:24:32 +0330 — Support authenticated draft benchmarks and document comparable cold/warm runs
   Files: docs/functions-runtime.md,scripts/benchmark-functions.py
 - `567eda89` — 2026-11-28 16:24:02 +0330 — Add local HTTP function benchmark with latency percentiles and warm hit metrics
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: tests/plugin/scheduled_cancellation_test.go,tests/plugin/scheduled_credential_test.go tests/plugin/scheduled_observation_test.go
 - `5aedd02b` — 2026-11-28 15:17:53 +0330 — Merge pull request #64 from arashrasoulzadeh/architecture/durable-execution-history
   Files: 
-- `748921e8` — 2026-11-28 15:17:46 +0330 — Integrate persistent history with nested execution and Neuron management
-  Files: admin-nextjs/app/lib/neuron-dashboard.ts,admin-nextjs/app/workers/view.tsx cmd/brain/main.go,docs/unified-execution-architecture.md internal/cortex/scheduler.go,tests/admin-ui/neuron-console.test.mjs
-- `57df4201` — 2026-11-28 11:47:29 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
