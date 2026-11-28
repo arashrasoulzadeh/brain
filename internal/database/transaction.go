@@ -1,0 +1,88 @@
+package database
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"strconv"
+	"time"
+
+	"brain/internal/project"
+)
+
+var (
+	ErrUnavailable = errors.New("relational storage unavailable")
+	ErrUnsafeRole  = errors.New("unsafe database runtime role")
+)
+
+type Store struct {
+	pool    *sql.DB
+	timeout time.Duration
+}
+
+// NewStore accepts a host-owned PostgreSQL pool. The driver and connection
+// credentials are configured by the host, never by plugin input.
+func NewStore(pool *sql.DB, timeout time.Duration) (*Store, error) {
+	if pool == nil || timeout < time.Millisecond || timeout > 30*time.Second {
+		return nil, ErrUnavailable
+	}
+	return &Store{pool: pool, timeout: timeout}, nil
+}
+
+// WithinProject is for trusted host code only. Callers must authorize the
+// operation through the broker before entering, and recheck at commit.
+// Never expose this callback or its SQL executor directly to a plugin.
+func (s *Store) WithinProject(ctx context.Context, readOnly bool, work func(context.Context, *sql.Tx, Namespace) error, authorizeCommit func() error) error {
+	caller, ok := project.CallerFromContext(ctx)
+	if !ok || caller.ActorID == "" {
+		return ErrScopeRequired
+	}
+	names, err := Names(caller.ProjectID)
+	if err != nil {
+		return err
+	}
+	if s == nil || s.pool == nil || work == nil || authorizeCommit == nil {
+		return ErrUnavailable
+	}
+	ctx, cancel := context.WithTimeout(ctx, s.timeout)
+	defer cancel()
+	tx, err := s.pool.BeginTx(ctx, &sql.TxOptions{ReadOnly: readOnly})
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+
+	role, err := QuoteIdentifier(names.Runtime)
+	if err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, "SET LOCAL ROLE "+role); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, "SET LOCAL search_path = pg_catalog"); err != nil {
+		return err
+	}
+	var safe bool
+	err = tx.QueryRowContext(ctx, `SELECT NOT (rolsuper OR rolbypassrls OR rolcreaterole OR rolcreatedb OR rolcanlogin OR rolreplication)
+FROM pg_catalog.pg_roles WHERE rolname = current_user`).Scan(&safe)
+	if err != nil {
+		return err
+	}
+	if !safe {
+		return ErrUnsafeRole
+	}
+	milliseconds := strconv.FormatInt(s.timeout.Milliseconds(), 10)
+	if _, err := tx.ExecContext(ctx, `SELECT pg_catalog.set_config('statement_timeout', $1, true),
+pg_catalog.set_config('lock_timeout', $1, true),
+pg_catalog.set_config('brain.project_id', $2, true),
+pg_catalog.set_config('brain.actor_id', $3, true)`, milliseconds, caller.ProjectID, caller.ActorID); err != nil {
+		return err
+	}
+	if err := work(ctx, tx, names); err != nil {
+		return err
+	}
+	if err := authorizeCommit(); err != nil {
+		return err
+	}
+	return tx.Commit()
+}

@@ -8,6 +8,7 @@ The authoritative inventory is the set of `plugins/*/plugin.yaml` manifests. Eac
 | analytics | Validated events and room observations |
 | arena | Cooperative match state, actions and results |
 | auth | Project accounts, sessions and redacted operator inventory |
+| database | Opt-in managed PostgreSQL records and schema inspection (release candidate) |
 | dashboard | Trusted host-only operator administration |
 | files | Scoped object content and metadata |
 | functions | Function route contracts and authoring controls |

@@ -26,3 +26,13 @@ Backend infrastructure, release, deployment, backup, capacity, and security work
 ## Project-first HTTP migration (PR #38)
 
 - [ ] Finish all required Go, macOS, TypeScript, admin-browser, security, deployment, documentation and race checks; merge the breaking URL and plugin manifest migration only after all checks pass.
+
+## Relational database redesign (release candidate)
+
+- [ ] Verify native PostgreSQL pool, project roles, RLS, transaction lifecycle and integration suite.
+- [ ] Verify operator-only database plugin, broker binding, schema inspection, CRUD, idempotency and change history.
+- [ ] Implement and verify versioned migration planning, native indexes/constraints and full schema drift detection.
+- [ ] Implement and verify published user/server resources, owner policies, column permissions and scoped realtime delivery.
+- [ ] Implement and verify SQLite snapshot import, integrity validation and rollback.
+- [ ] Implement and verify dedicated admin workspace, browser/Flutter/Android SDK contracts, performance and deployment gates.
+- [ ] Retire legacy Tables only after all migration and release gates pass.

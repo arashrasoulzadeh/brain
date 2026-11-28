@@ -1,0 +1,189 @@
+id: database
+title: Relational Database
+description: Project-scoped native PostgreSQL records and schema inspection.
+version: 0.1.0
+host_api: 1
+mount: /database
+entrypoint: index.ts
+source_files:
+  - index.ts
+imports:
+  - ../sdk-typescript/src/index.js
+capabilities:
+  - database.schema.read
+  - database.records.read
+  - database.records.insert
+  - database.records.update
+  - database.records.delete
+  - database.changes.read
+config_schema: {}
+routes:
+  - operation: database.tables.list
+    method: POST
+    path: /tables/list
+    auth: operator
+    function: prepare
+    helper: sdk.context
+    capability: database.schema.read
+  - operation: database.tables.describe
+    method: POST
+    path: /tables/describe
+    auth: operator
+    function: prepare
+    helper: sdk.context
+    capability: database.schema.read
+    resource_field: table
+  - operation: database.records.get
+    method: POST
+    path: /records/get
+    auth: operator
+    function: prepare
+    helper: sdk.context
+    capability: database.records.read
+    resource_field: table
+  - operation: database.records.list
+    method: POST
+    path: /records/list
+    auth: operator
+    function: prepare
+    helper: sdk.context
+    capability: database.records.read
+    resource_field: table
+  - operation: database.records.insert
+    method: POST
+    path: /records/insert
+    auth: operator
+    function: prepare
+    helper: sdk.context
+    capability: database.records.insert
+    resource_field: table
+  - operation: database.records.update
+    method: POST
+    path: /records/update
+    auth: operator
+    function: prepare
+    helper: sdk.context
+    capability: database.records.update
+    resource_field: table
+  - operation: database.records.delete
+    method: POST
+    path: /records/delete
+    auth: operator
+    function: prepare
+    helper: sdk.context
+    capability: database.records.delete
+    resource_field: table
+  - operation: database.changes.list
+    method: POST
+    path: /changes/list
+    auth: operator
+    function: prepare
+    helper: sdk.context
+    capability: database.changes.read
+    resource_field: table
+admin:
+  version: 1
+  pages:
+    - id: records
+      title: Relational Database
+      actions:
+        - title: List native tables
+          operation: database.tables.list
+          read_only: true
+          fields:
+            - name: after
+              type: string
+            - name: limit
+              type: number
+        - title: Inspect table schema
+          operation: database.tables.describe
+          read_only: true
+          fields:
+            - name: table
+              type: string
+              required: true
+        - title: Get record
+          operation: database.records.get
+          read_only: true
+          fields:
+            - name: table
+              type: string
+              required: true
+            - name: id
+              type: string
+              required: true
+            - name: columns
+              type: json
+        - title: Browse records
+          operation: database.records.list
+          read_only: true
+          fields:
+            - name: table
+              type: string
+              required: true
+            - name: columns
+              type: json
+            - name: filters
+              type: json
+            - name: limit
+              type: number
+            - name: after
+              type: string
+            - name: descending
+              type: boolean
+        - title: Insert record
+          operation: database.records.insert
+          fields:
+            - name: table
+              type: string
+              required: true
+            - name: fields
+              type: json
+              required: true
+            - name: idempotency_key
+              type: string
+              required: true
+        - title: Update record
+          operation: database.records.update
+          fields:
+            - name: table
+              type: string
+              required: true
+            - name: id
+              type: string
+              required: true
+            - name: version
+              type: string
+              required: true
+            - name: fields
+              type: json
+              required: true
+            - name: idempotency_key
+              type: string
+              required: true
+        - title: Delete record
+          operation: database.records.delete
+          fields:
+            - name: table
+              type: string
+              required: true
+            - name: id
+              type: string
+              required: true
+            - name: version
+              type: string
+              required: true
+            - name: idempotency_key
+              type: string
+              required: true
+        - title: Inspect committed changes
+          operation: database.changes.list
+          read_only: true
+          fields:
+            - name: table
+              type: string
+              required: true
+            - name: after
+              type: string
+            - name: limit
+              type: number

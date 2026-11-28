@@ -1,0 +1,257 @@
+package database
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"strconv"
+)
+
+type Command struct {
+	Kind           string                 `json:"-"`
+	Table          string                 `json:"table,omitempty"`
+	Columns        []string               `json:"columns,omitempty"`
+	Filters        []Predicate            `json:"filters,omitempty"`
+	Limit          *int                   `json:"limit,omitempty"`
+	After          string                 `json:"after,omitempty"`
+	Descending     bool                   `json:"descending,omitempty"`
+	ID             string                 `json:"id,omitempty"`
+	Version        string                 `json:"version,omitempty"`
+	Fields         map[string]interface{} `json:"fields,omitempty"`
+	IdempotencyKey string                 `json:"idempotency_key,omitempty"`
+	digest         string
+}
+
+var commandFields = map[string][]string{
+	"tables.list":     {"after", "limit"},
+	"tables.describe": {"table"},
+	"records.get":     {"table", "id", "columns"},
+	"records.list":    {"table", "columns", "filters", "limit", "after", "descending"},
+	"records.insert":  {"table", "fields", "idempotency_key"},
+	"records.update":  {"table", "id", "version", "fields", "idempotency_key"},
+	"records.delete":  {"table", "id", "version", "idempotency_key"},
+	"changes.list":    {"table", "after", "limit"},
+}
+
+func DecodeCommand(kind string, payload []byte) (Command, error) {
+	allowed, ok := commandFields[kind]
+	if !ok || len(payload) > 256*1024 {
+		return Command{}, ErrQuery
+	}
+	var raw map[string]json.RawMessage
+	if json.Unmarshal(payload, &raw) != nil || raw == nil {
+		return Command{}, ErrQuery
+	}
+	for key := range raw {
+		if key == "projectId" || key == "project_id" {
+			delete(raw, key) // The registry has already verified these fields.
+			continue
+		}
+		found := false
+		for _, field := range allowed {
+			if field == key {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return Command{}, ErrQuery
+		}
+	}
+	encoded, err := json.Marshal(raw)
+	if err != nil {
+		return Command{}, ErrQuery
+	}
+	command := Command{Kind: kind}
+	decoder := json.NewDecoder(bytes.NewReader(encoded))
+	decoder.UseNumber()
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&command); err != nil {
+		return Command{}, ErrQuery
+	}
+	if command.Limit != nil && (*command.Limit < 1 || *command.Limit > 100) {
+		return Command{}, ErrQuery
+	}
+	if kind != "tables.list" {
+		if _, err := QuoteIdentifier(command.Table); err != nil {
+			return Command{}, ErrQuery
+		}
+	}
+	if command.IsWrite() {
+		if !keyPattern.MatchString(command.IdempotencyKey) {
+			return Command{}, ErrIdempotency
+		}
+		if kind != "records.delete" && command.Fields == nil {
+			return Command{}, ErrQuery
+		}
+	}
+	if kind == "records.get" || kind == "records.update" || kind == "records.delete" {
+		if !uuidPattern.MatchString(command.ID) {
+			return Command{}, ErrQuery
+		}
+	}
+	if kind == "records.update" || kind == "records.delete" {
+		if version, err := strconv.ParseInt(command.Version, 10, 64); err != nil || version < 1 {
+			return Command{}, ErrQuery
+		}
+	}
+	// Re-encode decoded JSON to canonicalize nested object key order. Preserve
+	// numeric lexemes with UseNumber, avoiding JavaScript precision loss.
+	var canonical interface{}
+	decoder = json.NewDecoder(bytes.NewReader(encoded))
+	decoder.UseNumber()
+	if err := decoder.Decode(&canonical); err != nil {
+		return Command{}, ErrQuery
+	}
+	encoded, err = json.Marshal(canonical)
+	if err != nil {
+		return Command{}, ErrQuery
+	}
+	digest := sha256.Sum256(encoded)
+	command.digest = hex.EncodeToString(digest[:])
+	return command, nil
+}
+
+func (command Command) IsWrite() bool {
+	return command.Kind == "records.insert" || command.Kind == "records.update" || command.Kind == "records.delete"
+}
+
+func (command Command) pageLimit() int {
+	if command.Limit == nil {
+		return 25
+	}
+	return *command.Limit
+}
+
+func (command Command) Execute(ctx context.Context, tx *sql.Tx, namespace Namespace, actor string) (json.RawMessage, error) {
+	if command.IsWrite() {
+		if _, err := Inspect(ctx, tx, namespace, command.Table); err != nil {
+			return nil, err
+		}
+		return ReplayWrite(ctx, tx, namespace, actor, command.Kind, command.Table, command.IdempotencyKey, command.digest,
+			func() (json.RawMessage, error) { return command.execute(ctx, tx, namespace) })
+	}
+	return command.execute(ctx, tx, namespace)
+}
+
+func (command Command) execute(ctx context.Context, tx *sql.Tx, namespace Namespace) (json.RawMessage, error) {
+	limit := command.pageLimit()
+	if command.Kind == "tables.list" {
+		names, err := ListTables(ctx, tx, namespace, command.After, limit)
+		if err != nil {
+			return nil, err
+		}
+		result := map[string]interface{}{"tables": names}
+		if len(names) > limit {
+			result["tables"], result["next_cursor"] = names[:limit], names[limit-1]
+		}
+		return json.Marshal(result)
+	}
+	table, err := Inspect(ctx, tx, namespace, command.Table)
+	if err != nil {
+		return nil, err
+	}
+	if command.Kind == "tables.describe" {
+		return json.Marshal(table)
+	}
+	if command.Kind == "changes.list" {
+		var after int64
+		if command.After != "" {
+			after, err = strconv.ParseInt(command.After, 10, 64)
+			if err != nil || after < 0 {
+				return nil, ErrQuery
+			}
+		}
+		rows, err := ReadChanges(ctx, tx, namespace, command.Table, after, limit)
+		if err != nil {
+			return nil, err
+		}
+		return pageResult(command.Table, rows, limit, "sequence")
+	}
+	relation := table.Relation()
+	switch command.Kind {
+	case "records.get", "records.list":
+		columns := command.Columns
+		if len(columns) == 0 {
+			columns = relation.ReadColumns
+		}
+		filters := make([]Predicate, 0, len(command.Filters)+1)
+		for _, filter := range command.Filters {
+			if filter.Operator != "is_null" && filter.Operator != "is_not_null" {
+				value, err := NormalizeValue(table.Column(filter.Column), filter.Value)
+				if err != nil {
+					return nil, err
+				}
+				filter.Value = value
+			}
+			filters = append(filters, filter)
+		}
+		query := Select{Columns: columns, Filters: filters, Limit: limit, Descending: command.Descending}
+		if command.Kind == "records.get" {
+			query.Filters = []Predicate{{Column: "id", Operator: "eq", Value: command.ID}}
+			query.Limit = 1
+		} else if command.After != "" {
+			query.After, err = NormalizeValue(table.Column("id"), command.After)
+			if err != nil {
+				return nil, err
+			}
+		}
+		statement, err := BuildSelect(namespace, relation.Relation, query)
+		if err != nil {
+			return nil, err
+		}
+		rows, err := ExecuteRows(ctx, tx, statement, query.Limit+1)
+		if err != nil {
+			return nil, err
+		}
+		if command.Kind == "records.get" {
+			if len(rows) != 1 {
+				return nil, ErrConflict
+			}
+			return json.Marshal(map[string]interface{}{"table": command.Table, "record": rows[0]})
+		}
+		return pageResult(command.Table, rows, limit, "id")
+	case "records.insert", "records.update", "records.delete":
+		fields := make(map[string]interface{}, len(command.Fields))
+		for name, value := range command.Fields {
+			normalized, err := NormalizeValue(table.Column(name), value)
+			if err != nil {
+				return nil, err
+			}
+			fields[name] = normalized
+		}
+		version, _ := strconv.ParseInt(command.Version, 10, 64)
+		var statement Statement
+		switch command.Kind {
+		case "records.insert":
+			statement, err = BuildInsert(namespace, relation, fields)
+		case "records.update":
+			statement, err = BuildUpdate(namespace, relation, command.ID, version, fields)
+		case "records.delete":
+			statement, err = BuildDelete(namespace, relation, command.ID, version)
+		}
+		if err != nil {
+			return nil, err
+		}
+		rows, err := ExecuteRows(ctx, tx, statement, 1)
+		if err != nil {
+			return nil, err
+		}
+		if len(rows) != 1 {
+			return nil, ErrConflict
+		}
+		return json.Marshal(map[string]interface{}{"table": command.Table, "record": rows[0]})
+	}
+	return nil, ErrQuery
+}
+
+func pageResult(table string, rows []map[string]interface{}, limit int, key string) (json.RawMessage, error) {
+	result := map[string]interface{}{"table": table, "rows": rows}
+	if len(rows) > limit {
+		result["rows"], result["next_cursor"] = rows[:limit], rows[limit-1][key]
+	}
+	return json.Marshal(result)
+}

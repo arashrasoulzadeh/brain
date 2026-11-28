@@ -1,0 +1,61 @@
+name: database
+
+on:
+  push:
+    paths:
+      - 'internal/database/**'
+      - 'internal/plugin/**'
+      - 'plugins/database/**'
+      - 'tests/database/**'
+      - 'cmd/brain/**'
+      - 'go.mod'
+      - 'go.sum'
+      - 'vendor/github.com/lib/pq/**'
+      - '.github/workflows/database.yml'
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: integration-fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      BRAIN_TEST_POSTGRES_DSN: postgres://postgres:integration-fixture@127.0.0.1:5432/postgres?sslmode=disable
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Check database source formatting
+        run: test -z "$(gofmt -l internal/database tests/database cmd/brain/database.go internal/plugin/relational_storage.go)"
+      - name: Test native PostgreSQL
+        run: go test -count=1 -v ./tests/database
+      - name: Compile host integration
+        run: go test ./internal/plugin ./cmd/brain -run '^$'
+      - name: Validate manifest-generated SDK
+        run: go test ./cmd/manifest-sdk
+  typescript:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint:ts
+      - run: npm run typecheck
+      - run: npm run test:ts

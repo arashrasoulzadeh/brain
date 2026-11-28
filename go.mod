@@ -6,6 +6,7 @@ toolchain go1.26.11
 
 require (
 	github.com/coder/websocket v1.8.14
+	github.com/lib/pq v1.12.3
 	github.com/tetratelabs/wazero v1.9.0
 	google.golang.org/grpc v1.85.0
 	google.golang.org/protobuf v1.36.12

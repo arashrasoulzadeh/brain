@@ -20,6 +20,7 @@ type Server struct {
 	neuronManager    ManagedNeuronController
 	metricsTokenHash [32]byte
 	metricsEnabled   bool
+	shutdown         func()
 }
 
 func newServer() *Server {
@@ -40,6 +41,19 @@ func newServer() *Server {
 		_, _ = w.Write([]byte("ok\n"))
 	})
 	return s
+}
+
+// SetShutdownHook registers process-owned cleanup before the server starts.
+func (s *Server) SetShutdownHook(cleanup func()) {
+	s.shutdown = cleanup
+}
+
+// Close releases process-owned resources after HTTP shutdown.
+func (s *Server) Close() {
+	if s.shutdown != nil {
+		s.shutdown()
+		s.shutdown = nil
+	}
 }
 
 // SetReadinessCheck configures dependency checks before the server starts.
