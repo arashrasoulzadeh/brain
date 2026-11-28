@@ -8,6 +8,7 @@ This is the HTTP surface mounted by the current application in [app.go](../inter
 | --- | --- | --- |
 | `GET /_system/livez` | None | Liveness; body `ok` followed by a newline. |
 | `GET /_system/readyz` | None | Dependency, worker, and storage readiness. |
+| `GET /_system/metrics` | Dedicated metrics bearer | Read-only Prometheus Cortex and Neuron metrics; returns 404 when disabled, 403 for invalid credentials, and 503 when the scheduler is unavailable. |
 | `POST /_system/admin/session` | Operator credentials | JSON `username`, `secret`; returns `session`. |
 | `DELETE /_system/admin/session` | Operator bearer | Revoke the operator session. |
 | `GET /_system/admin/projects` | Operator bearer | List project IDs, names, slugs, active flags, settings. |
@@ -15,6 +16,7 @@ This is the HTTP surface mounted by the current application in [app.go](../inter
 | `GET /_system/admin/audit` | Operator bearer | Server audit events. |
 | `GET /_system/admin/system` | Operator bearer | Global capabilities and system manifests. |
 | `GET /_system/admin/neurons` | Operator bearer | Global Cortex connection and capacity snapshot (`configured`, `snapshot`); an unconfigured scheduler is not reported as an empty healthy pool. |
+| `POST /_system/admin/neurons` | Operator bearer | Confirmed Neuron management command (`id`, `action`, `confirmed`); see Neuron management below. |
 | `POST /_system/admin/actions` | Operator bearer | Server-wide lifecycle and project-creation commands. |
 | `GET /{project}/admin/plugins` | Operator bearer | Installed plugin catalog within resolved project. |
 | `GET /{project}/admin/functions` | Operator bearer | Function drafts within resolved project. |
