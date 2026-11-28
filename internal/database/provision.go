@@ -122,6 +122,25 @@ func ApplyTableDefinition(ctx context.Context, migration *sql.DB, projectID stri
 	if _, err := tx.ExecContext(ctx, "SET LOCAL search_path = pg_catalog"); err != nil {
 		return err
 	}
+	// Serialize guided DDL and validate all external references under the
+	// project owner. PostgreSQL also enforces key uniqueness and type compatibility.
+	if _, err := tx.ExecContext(ctx, `SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended($1, 0))`, names.Schema); err != nil {
+		return err
+	}
+	for _, key := range definition.ForeignKeys {
+		if key.ReferenceTable == definition.Name {
+			continue
+		}
+		target, err := Inspect(ctx, tx, names, key.ReferenceTable)
+		if err != nil {
+			return err
+		}
+		for _, column := range key.ReferenceColumns {
+			if target.Column(column).Name == "" {
+				return ErrSchemaDrift
+			}
+		}
+	}
 	for _, statement := range plan {
 		if _, err := tx.ExecContext(ctx, statement); err != nil {
 			return err
