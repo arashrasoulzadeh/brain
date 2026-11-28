@@ -115,5 +115,16 @@ func formatNeuronMetrics(snapshot cortex.Snapshot) string {
 			sample(name, strings.TrimSuffix(label(p.ID), "}") + ",outcome=\"" + pair.outcome + "\"}", pair.count)
 		}
 	}
+	name = metric("function_stage_duration_seconds", "histogram", "Inclusive lifecycle stage durations for successful profiled function assignments since Brain startup.")
+	for _, stage := range snapshot.FunctionStages {
+		if stage.Count == 0 { continue }
+		labels := fmt.Sprintf("stage=%q", stage.Name)
+		for i, bound := range cortex.FunctionStageBucketSeconds() {
+			sample(name+"_bucket", fmt.Sprintf("{%s,le=%q}", labels, fmt.Sprint(bound)), stage.Buckets[i])
+		}
+		sample(name+"_bucket", "{"+labels+",le=\"+Inf\"}", stage.Count)
+		sample(name+"_count", "{"+labels+"}", stage.Count)
+		sample(name+"_sum", "{"+labels+"}", stage.SumSeconds)
+	}
 	return out.String()
 }
