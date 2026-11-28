@@ -54,6 +54,7 @@ func schemaRegistryPlan(ns Namespace) ([]string, error) {
 	}
 	return []string{
 		"CREATE TABLE IF NOT EXISTS " + registry + ` (table_name TEXT PRIMARY KEY, version BIGINT NOT NULL CHECK (version>=0), fingerprint TEXT NOT NULL CHECK (length(fingerprint)=64))`,
+		"ALTER TABLE " + registry + ` ADD COLUMN IF NOT EXISTS read_exposure JSONB NOT NULL DEFAULT '{"mode":"private"}'::jsonb`,
 		"CREATE TABLE IF NOT EXISTS " + history + ` (table_name TEXT NOT NULL, version BIGINT NOT NULL CHECK (version>0), migration_id TEXT NOT NULL UNIQUE, digest TEXT NOT NULL, before_fingerprint TEXT NOT NULL, after_fingerprint TEXT NOT NULL, definition JSONB NOT NULL, applied_by TEXT NOT NULL DEFAULT session_user, applied_at TIMESTAMPTZ NOT NULL DEFAULT pg_catalog.clock_timestamp(), PRIMARY KEY(table_name,version))`,
 		"REVOKE ALL ON " + registry + ", " + history + " FROM PUBLIC, " + runtime,
 		"GRANT SELECT ON " + registry + " TO " + runtime,

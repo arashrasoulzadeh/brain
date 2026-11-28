@@ -141,6 +141,16 @@ func ApplyMigration(ctx context.Context, pool *sql.DB, projectID string, definit
 	if definition.Version != version+1 || definition.ExpectedFingerprint != before {
 		return MigrationResult{}, ErrMigrationConflict
 	}
+	policy, err := storedReadExposure(ctx, tx, ns, table)
+	if err != nil {
+		return MigrationResult{}, err
+	}
+	if definition.ReadExposure != nil {
+		if err := checkExposurePolicyNames(ctx, tx, ns, table.Name); err != nil {
+			return MigrationResult{}, err
+		}
+		policy = *definition.ReadExposure
+	}
 	plan, err := BuildMigrationPlan(ns, table, definition)
 	if err != nil {
 		return MigrationResult{}, err
@@ -163,7 +173,18 @@ func ApplyMigration(ctx context.Context, pool *sql.DB, projectID string, definit
 			return MigrationResult{}, err
 		}
 	}
-	if _, err := inspectCatalog(ctx, tx, ns, table.Name); err != nil {
+	updatedTable, err := inspectCatalog(ctx, tx, ns, table.Name)
+	if err != nil {
+		return MigrationResult{}, err
+	}
+	if err := validateReadExposure(updatedTable, policy); err != nil {
+		return MigrationResult{}, err
+	}
+	if err := verifyReadExposurePolicy(ctx, tx, ns, updatedTable, policy); err != nil {
+		return MigrationResult{}, err
+	}
+	policyJSON, err := json.Marshal(policy)
+	if err != nil {
 		return MigrationResult{}, err
 	}
 	after, err := SchemaFingerprint(ctx, tx, ns, table.Name)
@@ -174,7 +195,7 @@ func ApplyMigration(ctx context.Context, pool *sql.DB, projectID string, definit
 	if _, err := tx.ExecContext(ctx, "INSERT INTO "+history+" (table_name,version,migration_id,digest,before_fingerprint,after_fingerprint,definition) VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb)", table.Name, definition.Version, definition.ID, digest, before, after, string(encoded)); err != nil {
 		return MigrationResult{}, err
 	}
-	if _, err := tx.ExecContext(ctx, "UPDATE "+registry+" SET version=$2,fingerprint=$3 WHERE table_name=$1", table.Name, definition.Version, after); err != nil {
+	if _, err := tx.ExecContext(ctx, "UPDATE "+registry+" SET version=$2,fingerprint=$3,read_exposure=$4::jsonb WHERE table_name=$1", table.Name, definition.Version, after, string(policyJSON)); err != nil {
 		return MigrationResult{}, err
 	}
 	if mode == "dry-run" {

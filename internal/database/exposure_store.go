@@ -1,0 +1,108 @@
+package database
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"encoding/json"
+	"strings"
+
+	"brain/internal/project"
+)
+
+func storedReadExposure(ctx context.Context, tx *sql.Tx, ns Namespace, table Table) (ReadExposure, error) {
+	registry, err := qualifiedRelation(ns, "_brain_schema_registry")
+	if err != nil {
+		return ReadExposure{}, err
+	}
+	var encoded []byte
+	if err := tx.QueryRowContext(ctx, "SELECT read_exposure FROM "+registry+" WHERE table_name=$1", table.Name).Scan(&encoded); err != nil || len(encoded) > 128*1024 {
+		return ReadExposure{}, ErrSchemaDrift
+	}
+	var policy ReadExposure
+	decoder := json.NewDecoder(bytes.NewReader(encoded))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&policy); err != nil || validateReadExposure(table, policy) != nil {
+		return ReadExposure{}, ErrSchemaDrift
+	}
+	if err := verifyReadExposurePolicy(ctx, tx, ns, table, policy); err != nil {
+		return ReadExposure{}, err
+	}
+	return policy, nil
+}
+
+// Publishing must never coexist with unknown permissive row policies.
+func checkExposurePolicyNames(ctx context.Context, tx *sql.Tx, ns Namespace, table string) error {
+	var extra bool
+	err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_policy p
+JOIN pg_catalog.pg_class c ON c.oid=p.polrelid JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+WHERE n.nspname=$1 AND c.relname=$2 AND p.polname NOT IN ('_brain_operator','_brain_published_read'))`, ns.Schema, table).Scan(&extra)
+	if err != nil || extra {
+		return ErrSchemaDrift
+	}
+	return nil
+}
+
+func verifyReadExposurePolicy(ctx context.Context, tx *sql.Tx, ns Namespace, table Table, policy ReadExposure) error {
+	if policy.Mode == "private" {
+		return nil
+	}
+	if err := checkExposurePolicyNames(ctx, tx, ns, table.Name); err != nil {
+		return err
+	}
+	var digest string
+	err := tx.QueryRowContext(ctx, `SELECT COALESCE(pg_catalog.obj_description(p.oid,'pg_policy'),'')
+FROM pg_catalog.pg_policy p JOIN pg_catalog.pg_class c ON c.oid=p.polrelid
+JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+WHERE n.nspname=$1 AND c.relname=$2 AND p.polname='_brain_published_read' AND p.polcmd='r'`, ns.Schema, table.Name).Scan(&digest)
+	if err != nil || digest != exposureDigest(policy) {
+		return ErrSchemaDrift
+	}
+	return nil
+}
+
+// ReadPublished is a trusted host primitive for an already authenticated
+// public or project user read. Both admission and commit must be authorized
+// by the existing broker. This does not enable any application-facing route.
+func (s *Store) ReadPublished(ctx context.Context, command Command, authorize func() error) (json.RawMessage, error) {
+	caller, ok := project.CallerFromContext(ctx)
+	if !ok || authorize == nil || command.digest == "" || (command.Kind != "records.get" && command.Kind != "records.list") {
+		return nil, ErrScopeRequired
+	}
+	prefix := "user:" + caller.ProjectID + ":"
+	user := strings.HasPrefix(caller.ActorID, prefix) && len(caller.ActorID) > len(prefix)
+	if caller.ActorID != "public" && !user {
+		return nil, ErrScopeRequired
+	}
+	if err := authorize(); err != nil {
+		return nil, err
+	}
+	var result json.RawMessage
+	err := s.WithinProject(ctx, true, func(ctx context.Context, tx *sql.Tx, ns Namespace) error {
+		table, err := Inspect(ctx, tx, ns, command.Table)
+		if err != nil {
+			return err
+		}
+		policy, err := storedReadExposure(ctx, tx, ns, table)
+		if err != nil {
+			return err
+		}
+		if (policy.Mode == "public" && caller.ActorID != "public") || ((policy.Mode == "authenticated" || policy.Mode == "owner") && !user) || policy.Mode == "private" {
+			return ErrScopeRequired
+		}
+		relation, err := PublishedRelation(table, policy)
+		if err != nil {
+			return err
+		}
+		if command.Kind == "records.get" {
+			// A get can always match the explicitly published primary key.
+			relation.FilterColumns = []string{relation.PrimaryKey}
+		}
+		result, err = command.executeRead(ctx, tx, ns, table, relation)
+		return err
+	}, authorize)
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
+}

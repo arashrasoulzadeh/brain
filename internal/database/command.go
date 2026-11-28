@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"strconv"
+	"strings"
 )
 
 type Command struct {
@@ -170,6 +171,9 @@ func (command Command) pageLimit() int {
 }
 
 func (command Command) Execute(ctx context.Context, tx *sql.Tx, namespace Namespace, actor string) (json.RawMessage, error) {
+	if !strings.HasPrefix(actor, "operator:") || len(actor) == len("operator:") {
+		return nil, ErrScopeRequired
+	}
 	if command.Kind == "records.transaction" {
 		return command.executeTransaction(ctx, tx, namespace, actor)
 	}
@@ -247,62 +251,7 @@ func (command Command) execute(ctx context.Context, tx *sql.Tx, namespace Namesp
 		}
 		return aggregateResult(command.Table, query, rows)
 	case "records.get", "records.list":
-		columns := command.Columns
-		if len(columns) == 0 {
-			columns = relation.ReadColumns
-		}
-		if err := validateFilterTree(command.Filters); err != nil {
-			return nil, err
-		}
-		filters, err := normalizeFilters(table, relation.Relation, command.Filters)
-		if err != nil {
-			return nil, err
-		}
-		query := Select{Columns: columns, Filters: filters, Limit: limit, Descending: command.Descending, OrderBy: command.OrderBy}
-		var order []Sort
-		var scope string
-		if command.Kind == "records.get" {
-			query.Filters = []Predicate{{Column: "id", Operator: "eq", Value: command.ID}}
-			query.Limit = 1
-		} else if len(command.OrderBy) != 0 {
-			order, err = resolveOrder(relation.Relation, command.OrderBy)
-			if err != nil {
-				return nil, err
-			}
-			scope, err = sortScope(command.Filters)
-			if err != nil {
-				return nil, err
-			}
-			if command.After != "" {
-				query.SortAfter, err = decodeSortCursor(command.After, table, order, scope)
-				if err != nil {
-					return nil, err
-				}
-			}
-		} else if command.After != "" {
-			query.After, err = NormalizeValue(table.Column("id"), command.After)
-			if err != nil {
-				return nil, err
-			}
-		}
-		statement, err := BuildSelect(namespace, relation.Relation, query)
-		if err != nil {
-			return nil, err
-		}
-		rows, err := ExecuteRows(ctx, tx, statement, query.Limit+1)
-		if err != nil {
-			return nil, err
-		}
-		if command.Kind == "records.get" {
-			if len(rows) != 1 {
-				return nil, ErrConflict
-			}
-			return json.Marshal(map[string]interface{}{"table": command.Table, "record": rows[0]})
-		}
-		if len(order) != 0 {
-			return sortedPageResult(command.Table, rows, limit, columns, order, scope)
-		}
-		return pageResult(command.Table, rows, limit, "id")
+		return command.executeRead(ctx, tx, namespace, table, relation.Relation)
 	case "records.insert", "records.upsert", "records.update", "records.delete":
 		fields := make(map[string]interface{}, len(command.Fields))
 		for name, value := range command.Fields {
@@ -337,6 +286,66 @@ func (command Command) execute(ctx context.Context, tx *sql.Tx, namespace Namesp
 		return json.Marshal(map[string]interface{}{"table": command.Table, "record": rows[0]})
 	}
 	return nil, ErrQuery
+}
+
+func (command Command) executeRead(ctx context.Context, tx *sql.Tx, namespace Namespace, table Table, relation Relation) (json.RawMessage, error) {
+	limit := command.pageLimit()
+	columns := command.Columns
+	if len(columns) == 0 {
+		columns = relation.ReadColumns
+	}
+	if err := validateFilterTree(command.Filters); err != nil {
+		return nil, err
+	}
+	filters, err := normalizeFilters(table, relation, command.Filters)
+	if err != nil {
+		return nil, err
+	}
+	query := Select{Columns: columns, Filters: filters, Limit: limit, Descending: command.Descending, OrderBy: command.OrderBy}
+	var order []Sort
+	var scope string
+	if command.Kind == "records.get" {
+		query.Filters = []Predicate{{Column: "id", Operator: "eq", Value: command.ID}}
+		query.Limit = 1
+	} else if len(command.OrderBy) != 0 {
+		order, err = resolveOrder(relation, command.OrderBy)
+		if err != nil {
+			return nil, err
+		}
+		scope, err = sortScope(command.Filters)
+		if err != nil {
+			return nil, err
+		}
+		if command.After != "" {
+			query.SortAfter, err = decodeSortCursor(command.After, table, order, scope)
+			if err != nil {
+				return nil, err
+			}
+		}
+	} else if command.After != "" {
+		query.After, err = NormalizeValue(table.Column("id"), command.After)
+		if err != nil {
+			return nil, err
+		}
+	}
+	statement, err := BuildSelect(namespace, relation, query)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := ExecuteRows(ctx, tx, statement, query.Limit+1)
+	if err != nil {
+		return nil, err
+	}
+	if command.Kind == "records.get" {
+		if len(rows) != 1 {
+			return nil, ErrConflict
+		}
+		return json.Marshal(map[string]interface{}{"table": command.Table, "record": rows[0]})
+	}
+	if len(order) != 0 {
+		return sortedPageResult(command.Table, rows, limit, columns, order, scope)
+	}
+	return pageResult(command.Table, rows, limit, "id")
 }
 
 func pageResult(table string, rows []map[string]interface{}, limit int, key string) (json.RawMessage, error) {

@@ -8,11 +8,12 @@ import (
 // MigrationDefinition describes a single-table, forward-only, guided migration.
 // A reviewed pre-migration fingerprint and sequential version are mandatory.
 type MigrationDefinition struct {
-	ID                  string          `json:"id"`
-	Version             int64           `json:"version"`
-	Table               string          `json:"table"`
-	ExpectedFingerprint string          `json:"expected_fingerprint"`
-	Steps               []MigrationStep `json:"steps"`
+	ID                  string           `json:"id"`
+	Version             int64            `json:"version"`
+	Table               string           `json:"table"`
+	ExpectedFingerprint string           `json:"expected_fingerprint"`
+	Steps               []MigrationStep  `json:"steps"`
+	ReadExposure        *ReadExposure    `json:"read_exposure,omitempty"`
 }
 
 type MigrationStep struct {
@@ -33,11 +34,14 @@ func validFingerprint(value string) bool {
 // simulates each step's column changes to validate later steps. Destructive
 // changes and type conversions need a separate recovery-aware workflow.
 func BuildMigrationPlan(namespace Namespace, table Table, definition MigrationDefinition) ([]string, error) {
-	if !keyPattern.MatchString(definition.ID) || definition.Version < 1 || table.Name != definition.Table || !validFingerprint(definition.ExpectedFingerprint) || len(definition.Steps) < 1 || len(definition.Steps) > 32 {
+	if !keyPattern.MatchString(definition.ID) || definition.Version < 1 || table.Name != definition.Table || !validFingerprint(definition.ExpectedFingerprint) || len(definition.Steps) > 32 || (definition.ReadExposure == nil && len(definition.Steps) == 0) || (definition.ReadExposure != nil && len(definition.Steps) != 0) {
 		return nil, ErrQuery
 	}
 	if _, err := schemaObjectName(definition.Table); err != nil {
 		return nil, err
+	}
+	if definition.ReadExposure != nil {
+		return ReadExposurePlan(namespace, table, *definition.ReadExposure)
 	}
 	target, err := qualifiedRelation(namespace, definition.Table)
 	if err != nil {

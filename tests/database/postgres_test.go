@@ -176,11 +176,14 @@ func TestPostgresNativeRecords(t *testing.T) {
 		t.Fatalf("stale update accepted: %v", err)
 	}
 	list := `{"table":"items","limit":25}`
-	for _, entry := range []struct{ projectID, actor string }{{beta, actor}, {alpha, "user:untrusted"}} {
+	for _, entry := range []struct{ projectID, actor string }{{beta, actor}} {
 		result, err := run(entry.projectID, entry.actor, "records.list", list, allow)
 		if err != nil || len(result["rows"].([]interface{})) != 0 {
 			t.Fatalf("cross-project or RLS leak: %#v %v", result, err)
 		}
+	}
+	if _, err := run(alpha, "user:untrusted", "records.list", list, allow); !errors.Is(err, database.ErrScopeRequired) {
+		t.Fatalf("operator command accepted a user principal: %v", err)
 	}
 	denied := errors.New("grant revoked")
 	if _, err := run(alpha, actor, "records.insert", `{"table":"items","fields":{"name":"rollback","amount":"2"},"idempotency_key":"rollback"}`, func() error { return denied }); !errors.Is(err, denied) {
@@ -617,6 +620,7 @@ func TestPostgresNativeRecords(t *testing.T) {
 	if leaked, err := run(alpha, actor, "records.list", `{"table":"items","filters":[{"column":"name","operator":"eq","value":"must-rollback"}]}`, allow); err != nil || len(leaked["rows"].([]interface{})) != 0 {
 		t.Fatalf("partial transaction leaked: %#v %v", leaked, err)
 	}
+	verifyPublishedReads(t, ctx, admin, store, alpha, beta, run)
 	var current string
 	if err := runtimePool.QueryRowContext(ctx, "SELECT current_user").Scan(&current); err != nil || current != login {
 		t.Fatalf("transaction role leaked into pool: %q %v", current, err)
