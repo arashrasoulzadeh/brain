@@ -36,7 +36,7 @@ func checkExposurePolicyNames(ctx context.Context, tx *sql.Tx, ns Namespace, tab
 	var extra bool
 	err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_policy p
 JOIN pg_catalog.pg_class c ON c.oid=p.polrelid JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
-WHERE n.nspname=$1 AND c.relname=$2 AND p.polname NOT IN ('_brain_operator','_brain_published_read'))`, ns.Schema, table).Scan(&extra)
+WHERE n.nspname=$1 AND c.relname=$2 AND p.polname NOT IN ('_brain_operator','_brain_published_read','_brain_published_insert','_brain_published_update','_brain_published_delete'))`, ns.Schema, table).Scan(&extra)
 	if err != nil || extra {
 		return ErrSchemaDrift
 	}
@@ -44,14 +44,35 @@ WHERE n.nspname=$1 AND c.relname=$2 AND p.polname NOT IN ('_brain_operator','_br
 }
 
 func verifyReadExposurePolicy(ctx context.Context, tx *sql.Tx, ns Namespace, table Table, policy ReadExposure) error {
-	if policy.Mode == "private" {
-		return nil
-	}
 	if err := checkExposurePolicyNames(ctx, tx, ns, table.Name); err != nil {
 		return err
 	}
+	var read, insert, update, remove int
+	err := tx.QueryRowContext(ctx, `SELECT
+ count(*) FILTER (WHERE p.polname='_brain_published_read' AND p.polcmd='r'),
+ count(*) FILTER (WHERE p.polname='_brain_published_insert' AND p.polcmd='a'),
+ count(*) FILTER (WHERE p.polname='_brain_published_update' AND p.polcmd='w'),
+ count(*) FILTER (WHERE p.polname='_brain_published_delete' AND p.polcmd='d')
+ FROM pg_catalog.pg_policy p JOIN pg_catalog.pg_class c ON c.oid=p.polrelid
+ JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+ WHERE n.nspname=$1 AND c.relname=$2`, ns.Schema, table.Name).Scan(&read, &insert, &update, &remove)
+	if err != nil {
+		return ErrSchemaDrift
+	}
+	if policy.Mode == "private" {
+		if read+insert+update+remove != 0 {
+			return ErrSchemaDrift
+		}
+		return nil
+	}
+	writes := policy.Writes
+	if read != 1 || (insert == 1) != (writes != nil && writes.AllowInsert) ||
+		(update == 1) != (writes != nil && len(writes.UpdateColumns) != 0) ||
+		(remove == 1) != (writes != nil && writes.AllowDelete) {
+		return ErrSchemaDrift
+	}
 	var digest string
-	err := tx.QueryRowContext(ctx, `SELECT COALESCE(pg_catalog.obj_description(p.oid,'pg_policy'),'')
+	err = tx.QueryRowContext(ctx, `SELECT COALESCE(pg_catalog.obj_description(p.oid,'pg_policy'),'')
 FROM pg_catalog.pg_policy p JOIN pg_catalog.pg_class c ON c.oid=p.polrelid
 JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
 WHERE n.nspname=$1 AND c.relname=$2 AND p.polname='_brain_published_read' AND p.polcmd='r'`, ns.Schema, table.Name).Scan(&digest)

@@ -9,11 +9,12 @@ import (
 // ReadExposure is owner-reviewed, versioned schema metadata. It grants no
 // broker permission and is not accepted from application query payloads.
 type ReadExposure struct {
-	Mode          string   `json:"mode"`
-	OwnerColumn   string   `json:"owner_column,omitempty"`
-	ReadColumns   []string `json:"read_columns,omitempty"`
-	FilterColumns []string `json:"filter_columns,omitempty"`
-	SortColumns   []string `json:"sort_columns,omitempty"`
+	Mode          string              `json:"mode"`
+	OwnerColumn   string              `json:"owner_column,omitempty"`
+	ReadColumns   []string            `json:"read_columns,omitempty"`
+	FilterColumns []string            `json:"filter_columns,omitempty"`
+	SortColumns   []string            `json:"sort_columns,omitempty"`
+	Writes        *OwnerWriteExposure `json:"writes,omitempty"`
 }
 
 // PublishedRelation intersects explicit exposure with actual catalog access.
@@ -70,13 +71,15 @@ func PublishedRelation(table Table, policy ReadExposure) (Relation, error) {
 
 func validateReadExposure(table Table, policy ReadExposure) error {
 	if policy.Mode == "private" {
-		if policy.OwnerColumn != "" || len(policy.ReadColumns)+len(policy.FilterColumns)+len(policy.SortColumns) != 0 {
+		if policy.Writes != nil || policy.OwnerColumn != "" || len(policy.ReadColumns)+len(policy.FilterColumns)+len(policy.SortColumns) != 0 {
 			return ErrQuery
 		}
 		return nil
 	}
-	_, err := PublishedRelation(table, policy)
-	return err
+	if _, err := PublishedRelation(table, policy); err != nil {
+		return err
+	}
+	return validateOwnerWrites(table, policy)
 }
 
 func exposureDigest(policy ReadExposure) string {
@@ -85,7 +88,7 @@ func exposureDigest(policy ReadExposure) string {
 	return "brain.read-exposure.sha256:" + hex.EncodeToString(sum[:])
 }
 
-// ReadExposurePlan creates SELECT-only policies. Owner values are the full
+// ReadExposurePlan creates reviewed read and optional owner-write policies. Owner values are the full
 // trusted auth user ID (project:account), not a client-provided principal.
 // Only the offline owner may execute this plan.
 func ReadExposurePlan(ns Namespace, table Table, policy ReadExposure) ([]string, error) {
@@ -105,6 +108,9 @@ func ReadExposurePlan(ns Namespace, table Table, policy ReadExposure) ([]string,
 	}
 	plan := []string{
 		"DROP POLICY IF EXISTS _brain_published_read ON " + target,
+		"DROP POLICY IF EXISTS _brain_published_insert ON " + target,
+		"DROP POLICY IF EXISTS _brain_published_update ON " + target,
+		"DROP POLICY IF EXISTS _brain_published_delete ON " + target,
 		"DROP POLICY IF EXISTS _brain_operator ON " + target,
 		"CREATE POLICY _brain_operator ON " + target + " TO " + runtime + ` USING (pg_catalog.current_setting('brain.actor_id',true) LIKE 'operator:%') WITH CHECK (pg_catalog.current_setting('brain.actor_id',true) LIKE 'operator:%')`,
 	}
@@ -121,8 +127,9 @@ func ReadExposurePlan(ns Namespace, table Table, policy ReadExposure) ([]string,
 		owner, _ := QuoteIdentifier(policy.OwnerColumn)
 		condition += " AND " + owner + ` COLLATE pg_catalog."C" = pg_catalog.substr(` + actor + `,6) COLLATE pg_catalog."C"`
 	}
-	return append(plan,
+	plan = append(plan,
 		"CREATE POLICY _brain_published_read ON "+target+" FOR SELECT TO "+runtime+" USING ("+condition+")",
 		"COMMENT ON POLICY _brain_published_read ON "+target+" IS '"+exposureDigest(policy)+"'",
-	), nil
+	)
+	return append(plan, ownerWritePolicies(target, runtime, condition, policy.Writes)...), nil
 }
