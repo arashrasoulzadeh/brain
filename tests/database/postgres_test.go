@@ -376,6 +376,24 @@ func TestPostgresNativeRecords(t *testing.T) {
 	if err != nil || len(allChanges["rows"].([]interface{})) != 12 {
 		t.Fatalf("bulk outbox atomicity: %#v %v", allChanges, err)
 	}
+	upsertID := "00000000-0000-4000-8000-000000000051"
+	upsertPayload := fmt.Sprintf(`{"table":"items","id":%q,"version":"0","fields":{"name":"upsert","amount":"5"},"idempotency_key":"upsert-create"}`, upsertID)
+	upserted, err := run(alpha, actor, "records.upsert", upsertPayload, allow)
+	if err != nil || upserted["record"].(map[string]interface{})[database.VersionColumn] != "1" {
+		t.Fatalf("upsert creation: %#v %v", upserted, err)
+	}
+	upsertUpdate := fmt.Sprintf(`{"table":"items","id":%q,"version":"1","fields":{"name":"updated-upsert","amount":"6"},"idempotency_key":"upsert-update"}`, upsertID)
+	upserted, err = run(alpha, actor, "records.upsert", upsertUpdate, allow)
+	if err != nil || upserted["record"].(map[string]interface{})[database.VersionColumn] != "2" {
+		t.Fatalf("upsert update: %#v %v", upserted, err)
+	}
+	if replay, err := run(alpha, actor, "records.upsert", upsertUpdate, allow); err != nil || !reflect.DeepEqual(upserted, replay) {
+		t.Fatalf("upsert replay: %#v %v", replay, err)
+	}
+	staleUpsert := fmt.Sprintf(`{"table":"items","id":%q,"version":"1","fields":{"name":"stale","amount":"7"},"idempotency_key":"upsert-stale"}`, upsertID)
+	if _, err := run(alpha, actor, "records.upsert", staleUpsert, allow); !errors.Is(err, database.ErrConflict) {
+		t.Fatalf("stale upsert accepted: %v", err)
+	}
 	var current string
 	if err := runtimePool.QueryRowContext(ctx, "SELECT current_user").Scan(&current); err != nil || current != login {
 		t.Fatalf("transaction role leaked into pool: %q %v", current, err)

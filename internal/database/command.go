@@ -39,6 +39,7 @@ var commandFields = map[string][]string{
 	"records.bulk_update": {"table", "rows", "idempotency_key"},
 	"records.bulk_delete": {"table", "rows", "idempotency_key"},
 	"records.insert":      {"table", "fields", "idempotency_key"},
+	"records.upsert":      {"table", "id", "version", "fields", "idempotency_key"},
 	"records.update":      {"table", "id", "version", "fields", "idempotency_key"},
 	"records.delete":      {"table", "id", "version", "idempotency_key"},
 	"changes.list":        {"table", "after", "limit"},
@@ -108,17 +109,22 @@ func DecodeCommand(kind string, payload []byte) (Command, error) {
 		if !keyPattern.MatchString(command.IdempotencyKey) {
 			return Command{}, ErrIdempotency
 		}
-		if (kind == "records.insert" || kind == "records.update") && command.Fields == nil {
+		if (kind == "records.insert" || kind == "records.update" || kind == "records.upsert") && command.Fields == nil {
 			return Command{}, ErrQuery
 		}
 	}
-	if kind == "records.get" || kind == "records.update" || kind == "records.delete" {
+	if kind == "records.get" || kind == "records.update" || kind == "records.delete" || kind == "records.upsert" {
 		if !uuidPattern.MatchString(command.ID) {
 			return Command{}, ErrQuery
 		}
 	}
 	if kind == "records.update" || kind == "records.delete" {
 		if version, err := strconv.ParseInt(command.Version, 10, 64); err != nil || version < 1 {
+			return Command{}, ErrQuery
+		}
+	}
+	if kind == "records.upsert" {
+		if version, err := strconv.ParseInt(command.Version, 10, 64); err != nil || version < 0 || len(command.Fields) == 0 {
 			return Command{}, ErrQuery
 		}
 	}
@@ -140,7 +146,7 @@ func DecodeCommand(kind string, payload []byte) (Command, error) {
 }
 
 func (command Command) IsWrite() bool {
-	return command.Kind == "records.insert" || command.Kind == "records.update" || command.Kind == "records.delete" || command.isBulk()
+	return command.Kind == "records.insert" || command.Kind == "records.upsert" || command.Kind == "records.update" || command.Kind == "records.delete" || command.isBulk()
 }
 
 func (command Command) isBulk() bool {
@@ -285,7 +291,7 @@ func (command Command) execute(ctx context.Context, tx *sql.Tx, namespace Namesp
 			return sortedPageResult(command.Table, rows, limit, columns, order, scope)
 		}
 		return pageResult(command.Table, rows, limit, "id")
-	case "records.insert", "records.update", "records.delete":
+	case "records.insert", "records.upsert", "records.update", "records.delete":
 		fields := make(map[string]interface{}, len(command.Fields))
 		for name, value := range command.Fields {
 			normalized, err := NormalizeValue(table.Column(name), value)
@@ -299,6 +305,8 @@ func (command Command) execute(ctx context.Context, tx *sql.Tx, namespace Namesp
 		switch command.Kind {
 		case "records.insert":
 			statement, err = BuildInsert(namespace, relation, fields)
+		case "records.upsert":
+			statement, err = BuildUpsert(namespace, relation, command.ID, version, fields)
 		case "records.update":
 			statement, err = BuildUpdate(namespace, relation, command.ID, version, fields)
 		case "records.delete":

@@ -14,6 +14,7 @@ capabilities:
   - database.records.read
   - database.records.insert
   - database.records.update
+  - database.records.upsert
   - database.records.delete
   - database.changes.read
 config_schema: {}
@@ -72,6 +73,14 @@ routes:
     function: prepare
     helper: sdk.context
     capability: database.records.update
+    resource_field: table
+  - operation: database.records.upsert
+    method: POST
+    path: /records/upsert
+    auth: operator
+    function: prepare
+    helper: sdk.context
+    capability: database.records.upsert
     resource_field: table
   - operation: database.records.delete
     method: POST
@@ -193,6 +202,24 @@ admin:
               required: true
         - title: Update record
           operation: database.records.update
+          fields:
+            - name: table
+              type: string
+              required: true
+            - name: id
+              type: string
+              required: true
+            - name: version
+              type: string
+              required: true
+            - name: fields
+              type: json
+              required: true
+            - name: idempotency_key
+              type: string
+              required: true
+        - title: Upsert record
+          operation: database.records.upsert
           fields:
             - name: table
               type: string

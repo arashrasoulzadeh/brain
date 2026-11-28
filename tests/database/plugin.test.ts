@@ -70,3 +70,21 @@ test("database bulk intent stays bound to its exact resource and operation", () 
   assert.throws(() => prepare(bulkContext, { table: "other", rows: [{ fields: {} }] }), /resource mismatch/);
   assert.throws(() => prepare({ ...bulkContext, execution: { operation: "database.records.bulk_delete" } }, { table: "users", rows: [{ fields: {} }] }), /operation mismatch/);
 });
+
+test("upsert requires its separately granted capability", () => {
+  const upsertContext: PluginContext = {
+    ...context,
+    execution: { operation: "database.records.upsert" },
+    auth: {
+      actor, caller: actor,
+      permissions: [{ operation: "database.records.upsert", capability: "database.records.upsert", resource: "users" }],
+      can: (capability, resource) => capability === "database.records.upsert" && resource === "users",
+    },
+  };
+  const payload = { table: "users", id: "00000000-0000-4000-8000-000000000001", version: "0", fields: { name: "Alice" }, idempotency_key: "upsert" };
+  assert.deepEqual(prepare(upsertContext, payload), {
+    approved: true, operation: "database.records.upsert", table: "users",
+  });
+  assert.throws(() => prepare({ ...upsertContext, auth: { ...upsertContext.auth!, can: () => false } }, payload));
+  assert.throws(() => prepare(upsertContext, { ...payload, table: "other" }), /resource mismatch/);
+});
