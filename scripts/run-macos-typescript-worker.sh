@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-[ "$(uname -s)" = Darwin ] || exit 78
+[[ "${OSTYPE:-}" == darwin* ]] || exit 78
 node="${NODE_BIN:?NODE_BIN is required}"
 profile="${BRAIN_MACOS_PROFILE:?BRAIN_MACOS_PROFILE is required}"
 loader="${WORKER_RUNTIME_ROOT:?WORKER_RUNTIME_ROOT is required}/node_modules/tsx/dist/loader.mjs"
@@ -12,7 +12,7 @@ ulimit -t "$(( (CPU_MILLIS + 999) / 1000 ))"
 # macOS does not implement Linux's reliable per-process address-space limit.
 # Keep the V8 heap cap and Go's existing invocation deadline.
 node_args=(--max-old-space-size=128 --disable-wasm-trap-handler)
-if [ "$(basename "$worker")" = function-worker.mjs ]; then
+if [ "${worker##*/}" = function-worker.mjs ]; then
   node_args+=(--experimental-vm-modules --no-warnings)
 else
   node_args+=(--import "$loader")
