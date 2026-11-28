@@ -110,6 +110,7 @@ func (table Table) Relation() WritableRelation {
 			relation.ReadColumns = append(relation.ReadColumns, column.Name)
 			if column.Type != "json" && column.Type != "binary" {
 				relation.FilterColumns = append(relation.FilterColumns, column.Name)
+				relation.SortColumns = append(relation.SortColumns, column.Name)
 			}
 		}
 		if column.Insertable {
