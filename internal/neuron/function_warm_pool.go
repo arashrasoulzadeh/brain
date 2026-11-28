@@ -135,7 +135,10 @@ func (r *UserFunctionRuntime) EnableWarmPool(ctx context.Context) {
 }
 
 func (r *UserFunctionRuntime) CloseWarmPool() {
-	if r.warmPool != nil { r.warmPool.close() }
+	if r.warmPool != nil {
+		r.warmPool.close()
+		r.warmPool = nil
+	}
 }
 
 func (r *UserFunctionRuntime) prepareFunctionSandbox(req execution.Request, source []byte) (*functionSandbox,error) {

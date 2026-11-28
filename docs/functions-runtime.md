@@ -58,3 +58,50 @@ The development admin origin on port 3000 proxies the same public function path 
 ## Scheduled operator draft bridge
 
 In Cortex mode, operator draft tests also execute on an isolated Neuron; `await context.plugins.call(operation, payload)` and `await context.execute(operation, payload)` use the same host-authorized read-only bridge. Only saved permissions and manifest-opted-in read operations are eligible. The parent stays in its slot; the child needs another compatible free slot. With a single slot or saturated capacity, the call fails promptly rather than queueing indefinitely. Calls are bounded to 16 per draft execution and 256 KiB per direction, with one active call at a time and the parent deadline. Public functions cannot invoke this bridge. Legacy explicit runtime mode retains its old adapter. General function-to-function execution and deeper continuation trees are not implemented.
+
+
+### Experimental single-use warm sandboxes (local macOS only)
+
+Start a fresh local stack with:
+
+```sh
+BRAIN_DEV_WARM_FUNCTIONS=1 make dev WORKERS=10
+```
+
+By default the pool is disabled. This flag is passed only to managed local
+Neurons; it does not enable warm workers in production. Each Neuron retains
+at most one ready or starting sandbox for the last successfully executed
+published function. The first call is cold. After a successful call, a fresh
+sandbox may be started in the background. Subsequent requests can claim it
+only after normal authorization and artifact digest verification, matching
+the project, function resource, version, digest and operation. Transient
+invocation IDs deliberately do not participate in this identity. The
+process is never reused after invocation and does not receive request
+inputs or credentials until claimed. Idle entries expire after 30 seconds.
+Operator draft tests are always cold. A disconnect or shutdown clears the
+pool. Burst traffic or a different function may still use the cold path.
+
+To evaluate, publish a function and invoke its normal public HTTP route
+sequentially, allowing enough time for replenishment. For initial smoke
+testing use one Neuron, then compare identical traffic with ten Neurons.
+Look for the `warm sandbox hit` step in the execution details. Node
+initialization stages are not counted in the warm request path. Pool
+preparation still consumes CPU and memory; warm latency is not a measure
+of total execution cost.
+
+The authenticated `/_system/metrics` endpoint exports cumulative
+`brain_cortex_function_stage_duration_seconds` histograms, including
+`stage="cold neuron execution"` and `stage="warm neuron execution"`.
+These describe successful profiled assignments, not all attempts.
+For example:
+
+```promql
+histogram_quantile(0.95, sum by (le, stage) (
+  rate(brain_cortex_function_stage_duration_seconds_bucket{stage=~"cold neuron execution|warm neuron execution"}[5m])
+))
+```
+
+The macOS launcher marker records the host-observed shell preparation
+boundary. The post-launcher readiness remainder includes Seatbelt, dynamic
+loading, scheduling and acknowledgement overhead; it is **not** an exact
+measure of Seatbelt itself. No isolation policy or CPU limit is relaxed.

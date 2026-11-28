@@ -69,6 +69,7 @@ func neuronConnect(args []string) error {
 		return err
 	}
 	adapters := []neuron.Adapter{{Capability: runner.Capability(), Runtime: runner}}
+	var functionRuntime *neuron.UserFunctionRuntime
 	if *enrolledRuntime {
 		digest, err := execution.RuntimeSourceDigest(*root)
 		if err != nil {
@@ -92,16 +93,17 @@ func neuronConnect(args []string) error {
 		if err := functions.Probe(ctx); err != nil {
 			return err
 		}
-		if *localMacOS && os.Getenv("BRAIN_DEV_WARM_FUNCTIONS") == "1" {
-			functions.EnableWarmPool(ctx)
-			defer functions.CloseWarmPool()
-		}
+		functionRuntime = functions
 		adapters = append(adapters, neuron.Adapter{Capability: functions.Capability(), Runtime: functions})
 	}
 	cfg := neuron.Config{ID: *id, Slots: *slots, MaxArtifactBytes: execution.MaxBundleBytes, Adapters: adapters}
 	log.Printf("%s: isolated runtime probe passed (%s)", *id, runner.Capability().Profile)
 	for ctx.Err() == nil {
+		if functionRuntime != nil && *localMacOS && os.Getenv("BRAIN_DEV_WARM_FUNCTIONS") == "1" {
+			functionRuntime.EnableWarmPool(ctx)
+		}
 		err = synapse.RunNeuron(ctx, *address, tlsConfig, cfg)
+		if functionRuntime != nil { functionRuntime.CloseWarmPool() }
 		if ctx.Err() != nil {
 			return nil
 		}
