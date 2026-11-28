@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `da787b4a` — 2026-11-28 16:34:08 +0330 — Rebuild database workspace around revision-safe row and schema editing
+  Files: admin-nextjs/app/components/admin-renderer.tsx,admin-nextjs/app/components/database-panel.tsx admin-nextjs/app/lib/admin-sdk.ts,docs/admin-pages/database.md internal/plugin/legacy_storage_adapter.go,internal/plugin/sqlite_storage.go
+- `fab6ddb0` — 2026-11-28 13:02:55 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `e18fc1b5` — 2026-11-28 16:32:44 +0330 — Default local macOS warm pools; atomically append table rows and classify revision conflicts
   Files: cmd/brain/dev_neurons.go,cmd/brain/neuron.go docs/functions-runtime.md,internal/app/admin.go internal/app/project_http.go,internal/plugin/sqlite_storage.go
 - `fd836913` — 2026-11-28 13:01:59 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: tests/admin-ui/neuron-console.test.mjs
 - `23e03bf3` — 2026-11-28 15:49:46 +0330 — Surface Neuron performance report above inventory and rename refresh action
   Files: admin-nextjs/app/workers/view.tsx
-- `59a9847e` — 2026-11-28 12:18:36 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `706e350f` — 2026-11-28 15:46:51 +0330 — Add Neuron performance reports and authenticated Prometheus metrics (#65)
-  Files: admin-nextjs/app/lib/neuron-dashboard.ts,admin-nextjs/app/workers/view.tsx cmd/brain/main.go,docs/admin-pages/workers.md internal/app/api_response.go,internal/app/app.go internal/app/neuron_metrics.go,internal/app/neuron_status.go internal/cortex/performance.go,tests/admin-ui/neuron-console.test.mjs tests/app/neuron_metrics_test.go,tests/cortex/performance_test.go
