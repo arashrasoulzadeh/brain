@@ -76,7 +76,7 @@ func DecodeCommand(kind string, payload []byte) (Command, error) {
 	if command.Limit != nil && (*command.Limit < 1 || *command.Limit > 100) {
 		return Command{}, ErrQuery
 	}
-	if len(command.OrderBy) > 4 || (command.OrderBy != nil && len(command.OrderBy) == 0) || (len(command.OrderBy) != 0 && command.Descending) {
+	if _, present := raw["order_by"]; present && (len(command.OrderBy) == 0 || len(command.OrderBy) > 4 || command.Descending) {
 		return Command{}, ErrQuery
 	}
 	if kind != "tables.list" {
