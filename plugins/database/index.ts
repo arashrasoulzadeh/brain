@@ -46,5 +46,15 @@ export function prepare(context: PluginContext, input: unknown): Approval {
        payload.order_by.length > 4 || payload.descending === true)) {
     throw new Error("invalid database ordering");
   }
+  if (permission.operation === "database.records.aggregate") {
+    if (!Array.isArray(payload.metrics) || payload.metrics.length < 1 || payload.metrics.length > 8) {
+      throw new Error("invalid database metrics");
+    }
+    if (payload.max_rows !== undefined &&
+        (typeof payload.max_rows !== "number" || !Number.isSafeInteger(payload.max_rows) ||
+         payload.max_rows < 1 || payload.max_rows > 1000000)) {
+      throw new Error("invalid database aggregate limit");
+    }
+  }
   return { approved: true, operation: permission.operation, table };
 }
