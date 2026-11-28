@@ -157,6 +157,16 @@ func (p relationalStoragePlanner) authorizeChildrenLocked(request WorkerRequest,
 			return ErrGrantDenied
 		}
 		child.httpRoute = nil
+		if scope := request.functionTransaction; scope != nil {
+			installation := p.registry.installations[request.ProjectID+":"+request.PluginID+"@"+request.Version]
+			if scope.allow == nil || !installation.Resources[route.Capability][required.Table] {
+				return ErrGrantDenied
+			}
+			if err := scope.allow(route.Capability); err != nil {
+				return err
+			}
+			child.functionTransaction = nil
+		}
 		payload, err := json.Marshal(map[string]string{"table": required.Table})
 		if err != nil {
 			return ErrInvalidWorkerRequest

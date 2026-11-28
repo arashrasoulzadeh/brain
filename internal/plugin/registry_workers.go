@@ -386,6 +386,14 @@ func (r *Registry) authorizeInvocationLocked(request WorkerRequest, observer boo
 	if resources := installation.Resources[route.Capability]; len(resources) > 0 && (scopeErr != nil || resource == "" || !resources[resource]) {
 		return ErrGrantDenied
 	}
+	if request.functionTransaction != nil {
+		if observer || scopeErr != nil {
+			return ErrGrantDenied
+		}
+		if err := r.authorizeFunctionTransactionLocked(request, route, installation); err != nil {
+			return err
+		}
+	}
 	if request.PluginID == "database" {
 		if _, _, published := publishedDatabaseKind(request.Operation); published {
 			if observer || scopeErr != nil {

@@ -554,9 +554,15 @@ process.stdout.write(JSON.stringify({result:result??null,timings:{compile_ms:com
 	defer cancel()
 	executionStarted := time.Now()
 	var output []byte
+	var databaseIntent functionDatabaseIntent
 	if s.functionExecution != nil {
 		if operation == "functions.invoke" {
 			commandContext = execution.WithHostHandler(commandContext, func(callCtx context.Context, target string, payload json.RawMessage) (json.RawMessage, error) {
+				if target == "database.records.transaction" {
+					return databaseIntent.stage(strings.TrimSpace(name), payload, func() error {
+						return s.authorizeFunctionPluginRead(callCtx, projectID, name, principal, operation, "database.records.transaction")
+					})
+				}
 				response := s.functionPluginRead(callCtx, projectID, name, principal, operation, functionPluginRequest{Operation: target, Payload: payload})
 				if response.Error != "" {
 					return nil, execution.ErrHostCallDenied
@@ -678,11 +684,31 @@ process.stdout.write(JSON.stringify({result:result??null,timings:{compile_ms:com
 			return nil, err
 		}
 	}
+	staged, err := databaseIntent.finish()
+	if err != nil {
+		writeLog("failed", "database transaction intent rejected")
+		return nil, ErrFunctionExecutionFailed
+	}
+	var databaseReceipt json.RawMessage
+	if staged != nil {
+		commitStarted := time.Now()
+		databaseReceipt, err = s.commitFunctionDatabaseIntent(commandContext, projectID, name, source, principal, staged)
+		if err != nil {
+			addStep("database transaction", "failed", "staged transaction denied or rolled back", commitStarted, ErrFunctionExecutionFailed)
+			writeLog("failed", "database transaction failed")
+			return nil, ErrFunctionExecutionFailed
+		}
+		addStep("database transaction", "success", "staged transaction committed", commitStarted, nil)
+	}
 	writeLog("success", "function completed successfully")
 	if s.registry != nil {
 		s.registry.PublishHostObservationAs(projectID, "functions", "invoked", principal, map[string]any{"name": name, "executionId": requestID})
 	}
-	return map[string]any{"valid": true, "project_id": projectID, "name": name, "result": result}, nil
+	response := map[string]any{"valid": true, "project_id": projectID, "name": name, "result": result}
+	if databaseReceipt != nil {
+		response["database_transaction"] = databaseReceipt
+	}
+	return response, nil
 }
 
 func createFunctionRequestID() string {

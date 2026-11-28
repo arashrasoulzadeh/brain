@@ -25,6 +25,7 @@ capabilities:
 config_schema:
   publishedReads: bool
   publishedWrites: bool
+  functionWrites: bool
 routes:
   - operation: database.tables.list
     method: POST
