@@ -72,3 +72,14 @@ Keep published reads/writes, function writes, observation delivery, published su
 - [ ] Retire legacy Tables only after all migration and release gates pass.
 
 - [ ] Execute opt-in PostgreSQL scale benchmark at 1K/100K/1M rows (harness and manual workflow added); publish measured latency, throughput, memory, query plans, pool waits, concurrent version checks and outbox lag; complete CPU, end-to-end and function overhead measurements.
+
+
+### Published function database bridge — implementation under review
+
+PR #73 adds exact `database.published.<capability>:<table>` grants pinned with immutable publication source/method, immediate settings revocation checks, original-caller public/user get/list routing, staged authenticated owner insert/update/delete (non-GET only), and bounded Cortex/Synapse/Neuron host calls. Production flags remain unchanged. The local publication metadata lock spans host database commit; this is not multi-host coordination.
+
+- [ ] Verify the real PostgreSQL published function integration regression (fixture worker replies), durable permission snapshot test, and authenticated write rollback/idempotency and revocation tests.
+- [ ] Verify gRPC parent/child published database transport and native macOS sandbox host calls; then run the combined actual HTTP/worker/PostgreSQL deployment path.
+- [ ] Retain default-denied gates until all production integration, security and recovery criteria pass.
+
+The first PR #73 head passed database and documentation CI before the new integration test was added. Full general tests exposed the existing database admin workspace inventory and enrollment status failures, a macOS stale-pin fixture newline bug, and an initial transport regression; corrective commits are included. Latest-head CI is not yet verified.

@@ -53,6 +53,8 @@ jobs:
         run: go test ./internal/plugin ./cmd/brain -run '^$'
       - name: Verify database broker and durable observation contracts
         run: go test -count=1 -v ./tests/plugin -run 'Test(Database|PublishedDatabase|FunctionTransaction|DurableHostObservation|ObservationHandoff)'
+      - name: Verify published function permissions and nested transport
+        run: go test -count=1 -v ./tests/admin ./tests/synapse -run 'Test(PublishedDatabasePermissionsRequireRepublish|PublishedDatabaseHostCallLeasePreservesCaller|GRPCNestedReadOnSameTwoSlotNeuron)'
       - name: Validate manifest-generated SDK
         run: go test ./cmd/manifest-sdk
   typescript:
