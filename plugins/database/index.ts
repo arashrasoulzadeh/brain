@@ -41,5 +41,10 @@ export function prepare(context: PluginContext, input: unknown): Approval {
       payload.columns.some(column => typeof column !== "string" || column.length > 63 || !validateIdentifier(column)))) {
     throw new Error("invalid projection");
   }
+  if (payload.order_by !== undefined &&
+      (!Array.isArray(payload.order_by) || payload.order_by.length < 1 ||
+       payload.order_by.length > 4 || payload.descending === true)) {
+    throw new Error("invalid database ordering");
+  }
   return { approved: true, operation: permission.operation, table };
 }
