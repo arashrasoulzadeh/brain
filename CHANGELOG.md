@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `350a81b7` — 2026-11-28 16:19:49 +0330 — Key warm pools by stable verified identity and test single-use lifecycle
+  Files: internal/cortex/function_histograms.go,internal/neuron/function_runtime.go internal/neuron/function_warm_pool.go,internal/neuron/function_warm_pool_test.go tests/execution/function_profile_test.go
+- `dac53628` — 2026-11-28 12:49:38 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `9f610ec9` — 2026-11-28 16:19:11 +0330 — Profile trusted macOS shell boundary and post-launcher readiness remainder
   Files: internal/admin/functions.go,internal/cortex/function_histograms.go internal/execution/function_profile.go,internal/neuron/function_runtime.go internal/plugin/macos_worker.go,internal/plugin/typescript_worker.go scripts/run-macos-typescript-worker.sh
 - `65cfaa82` — 2026-11-28 16:18:38 +0330 — Add opt-in artifact-bound single-use macOS function sandbox prewarming
@@ -98,8 +102,4 @@ Automatically generated from commits on main.
 - `00f9888e` — 2026-11-28 15:06:51 +0330 — Fix Go formatting of execution trace fields
   Files: internal/cortex/telemetry.go
 - `e52a7401` — 2026-11-28 15:06:45 +0330 — Fix Go formatting of execution trace fields
-  Files: internal/cortex/telemetry.go
-- `152c4528` — 2026-11-28 15:06:38 +0330 — Fix Go formatting of execution trace fields
-  Files: internal/cortex/telemetry.go
-- `e48918b3` — 2026-11-28 15:06:31 +0330 — Fix Go formatting of execution trace fields
   Files: internal/cortex/telemetry.go
