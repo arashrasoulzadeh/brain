@@ -2,11 +2,19 @@ import vm from "node:vm";
 import readline from "node:readline";
 import { readFile } from "node:fs/promises";
 
+const clock = () => Number(process.hrtime.bigint()) / 1e6;
+// process.uptime includes Node initialization before this module runs.
+const nodeEntryMs = process.uptime() * 1000;
+const descriptorStarted = clock();
 const descriptor = JSON.parse(await readFile(process.argv[2], "utf8"));
 if (descriptor.pluginId !== "functions" || !descriptor.projectId || !descriptor.version || descriptor.routes?.length !== 1 || !["functions.call", "functions.invoke"].includes(descriptor.routes[0].operation)) throw new Error("invalid function descriptor");
+const descriptorMs = clock() - descriptorStarted;
+const sourceStarted = clock();
 const source = await readFile(descriptor.entrypoint, "utf8");
+const sourceMs = clock() - sourceStarted;
+const helperStarted = clock();
 const helperSource = await readFile(new URL("../plugins/sdk-typescript/src/helpers.mjs", import.meta.url), "utf8");
-const clock = () => Number(process.hrtime.bigint()) / 1e6;
+const helperMs = clock() - helperStarted;
 const denyImport = () => { throw new Error("imports are not permitted"); };
 process.stdout.write('{"ready":true}\n');
 const lines = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
@@ -19,6 +27,7 @@ if (!first.done) {
     request = JSON.parse(line);
     const p = request.params;
     if (Buffer.byteLength(line) > 1048576 || p.protocol !== 1 || p.projectId !== descriptor.projectId || p.project?.id !== descriptor.projectId || p.project.active !== true || p.pluginId !== "functions" || p.version !== descriptor.version || p.operation !== descriptor.routes[0].operation || p.hostContext?.projectVerified !== true || !p.hostContext.invocationId) throw new Error("invalid function invocation");
+    const vmStarted = clock();
     const sandbox = vm.createContext(Object.create(null), { codeGeneration: { strings: false, wasm: false } });
     const helpers = new vm.SourceTextModule(helperSource, { context: sandbox });
     await helpers.link(denyImport);
@@ -55,6 +64,7 @@ if (!first.done) {
     const makeBridge = run("(hostCall)=>{const stringify=JSON.stringify,parse=JSON.parse,Failure=Error;return async (operation,input)=>{if(typeof operation!=='string')throw new Failure('Plugin operation must be a string');const result=parse(await hostCall(stringify({operation,input})));if(result.error)throw new Failure(result.error);return result.result;}}");
     sandbox.__execute = makeBridge(hostCall);
     sandbox.__context = run("Object.freeze({auth:__auth,project:Object.freeze(" + json({id:descriptor.projectId,active:true}) + "),plugin:Object.freeze({id:'functions'}),execution:Object.freeze(" + json({operation:p.operation,id:p.hostContext.invocationId,invocationId:p.hostContext.invocationId}) + "),helpers:Object.freeze({call:__helper}),execute:__execute,plugins:Object.freeze({call:__execute})})");
+    const vmSetupMs = clock() - vmStarted;
     const compileStart = clock();
     const module = new vm.SourceTextModule(source, { context: sandbox });
     await module.link(denyImport);
@@ -71,7 +81,7 @@ if (!first.done) {
       bridgeOpen = false;
       await tail;
       const result = JSON.parse(run("JSON.stringify(__result??null)"));
-      const payload = {result, timings:{compile_ms:compileMs,evaluate_ms:evaluateMs,invoke_ms:clock()-invokeStart}};
+      const payload = {result, timings:{compile_ms:compileMs,evaluate_ms:evaluateMs,invoke_ms:clock()-invokeStart,node_entry_ms:nodeEntryMs,descriptor_ms:descriptorMs,source_ms:sourceMs,helper_ms:helperMs,vm_setup_ms:vmSetupMs}};
       const encoded = JSON.stringify({jsonrpc:"2.0",id:request.id,result:{protocol:1,success:true,payload}});
       if (Buffer.byteLength(encoded) > 1048576) throw new Error("result too large");
       process.stdout.write(encoded + "\n");
