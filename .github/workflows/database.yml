@@ -57,6 +57,50 @@ jobs:
         run: go test -count=1 -v ./tests/admin ./tests/synapse -run 'Test(PublishedDatabasePermissionsRequireRepublish|PublishedDatabaseHostCallLeasePreservesCaller|GRPCNestedReadOnSameTwoSlotNeuron)'
       - name: Validate manifest-generated SDK
         run: go test ./cmd/manifest-sdk
+  native-function-runtime:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: integration-fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Build integration test and production runtime image
+        run: |
+          CGO_ENABLED=0 go test -c -o "$RUNNER_TEMP/database-runtime.test" ./tests/plugin
+          docker build -t brain:database-runtime-fixture .
+      - name: Verify native HTTP function database calls against PostgreSQL
+        run: |
+          # Privileged namespace access is required only for this disposable
+          # test of Bubblewrap isolation, matching the packaged runtime smoke.
+          docker run --rm --privileged --network host \
+            -e BRAIN_TEST_DATABASE_RUNTIME=1 \
+            -e 'BRAIN_TEST_POSTGRES_DSN=postgres://postgres:integration-fixture@127.0.0.1:5432/postgres?sslmode=disable' \
+            -v "$RUNNER_TEMP/database-runtime.test:/tmp/database-runtime.test:ro" \
+            -w /workspace/tests/plugin --entrypoint /tmp/database-runtime.test \
+            brain:database-runtime-fixture -test.v -test.count=1 -test.run '^TestDatabasePublishedFunctionRuntime    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint:ts
+      - run: npm run typecheck
+      - run: npm run test:ts
+
   typescript:
     runs-on: ubuntu-latest
     steps:
