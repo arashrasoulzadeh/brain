@@ -118,6 +118,10 @@ func ApplyMigration(ctx context.Context, pool *sql.DB, projectID string, definit
 	if err != nil {
 		return MigrationResult{}, err
 	}
+	policy, err := storedReadExposure(ctx, tx, ns, table)
+	if err != nil {
+		return MigrationResult{}, err
+	}
 	encoded, err := json.Marshal(definition)
 	if err != nil || len(encoded) > 128*1024 {
 		return MigrationResult{}, ErrQuery
@@ -140,10 +144,6 @@ func ApplyMigration(ctx context.Context, pool *sql.DB, projectID string, definit
 	}
 	if definition.Version != version+1 || definition.ExpectedFingerprint != before {
 		return MigrationResult{}, ErrMigrationConflict
-	}
-	policy, err := storedReadExposure(ctx, tx, ns, table)
-	if err != nil {
-		return MigrationResult{}, err
 	}
 	if definition.ReadExposure != nil {
 		if err := checkExposurePolicyNames(ctx, tx, ns, table.Name); err != nil {
