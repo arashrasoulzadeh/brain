@@ -1,0 +1,176 @@
+package database
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"time"
+
+	"brain/internal/project"
+)
+
+const DeliveryPrincipal = "system:database-delivery"
+
+var ErrDeliveryLease = errors.New("database delivery lease missing, expired, or replaced")
+
+type ChangeLease struct {
+	Sequence      int64
+	Table         string
+	Operation     string
+	RecordID      string
+	RecordVersion int64
+	OccurredAt    time.Time
+	Attempt       int
+	Token         string
+	LeaseUntil    time.Time
+}
+
+type DeliveryOutcome struct {
+	Status string // delivered, retry, dead
+	Code   string // bounded category; no payloads or driver errors
+}
+
+func deliveryContext(ctx context.Context) bool {
+	caller, ok := project.CallerFromContext(ctx)
+	return ok && caller.ActorID == DeliveryPrincipal
+}
+
+func validateDeliveryOutcome(outcome DeliveryOutcome) error {
+	switch outcome.Status {
+	case "delivered":
+		if outcome.Code == "" {
+			return nil
+		}
+	case "retry", "dead":
+		switch outcome.Code {
+		case "unavailable", "timeout", "denied", "invalid", "consumer_error":
+			return nil
+		}
+	}
+	return ErrQuery
+}
+
+// ClaimChanges is a trusted host primitive, not a plugin route. Claims are
+// selected from all due rows, never by a sequence watermark. A lease is
+// returned only after the claim transaction and lifecycle guard commit.
+func (s *Store) ClaimChanges(ctx context.Context, limit int, lease time.Duration, authorizeCommit func() error) ([]ChangeLease, error) {
+	if !deliveryContext(ctx) {
+		return nil, ErrScopeRequired
+	}
+	if limit < 1 || limit > 100 || lease < time.Second || lease > 5*time.Minute {
+		return nil, ErrQuery
+	}
+	token, err := newBulkRecordID()
+	if err != nil {
+		return nil, err
+	}
+	claimed := []ChangeLease{}
+	err = s.WithinProject(ctx, false, func(ctx context.Context, tx *sql.Tx, ns Namespace) error {
+		outbox, err := qualifiedRelation(ns, "_brain_outbox")
+		if err != nil {
+			return err
+		}
+		// Expired final attempts are terminal, including process crashes on
+		// attempt eight. Reap only a bounded set so claims cannot monopolize a
+		// transaction; the release trigger frees capacity atomically.
+		if _, err := tx.ExecContext(ctx, "WITH expired AS (SELECT sequence FROM "+outbox+` WHERE delivery_state='leased' AND attempts>=8 AND lease_until<=pg_catalog.statement_timestamp()
+ORDER BY lease_until,sequence LIMIT $1 FOR UPDATE SKIP LOCKED)
+UPDATE `+outbox+` AS event SET delivery_state='dead', lease_token=NULL,lease_until=NULL,finished_at=pg_catalog.statement_timestamp(),failure_code='timeout'
+FROM expired WHERE event.sequence=expired.sequence`, limit); err != nil {
+			return err
+		}
+		rows, err := tx.QueryContext(ctx, "WITH due AS (SELECT sequence FROM "+outbox+` WHERE attempts<8 AND (
+(delivery_state='pending' AND next_attempt_at<=pg_catalog.statement_timestamp()) OR
+(delivery_state='leased' AND lease_until<=pg_catalog.statement_timestamp()))
+ORDER BY sequence LIMIT $1 FOR UPDATE SKIP LOCKED)
+UPDATE `+outbox+` AS event SET delivery_state='leased', attempts=event.attempts+1,
+lease_token=$2::uuid,lease_until=pg_catalog.statement_timestamp()+($3::bigint*interval '1 millisecond')
+FROM due WHERE event.sequence=due.sequence
+RETURNING event.sequence,event.table_name,event.operation,event.record_id,event.record_version,event.occurred_at,event.attempts,event.lease_token,event.lease_until`, limit, token, lease.Milliseconds())
+		if err != nil {
+			return err
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var event ChangeLease
+			if err := rows.Scan(&event.Sequence, &event.Table, &event.Operation, &event.RecordID, &event.RecordVersion, &event.OccurredAt, &event.Attempt, &event.Token, &event.LeaseUntil); err != nil {
+				return err
+			}
+			claimed = append(claimed, event)
+		}
+		return rows.Err()
+	}, authorizeCommit)
+	if err != nil {
+		return nil, err
+	}
+	return claimed, nil
+}
+
+// FinishChange fences stale workers with the lease token and database time.
+// A retry uses exponential backoff; the eighth failure becomes a dead letter.
+// The consumer must deduplicate on (project, sequence) before acknowledging.
+func (s *Store) FinishChange(ctx context.Context, sequence int64, token string, outcome DeliveryOutcome, authorizeCommit func() error) error {
+	if !deliveryContext(ctx) {
+		return ErrScopeRequired
+	}
+	if sequence < 1 || !uuidPattern.MatchString(token) {
+		return ErrQuery
+	}
+	if err := validateDeliveryOutcome(outcome); err != nil {
+		return err
+	}
+	return s.WithinProject(ctx, false, func(ctx context.Context, tx *sql.Tx, ns Namespace) error {
+		outbox, err := qualifiedRelation(ns, "_brain_outbox")
+		if err != nil {
+			return err
+		}
+		result, err := tx.ExecContext(ctx, "UPDATE "+outbox+` SET
+delivery_state=CASE WHEN $3='delivered' THEN 'delivered' WHEN $3='dead' OR attempts>=8 THEN 'dead' ELSE 'pending' END,
+next_attempt_at=CASE WHEN $3='retry' AND attempts<8 THEN pg_catalog.statement_timestamp()+((1 << attempts)*interval '1 second') ELSE next_attempt_at END,
+lease_token=NULL,lease_until=NULL,
+finished_at=CASE WHEN $3='delivered' OR $3='dead' OR attempts>=8 THEN pg_catalog.statement_timestamp() ELSE NULL END,
+failure_code=NULLIF($4,'')
+WHERE sequence=$1 AND lease_token=$2::uuid AND delivery_state='leased' AND lease_until>pg_catalog.statement_timestamp()`, sequence, token, outcome.Status, outcome.Code)
+		if err != nil {
+			return err
+		}
+		count, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if count != 1 {
+			return ErrDeliveryLease
+		}
+		return nil
+	}, authorizeCommit)
+}
+
+// PurgeDelivered removes only acknowledged events older than the requested
+// retention window. Pending, leased, historical and dead rows are preserved.
+func (s *Store) PurgeDelivered(ctx context.Context, retentionDays, limit int, authorizeCommit func() error) (int64, error) {
+	if !deliveryContext(ctx) {
+		return 0, ErrScopeRequired
+	}
+	if retentionDays < 7 || retentionDays > 365 || limit < 1 || limit > 1000 {
+		return 0, ErrQuery
+	}
+	var count int64
+	err := s.WithinProject(ctx, false, func(ctx context.Context, tx *sql.Tx, ns Namespace) error {
+		outbox, err := qualifiedRelation(ns, "_brain_outbox")
+		if err != nil {
+			return err
+		}
+		result, err := tx.ExecContext(ctx, "WITH old AS (SELECT sequence FROM "+outbox+` WHERE delivery_state='delivered' AND finished_at<pg_catalog.statement_timestamp()-($1::integer*interval '1 day')
+ORDER BY finished_at,sequence LIMIT $2 FOR UPDATE SKIP LOCKED)
+DELETE FROM `+outbox+" AS event USING old WHERE event.sequence=old.sequence", retentionDays, limit)
+		if err != nil {
+			return err
+		}
+		count, err = result.RowsAffected()
+		return err
+	}, authorizeCommit)
+	if err != nil {
+		return 0, err
+	}
+	return count, nil
+}

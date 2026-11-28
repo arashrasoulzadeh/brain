@@ -436,6 +436,65 @@ func TestPostgresNativeRecords(t *testing.T) {
 	if _, err := run(alpha, actor, "records.list", list, allow); err != nil {
 		t.Fatalf("restored schema not available: %v", err)
 	}
+	deliveryCtx := project.WithCaller(ctx, alpha, database.DeliveryPrincipal)
+	if _, err := store.ClaimChanges(project.WithCaller(ctx, alpha, actor), 1, time.Minute, allow); !errors.Is(err, database.ErrScopeRequired) {
+		t.Fatalf("operator reached delivery claim: %v", err)
+	}
+	firstLease, err := store.ClaimChanges(deliveryCtx, 1, time.Minute, allow)
+	if err != nil || len(firstLease) != 1 || firstLease[0].Attempt != 1 {
+		t.Fatalf("first lease: %#v %v", firstLease, err)
+	}
+	secondLease, err := store.ClaimChanges(deliveryCtx, 1, time.Minute, allow)
+	if err != nil || len(secondLease) != 1 || secondLease[0].Sequence == firstLease[0].Sequence {
+		t.Fatalf("overlapping lease: %#v %v", secondLease, err)
+	}
+	if leases, err := store.ClaimChanges(project.WithCaller(ctx, beta, database.DeliveryPrincipal), 1, time.Minute, allow); err != nil || len(leases) != 0 {
+		t.Fatalf("cross-project delivery: %#v %v", leases, err)
+	}
+	delivered := database.DeliveryOutcome{Status: "delivered"}
+	if err := store.FinishChange(deliveryCtx, secondLease[0].Sequence, secondLease[0].Token, delivered, allow); err != nil {
+		t.Fatalf("finish lease: %v", err)
+	}
+	if err := store.FinishChange(deliveryCtx, secondLease[0].Sequence, secondLease[0].Token, delivered, allow); !errors.Is(err, database.ErrDeliveryLease) {
+		t.Fatalf("duplicate acknowledgement: %v", err)
+	}
+	outbox := schemaForDrift + `."_brain_outbox"`
+	if _, err := admin.ExecContext(ctx, "UPDATE "+outbox+" SET lease_until=pg_catalog.clock_timestamp()-interval '1 second' WHERE sequence=$1", firstLease[0].Sequence); err != nil {
+		t.Fatal(err)
+	}
+	recovered, err := store.ClaimChanges(deliveryCtx, 1, time.Minute, allow)
+	if err != nil || len(recovered) != 1 || recovered[0].Sequence != firstLease[0].Sequence || recovered[0].Attempt != 2 || recovered[0].Token == firstLease[0].Token {
+		t.Fatalf("expired lease recovery: %#v %v", recovered, err)
+	}
+	if err := store.FinishChange(deliveryCtx, firstLease[0].Sequence, firstLease[0].Token, delivered, allow); !errors.Is(err, database.ErrDeliveryLease) {
+		t.Fatalf("stale worker completed a replacement lease: %v", err)
+	}
+	if err := store.FinishChange(deliveryCtx, recovered[0].Sequence, recovered[0].Token, database.DeliveryOutcome{Status: "retry", Code: "unavailable"}, allow); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := admin.ExecContext(ctx, "UPDATE "+outbox+" SET next_attempt_at=pg_catalog.clock_timestamp()-interval '1 second' WHERE sequence=$1", recovered[0].Sequence); err != nil {
+		t.Fatal(err)
+	}
+	retry, err := store.ClaimChanges(deliveryCtx, 1, time.Minute, allow)
+	if err != nil || len(retry) != 1 || retry[0].Sequence != recovered[0].Sequence || retry[0].Attempt != 3 {
+		t.Fatalf("retry claim: %#v %v", retry, err)
+	}
+	if err := store.FinishChange(deliveryCtx, retry[0].Sequence, retry[0].Token, database.DeliveryOutcome{Status: "dead", Code: "invalid"}, allow); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := admin.ExecContext(ctx, "UPDATE "+outbox+" SET finished_at=pg_catalog.clock_timestamp()-interval '8 days' WHERE sequence IN ($1,$2)", retry[0].Sequence, secondLease[0].Sequence); err != nil {
+		t.Fatal(err)
+	}
+	if count, err := store.PurgeDelivered(deliveryCtx, 7, 100, allow); err != nil || count != 1 {
+		t.Fatalf("retention removed incorrect rows: %d %v", count, err)
+	}
+	var outstanding, pending int
+	if err := admin.QueryRowContext(ctx, "SELECT outstanding FROM "+schemaForDrift+`."_brain_outbox_budget" WHERE singleton`).Scan(&outstanding); err != nil {
+		t.Fatal(err)
+	}
+	if err := admin.QueryRowContext(ctx, "SELECT count(*) FROM "+outbox+" WHERE delivery_state IN ('pending','leased')").Scan(&pending); err != nil || pending != outstanding {
+		t.Fatalf("delivery budget mismatch: pending=%d outstanding=%d err=%v", pending, outstanding, err)
+	}
 	var current string
 	if err := runtimePool.QueryRowContext(ctx, "SELECT current_user").Scan(&current); err != nil || current != login {
 		t.Fatalf("transaction role leaked into pool: %q %v", current, err)
