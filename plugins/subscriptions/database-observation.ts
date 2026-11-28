@@ -10,7 +10,7 @@ export function observeDatabaseTableChanged(context: PluginContext, input: unkno
   const table = event.payload?.table;
   const auth = context.auth;
   if (event.pluginId !== "database" || event.projectId !== context.project.id || event.event !== "tableChanged" ||
-      !/^[0-9a-f]{64}$/.test(event.id) || typeof table !== "string" || table.length > 63 ||
+      typeof event.id !== "string" || !/^[0-9a-f]{64}$/.test(event.id) || typeof event.version !== "string" || typeof table !== "string" || table.length > 63 ||
       table.startsWith("_brain_") || Object.keys(event.payload).length !== 1 ||
       context.execution.operation !== "@observe/database/tableChanged" ||
       !auth || auth.actor.kind !== "host" || auth.caller.kind !== "plugin" ||

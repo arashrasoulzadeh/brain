@@ -23,6 +23,7 @@ test("database invalidation consumer only accepts a host-scoped table envelope",
   assert.throws(() => observeDatabaseTableChanged(context, { ...event, payload: { table: "private" } }), /denied/);
   assert.throws(() => observeDatabaseTableChanged(context, { ...event, payload: { table: "items", owner: "alice" } }), /denied/);
   assert.throws(() => observeDatabaseTableChanged(context, { ...event, id: "short" }), /denied/);
+  assert.throws(() => observeDatabaseTableChanged(context, { ...event, id: [event.id] }), /denied/);
   assert.throws(() => observeDatabaseTableChanged(context, { ...event, version: "other" }), /denied/);
   assert.throws(() => observeDatabaseTableChanged({ ...context, auth: undefined }, event), /denied/);
 });

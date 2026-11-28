@@ -18,4 +18,4 @@ Payload snippets are arguments to the declared operation, not standalone HTTP ro
 
 ## Limitations
 
-Only the rooms.connected polling channel is wired. This operator adapter is not user-authorized WebSocket delivery or an unbounded replay log.
+Only the rooms.connected polling channel is wired for callers. The native database observer consumes table-scoped host invalidations through the shared durable queue; it retains control-plane receipts only, not a user-facing subscription. The new observe.database.tableChanged capability requires reviewed approval and an exact database.tableChanged:<table> installation grant plus an Access Management rule for the database plugin. Database delivery stays disabled pending PostgreSQL and full broker verification. This operator adapter is not user-authorized WebSocket delivery or an unbounded replay log.

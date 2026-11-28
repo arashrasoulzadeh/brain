@@ -21,6 +21,7 @@ imports:
   - ./routes.js
   - ./subscription-request.js
   - ./types.js
+  - ./database-observation.js
 plugin_imports:
 dependencies: []
 capabilities:
