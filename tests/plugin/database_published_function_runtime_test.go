@@ -28,6 +28,7 @@ import (
 	"brain/internal/neuron"
 	"brain/internal/operator"
 	"brain/internal/plugin"
+	"brain/internal/project"
 	"brain/internal/synapse"
 )
 
@@ -90,6 +91,11 @@ func publishedDatabaseLeaf(t *testing.T, a publishedDatabaseCA, server bool, ide
 // Access rules and user session state are seeded by the surrounding fixture.
 func testPublishedDatabaseRuntime(t *testing.T, ctx context.Context, registry *plugin.Registry, projectID string, manifest plugin.Manifest) {
 	t.Helper()
+	projects := project.NewStore(project.Project{ID: projectID, Active: true})
+	registry.BindProjectResolver(func(id string) (plugin.ProjectSnapshot, error) {
+		model, err := projects.Resolve(id)
+		return plugin.ProjectSnapshot{ID: model.ID, Active: model.Active}, err
+	})
 	root, err := filepath.Abs("../..")
 	if err != nil {
 		t.Fatal(err)
@@ -195,7 +201,7 @@ func testPublishedDatabaseRuntime(t *testing.T, ctx context.Context, registry *p
 			t.Error(err)
 		}
 	}()
-	service := admin.NewLifecycleService(nil, registry)
+	service := admin.NewLifecycleServiceWithProjects(nil, registry, projects)
 	if err := service.BindFunctionExecution(catalog, scheduler, functionRuntime.Capability()); err != nil {
 		t.Fatal(err)
 	}

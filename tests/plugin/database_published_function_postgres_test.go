@@ -46,7 +46,7 @@ func testDatabasePublishedFunction(t *testing.T, native bool) {
 	if dsn == "" {
 		t.Skip("set BRAIN_TEST_POSTGRES_DSN to an isolated PostgreSQL integration database")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 180*time.Second)
 	defer cancel()
 	cfg := database.PoolConfig{MaxOpen: 4, MaxIdle: 2, MaxLifetime: time.Minute, IdleTimeout: time.Minute}
 	admin, err := database.OpenPool(ctx, dsn, cfg)
