@@ -5,6 +5,7 @@ import "encoding/json"
 // FunctionProfile is fixed-size diagnostic metadata, not user output or proof
 // of resource enforcement. All durations use local monotonic clocks.
 type FunctionProfile struct {
+	Warm bool `json:"warm,omitempty"`
 	ArtifactValidationNanos int64 `json:"artifact_validation_ns"`
 	SandboxPreparationNanos int64 `json:"sandbox_preparation_ns"`
 	ProcessSpawnNanos int64 `json:"process_spawn_ns,omitempty"`

@@ -92,6 +92,10 @@ func neuronConnect(args []string) error {
 		if err := functions.Probe(ctx); err != nil {
 			return err
 		}
+		if *localMacOS && os.Getenv("BRAIN_DEV_WARM_FUNCTIONS") == "1" {
+			functions.EnableWarmPool(ctx)
+			defer functions.CloseWarmPool()
+		}
 		adapters = append(adapters, neuron.Adapter{Capability: functions.Capability(), Runtime: functions})
 	}
 	cfg := neuron.Config{ID: *id, Slots: *slots, MaxArtifactBytes: execution.MaxBundleBytes, Adapters: adapters}

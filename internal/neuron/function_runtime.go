@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -15,6 +14,7 @@ import (
 
 type UserFunctionRuntime struct {
 	*TypeScriptRuntime
+	warmPool *functionWarmPool
 }
 
 func NewUserFunctionRuntime(root string, localMacOS bool) (*UserFunctionRuntime, error) {
@@ -23,7 +23,7 @@ func NewUserFunctionRuntime(root string, localMacOS bool) (*UserFunctionRuntime,
 		return nil, err
 	}
 	runner.capability.Kind = execution.UserFunctionRuntimeKind
-	return &UserFunctionRuntime{runner}, nil
+	return &UserFunctionRuntime{TypeScriptRuntime: runner}, nil
 }
 
 func (r *UserFunctionRuntime) Run(ctx context.Context, req execution.Request, files []execution.BundleFile) (out execution.Result, runErr error) {
@@ -61,58 +61,50 @@ func (r *UserFunctionRuntime) Run(ctx context.Context, req execution.Request, fi
 			out.Output = execution.AddFunctionProfile(out.Output, profile)
 		}
 	}()
-	dir, err := os.MkdirTemp("", "brain-function-")
-	if err != nil {
-		return execution.Result{}, err
+	key := warmKey{artifact:req.Artifact,resource:req.Auth.Resource}
+	var sandbox *functionSandbox
+	eligible := r.warmPool != nil && operation == "functions.call"
+	if eligible { sandbox = r.warmPool.take(key) }
+	profile.Warm = sandbox != nil
+	if eligible {
+		defer func(){
+			if runErr != nil || out.Status != execution.Succeeded || ctx.Err() != nil { return }
+			// Only source and artifact identity are captured; never invocation
+			// payload, caller credentials, host call handlers or request context.
+			source := append([]byte(nil),files[0].Data...)
+			seed := execution.Request{Artifact:req.Artifact,ProjectID:req.ProjectID}
+			r.warmPool.refill(key,func(ctx context.Context)(*functionSandbox,error){
+				s,err := r.prepareFunctionSandbox(seed,source)
+				if err != nil { return nil,err }
+				if err = s.worker.StartContext(ctx); err != nil { s.close(); return nil,err }
+				return s,nil
+			})
+		}()
 	}
-	defer func() {
+	if sandbox == nil {
+		sandbox,err = r.prepareFunctionSandbox(req,files[0].Data)
+		if err != nil { return execution.Result{},err }
+	}
+	worker := sandbox.worker
+	defer func(){
 		cleanupStarted := time.Now()
-		_ = os.RemoveAll(dir)
+		_ = os.RemoveAll(sandbox.dir)
 		profile.FilesystemCleanupNanos = time.Since(cleanupStarted).Nanoseconds()
 	}()
-	dir, err = filepath.EvalSymlinks(dir)
-	if err != nil {
-		return execution.Result{}, err
-	}
-	root := filepath.Join(dir, "source")
-	if err = os.Mkdir(root, 0o700); err != nil {
-		return execution.Result{}, err
-	}
-	if err = os.WriteFile(filepath.Join(root, "source.mjs"), files[0].Data, 0o600); err != nil {
-		return execution.Result{}, err
-	}
-	manifest := plugin.Manifest{ID: "functions", Version: req.Artifact.Version, HostAPI: 1, Entry: "source.mjs", SourceFiles: []string{"source.mjs"}, Capabilities: []string{operation}, Routes: []plugin.Route{{Operation: operation, Function: "handler", Capability: operation}}}
-	policy := plugin.IsolationPolicy{FilesystemReadOnly: true, CPUMillis: int(TypeScriptCPU.Milliseconds()), MemoryBytes: TypeScriptMemory, ProcessLimit: 512, WallTime: 2 * time.Second}
-	if operation == "functions.invoke" {
-		policy.WallTime = 12 * time.Second
-	}
-	script := filepath.Join(r.root, "scripts", "function-worker.mjs")
-	descriptor := filepath.Join(dir, "execution.json")
-	var worker *plugin.TypeScriptWorker
-	if r.capability.Profile == MacOSProfile {
-		worker, err = plugin.NewManifestMacOSTypeScriptWorker(filepath.Join(r.root, "scripts", "run-macos-typescript-worker.sh"), script, descriptor, root, req.ProjectID, manifest, policy)
-	} else {
-		worker, err = plugin.NewManifestBubblewrapTypeScriptWorker(filepath.Join(r.root, "scripts", "run-sandboxed-typescript-worker.sh"), script, descriptor, root, req.ProjectID, manifest, policy)
-	}
-	if err != nil {
-		return execution.Result{}, err
-	}
 	profile.SandboxPreparationNanos = time.Since(prepareStarted).Nanoseconds()
-	startupStarted := time.Now()
-	if err := worker.StartContext(ctx); err != nil {
-		return execution.Result{}, err
+	if !profile.Warm {
+		startupStarted := time.Now()
+		if err := worker.StartContext(ctx); err != nil { return execution.Result{},err }
+		profile.SandboxStartupNanos = time.Since(startupStarted).Nanoseconds()
+		profile.ProcessSpawnNanos,profile.RuntimeReadinessNanos = worker.StartupTiming()
 	}
-	profile.SandboxStartupNanos = time.Since(startupStarted).Nanoseconds()
-	profile.ProcessSpawnNanos, profile.RuntimeReadinessNanos = worker.StartupTiming()
-	defer func() {
+	defer func(){
 		stopStarted := time.Now()
 		_ = worker.Stop()
 		profile.SandboxStopNanos = time.Since(stopStarted).Nanoseconds()
-		if runErr == nil {
-			out.Usage = worker.ProcessUsage()
-		}
+		if runErr == nil { out.Usage = worker.ProcessUsage() }
 	}()
-	invocation := plugin.WorkerRequest{Protocol: 1, ProjectID: req.ProjectID, Project: &plugin.ProjectSnapshot{ID: req.ProjectID, Active: true}, PluginID: "functions", Version: manifest.Version, Operation: operation, Payload: req.Input, HostContext: &plugin.InvocationContext{InvocationID: req.ID, ProjectVerified: true, Auth: plugin.InvocationAuth{Actor: actor, Caller: actor, Permissions: []plugin.InvocationPermission{{Capability: operation, Operation: operation, Resource: req.Auth.Resource}}}}}
+	invocation := plugin.WorkerRequest{Protocol: 1, ProjectID: req.ProjectID, Project: &plugin.ProjectSnapshot{ID: req.ProjectID, Active: true}, PluginID: "functions", Version: req.Artifact.Version, Operation: operation, Payload: req.Input, HostContext: &plugin.InvocationContext{InvocationID: req.ID, ProjectVerified: true, Auth: plugin.InvocationAuth{Actor: actor, Caller: actor, Permissions: []plugin.InvocationPermission{{Capability: operation, Operation: operation, Resource: req.Auth.Resource}}}}}
 	var result plugin.WorkerResponse
 	invokeStarted := time.Now()
 	if operation == "functions.invoke" {

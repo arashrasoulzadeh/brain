@@ -19,6 +19,7 @@ func (h *FunctionStageHistograms) observe(p execution.FunctionProfile, runtimeSt
 	stages := append(p.Stages(), execution.FunctionStage{Name:"process spawn",Nanos:p.ProcessSpawnNanos}, execution.FunctionStage{Name:"runtime readiness",Nanos:p.RuntimeReadinessNanos})
 	stages = append(stages, runtimeStages...)
 	for _, stage := range stages {
+		if p.Warm && (stage.Name == "sandbox startup" || stage.Name == "process spawn" || stage.Name == "runtime readiness" || stage.Name == "node initialization" || stage.Name == "descriptor loading" || stage.Name == "source loading" || stage.Name == "SDK helper loading") { continue }
 		var v *FunctionStageHistogram
 		for i := range h {
 			if h[i].Name == stage.Name || h[i].Name == "" { v = &h[i]; break }

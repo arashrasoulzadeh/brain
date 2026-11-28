@@ -633,7 +633,11 @@ process.stdout.write(JSON.stringify({result:result??null,timings:{compile_ms:com
 		for _, stage := range profile.Stages() {
 			steps = append(steps, FunctionLogStep{Name: stage.Name, Status: "success", DurationMs: stage.Nanos / 1e6, DurationNanos: stage.Nanos, Parent: "sandbox execution", Reason: "measured on the Neuron"})
 		}
+		if profile.Warm {
+			steps = append(steps, FunctionLogStep{Name: "warm sandbox hit", Status: "success", Parent: "sandbox execution", Reason: "single-use sandbox prepared before this request"})
+		}
 		for _, stage := range execution.FunctionRuntimeStages(output) {
+			if profile.Warm && stage.Name != "VM setup" { continue }
 			parent := "runtime readiness"
 			if stage.Name == "VM setup" { parent = "sandbox invocation" }
 			steps = append(steps, FunctionLogStep{Name: stage.Name, Status: "success", DurationMs: stage.Nanos / 1e6, DurationNanos: stage.Nanos, Parent: parent, Reason: "measured inside the function worker"})
