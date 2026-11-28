@@ -115,6 +115,39 @@ func TestPostgresNativeRecords(t *testing.T) {
 	if !ok {
 		t.Fatal("stable ID missing")
 	}
+	if err := database.ApplyTableDefinition(ctx, admin, alpha, database.TableDefinition{
+		Name: "item_details",
+		Columns: []database.ColumnDefinition{
+			{Name: "item_id", Type: "uuid"},
+			{Name: "code", Type: "string"},
+		},
+		Indexes: []database.IndexDefinition{
+			{Name: "item_details_item_code_idx", Columns: []string{"item_id", "code"}},
+		},
+		UniqueConstraints: []database.UniqueDefinition{
+			{Name: "item_details_code_key", Columns: []string{"code"}},
+		},
+		ForeignKeys: []database.ForeignKeyDefinition{
+			{Name: "item_details_item_fk", Columns: []string{"item_id"}, ReferenceTable: "items", ReferenceColumns: []string{"id"}},
+		},
+	}); err != nil {
+		t.Fatalf("create indexed relationship: %v", err)
+	}
+	detail := fmt.Sprintf(`{"table":"item_details","fields":{"item_id":%q,"code":"unique"},"idempotency_key":"detail-1"}`, id)
+	if _, err := run(alpha, actor, "records.insert", detail, allow); err != nil {
+		t.Fatalf("valid foreign key rejected: %v", err)
+	}
+	duplicate := fmt.Sprintf(`{"table":"item_details","fields":{"item_id":%q,"code":"unique"},"idempotency_key":"detail-2"}`, id)
+	if _, err := run(alpha, actor, "records.insert", duplicate, allow); err == nil {
+		t.Fatal("native unique constraint accepted duplicate")
+	}
+	if _, err := run(alpha, actor, "records.insert", `{"table":"item_details","fields":{"item_id":"00000000-0000-4000-8000-000000000099","code":"orphan"},"idempotency_key":"detail-3"}`, allow); err == nil {
+		t.Fatal("native foreign key accepted an orphan")
+	}
+	parentDelete := fmt.Sprintf(`{"table":"items","id":%q,"version":"1","idempotency_key":"parent-delete"}`, id)
+	if _, err := run(alpha, actor, "records.delete", parentDelete, allow); err == nil {
+		t.Fatal("foreign key allowed deleting referenced parent")
+	}
 	replay, err := run(alpha, actor, "records.insert", payload, allow)
 	if err != nil || !reflect.DeepEqual(first, replay) {
 		t.Fatalf("retry was not stable: %#v %v", replay, err)
