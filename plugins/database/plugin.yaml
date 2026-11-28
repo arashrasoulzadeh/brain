@@ -81,6 +81,30 @@ routes:
     helper: sdk.context
     capability: database.records.delete
     resource_field: table
+  - operation: database.records.bulk_insert
+    method: POST
+    path: /records/bulk-insert
+    auth: operator
+    function: prepare
+    helper: sdk.context
+    capability: database.records.insert
+    resource_field: table
+  - operation: database.records.bulk_update
+    method: POST
+    path: /records/bulk-update
+    auth: operator
+    function: prepare
+    helper: sdk.context
+    capability: database.records.update
+    resource_field: table
+  - operation: database.records.bulk_delete
+    method: POST
+    path: /records/bulk-delete
+    auth: operator
+    function: prepare
+    helper: sdk.context
+    capability: database.records.delete
+    resource_field: table
   - operation: database.changes.list
     method: POST
     path: /changes/list
@@ -196,6 +220,42 @@ admin:
               required: true
             - name: version
               type: string
+              required: true
+            - name: idempotency_key
+              type: string
+              required: true
+        - title: Bulk insert records
+          operation: database.records.bulk_insert
+          fields:
+            - name: table
+              type: string
+              required: true
+            - name: rows
+              type: json
+              required: true
+            - name: idempotency_key
+              type: string
+              required: true
+        - title: Bulk update records
+          operation: database.records.bulk_update
+          fields:
+            - name: table
+              type: string
+              required: true
+            - name: rows
+              type: json
+              required: true
+            - name: idempotency_key
+              type: string
+              required: true
+        - title: Bulk delete records
+          operation: database.records.bulk_delete
+          fields:
+            - name: table
+              type: string
+              required: true
+            - name: rows
+              type: json
               required: true
             - name: idempotency_key
               type: string
