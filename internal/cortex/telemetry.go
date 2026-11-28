@@ -63,7 +63,7 @@ func (t *executionTelemetry) finish(req execution.Request, a *assignment, result
 	}
 	if outcome == "succeeded" && req.Runtime.Kind == execution.UserFunctionRuntimeKind {
 		if profile, ok := execution.ReadFunctionProfile(result.Output); ok {
-			t.functionStages.observe(profile)
+			t.functionStages.observe(profile, execution.FunctionRuntimeStages(result.Output))
 		}
 	}
 	t.record(trace)
