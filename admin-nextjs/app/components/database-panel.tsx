@@ -73,14 +73,20 @@ export function DatabasePanel({ contribution }: { contribution: AdminContributio
     setBusy(true); setError(""); setPage(undefined); setSchema(undefined);
     setTable(name); setHistory(offsets); setSchemaHistory(columnOffsets);
     try {
+      const failures: string[] = [];
       if (has("tables.read")) {
-        const value = await call("tables.read", { table: name, offset: offsets[offsets.length - 1], limit: 25 }, controller.signal, true);
-        if (!controller.signal.aborted) setPage(rowPage(value, name));
+        try {
+          const value = await call("tables.read", { table: name, offset: offsets[offsets.length - 1], limit: 25 }, controller.signal, true);
+          if (!controller.signal.aborted) setPage(rowPage(value, name));
+        } catch (reason) { failures.push("Rows: " + String(reason)); }
       }
       if (has("tables.schema.profile")) {
-        const value = await call("tables.schema.profile", { table: name, offset: columnOffsets[columnOffsets.length - 1], limit: 25 }, controller.signal, true);
-        if (!controller.signal.aborted) setSchema(schemaPage(value, name));
+        try {
+          const value = await call("tables.schema.profile", { table: name, offset: columnOffsets[columnOffsets.length - 1], limit: 25 }, controller.signal, true);
+          if (!controller.signal.aborted) setSchema(schemaPage(value, name));
+        } catch (reason) { failures.push("Schema: " + String(reason)); }
       }
+      if (!controller.signal.aborted && failures.length) setError(failures.join(" · "));
     } catch (reason) {
       if (!controller.signal.aborted) { setPage(undefined); setSchema(undefined); setError(String(reason)); }
     } finally {
@@ -159,7 +165,7 @@ export function DatabasePanel({ contribution }: { contribution: AdminContributio
     }
     if (!controller.signal.aborted && (changed || conflict)) {
       setEdit(undefined); setJSON("{}"); setRefresh(value => value + 1);
-      await load(name, changed && edit.operation === "tables.admin.create" ? [0] : history, schemaHistory);
+      await load(name, changed && edit.operation === "tables.admin.create" ? [0] : history, changed && edit.operation === "tables.admin.create" ? [0] : schemaHistory);
       if (conflict) setError("The table changed while you were editing. No change was applied. Review the refreshed data and select the row or column again.");
     }
   }
