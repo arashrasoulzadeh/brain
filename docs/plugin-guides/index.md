@@ -1,5 +1,7 @@
 # Plugin developer and administrator guides
 
+Choose a guide by capability below. For shared host boundaries, see the [manifest contract](../plugin-manifest.md), [HTTP reference](../http-api.md) and [SDK reference](../sdk-reference.md).
+
 Every registered manifest and the separate source-free example have dedicated usage, operating notes, example payloads and limitations. Use the generated reference for exact routes, versions, dependencies, grants, events, configuration and UI declarations.
 
 - [Access Management](access-management.md) — Durable authorization rules.

@@ -1,5 +1,7 @@
 # HTTP API reference
 
+Start with the [developer quickstart](developers.md#quickstart) to run the local host. For plugin-defined HTTP contracts, use the [manifest guide](plugin-manifest.md); for user-defined endpoints, use the [function runtime](functions-runtime.md).
+
 This is the HTTP surface mounted by the current application in [app.go](../internal/app/app.go), not a speculative client gateway. Plugin operations are declared separately in their manifests. The global Next.js admin UI lives under `/_system/ui`; project pages live under `/{project}/ui/...` and their API calls use `/{project}/admin/...`. No legacy root aliases exist.
 
 ## Endpoints

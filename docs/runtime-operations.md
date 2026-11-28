@@ -2,7 +2,7 @@
 
 ## Start the current host
 
-Use Go as pinned in [go.mod](../go.mod), Node 20.15+ with the supported WASM trap-handler flag, npm and Make. Run `make setup`, then `make dev server` and `make dev admin` in separate terminals. Development defaults are loopback server port 18082 and admin port 3000. Never use local credentials or bind local development publicly.
+Use Go as pinned in [go.mod](../go.mod), Node 20.15+ with the supported WASM trap-handler flag, npm and Make. Run `make setup`, then `make dev` for the managed host, admin and four local Neurons. Alternatively use `make dev server` and `make dev admin` in separate terminals. See the [developer guide](developers.md#quickstart) for worker configuration and development reload behavior. Development defaults are loopback server port 18082 and admin port 3000. Never use local credentials or bind local development publicly.
 
 | Setting | Scope | Meaning |
 | --- | --- | --- |

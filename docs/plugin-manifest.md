@@ -1,5 +1,7 @@
 # HTTP routes in plugin.yaml
 
+A manifest is the contract between the host and a plugin. Read the [SDK reference](sdk-reference.md) for shared helpers and the [HTTP API](http-api.md) for host routes; choose a concrete example in the [plugin guides](plugin-guides/index.md).
+
 The Go host owns one HTTP router. Every production plugin route is declared in the same manifest as the plugin's operations, function bindings, capability grants, dependency versions and worker entrypoint. A plugin never registers its own root routes or constructs an absolute project prefix.
 
 ```yaml

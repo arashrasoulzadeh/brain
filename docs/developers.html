@@ -1,40 +1,6 @@
 <!doctype html>
-<html lang="en">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Developers · Brain</title><link rel="stylesheet" href="site.css"></head>
-<body><header class="topbar"><div class="shell nav"><a class="brand" href="index.html">Brain / docs</a><nav class="nav-links"><a href="developers.html">Developers</a><a href="admins.html">Admins</a><a href="plugin-communication.md">Architecture</a></nav></div></header><main class="shell">
-<section class="hero"><div class="eyebrow">Developer guide</div><h1>Make one small, verified change at a time.</h1><p class="lede">Every backend change follows failing test → smallest implementation → focused verification → commit and push.</p></section>
-<section id="quickstart"><h2>Quickstart</h2><pre><code># no Docker required for ordinary local work
-GOCACHE=/tmp/brain-go-cache go test ./...
-go vet ./...
-npm run lint:ts
-npm run typecheck
-npm run test:ts</code></pre><p class="muted">Use Docker or Compose only for an explicit PostgreSQL/release integration check. Document the command before running it.</p></section>
-<section><h2>Plugin shape</h2><div class="split"><div><h3>Required boundary</h3><pre><code>plugins/&lt;plugin-id&gt;/
-  index.ts
-  plugin.yaml</code></pre></div><div><h3>Manifest owns policy</h3><p>Declare title, description, version, routes, functions, capabilities, source files, imports, and plugin dependencies in <code>plugin.yaml</code>. The host rejects undeclared operations and imports.</p></div></div></section>
-<section><h2>Minimal plugin example</h2><pre><code># plugins/notes/plugin.yaml
-id: notes
-version: 1.0.0
-host_api: 1
-entrypoint: index.ts
-source_files:
-  - index.ts
-imports:
-  - ../sdk-typescript/src/index.js
-capabilities:
-  - notes.read
-routes:
-  - operation: notes.list
-    function: listNotes
-    capability: notes.read</code></pre><pre><code>// plugins/notes/index.ts
-import { createHostHandler } from "../sdk-typescript/src/index.js";
-
-export const listNotes = createHostHandler("notes.list");</code></pre></section>
-<section><h2>Execution flow</h2><pre><code>1. Load and validate plugin.yaml
-2. Verify source_files, imports, and dependencies
-3. Register version and readiness state
-4. Install for a project and grant declared capabilities
-5. Host authenticates project context and issues scoped invocation
-6. Worker executes the declared route
-7. Commit rechecks lifecycle, grant, version, and single-use credential</code></pre></section>
-<section><h2>Contribution checklist</h2><ol><li>Read <code>AGENTS.md</code> and the active phase guide.</li><li>Decompose affected plugin code before adding behavior.</li><li>Write one focused failing test under <code>tests/</code>.</li><li>Implement the smallest passing change.</li><li>Run focused, package, race, lint, and full checks.</li><li>Update the roadmap checkbox only after verification.</li><li>Update developer/admin docs and newest-first changelog.</li><li>Commit one focused checkbox and push it.</li></ol></section></main><footer><div class="shell"><a href="index.html">← Documentation home</a> · <a href="../roadmap_backend.md">Backend roadmap</a></div></footer></body></html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="description" content="Start Brain locally, integrate project-scoped clients and build versioned TypeScript plugins."><title>Developers · Brain</title><link rel="canonical" href="https://meetarash.ir/brain/developers.html"><link rel="icon" href="assets/brain.svg"><link rel="stylesheet" href="site.css"></head>
+<body><a class="skip" href="#main">Skip to content</a><header class="topbar"><div class="shell nav"><a class="brand" href="index.html"><img src="assets/brain.svg" alt="">Brain</a><nav class="nav-links" aria-label="Primary"><a href="developers.html">Build</a><a href="admins.html">Operate</a><a href="phase-options.html">Project</a><a href="https://github.com/arashrasoulzadeh/brain">GitHub</a></nav></div></header>
+<main id="main" class="shell"><section class="hero"><p class="eyebrow">Build / local development</p><h1>From a local stack to a scoped application.</h1><p class="lede">Start Brain locally, integrate project-scoped clients and build versioned TypeScript plugins.</p><div class="actions"><a class="button primary" href="https://meetarash.ir/brain/developers.html">Full developer guide</a><a class="button" href="https://meetarash.ir/brain/sdk-reference.html">SDK reference</a></div></section><h2 id="quickstart">Quickstart</h2><pre><code>make setup
+make dev</code></pre><p>Open <a href="http://127.0.0.1:3000/_system/ui">the local control plane</a>. Development uses SQLite and does not require Docker.</p><div class="grid"><article class="card"><h3>HTTP API</h3><p>Use project-prefixed resources and host-authenticated identity.</p><a href="https://meetarash.ir/brain/http-api.html">Read API contract</a></article><article class="card"><h3>Plugins</h3><p>Declare routes, capabilities and imports in the manifest.</p><a href="https://meetarash.ir/brain/plugin-manifest.html">Manifest reference</a></article><article class="card"><h3>Functions</h3><p>Understand authoring, publication and invocation.</p><a href="https://meetarash.ir/brain/functions-runtime.html">Function guide</a></article></div></main>
+<footer><div class="shell">Brain · Local HTML preview · <a href="https://meetarash.ir/brain/">Published documentation</a></div></footer></body></html>

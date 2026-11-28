@@ -1,5 +1,7 @@
 # Browser and JavaScript client
 
+Before connecting a browser, start the [local development stack](developers.md#quickstart). The example below covers the SDK transport boundary, not a fully hosted end-user gateway.
+
 The [JavaScript client](../clients/javascript/src/client.ts) takes an application-supplied, generic `ClientTransport`. It is a transport contract, not a built-in browser gateway. The production Go HTTP server does not expose generic user RPC URLs; see [HTTP API](http-api.md).
 
 ```ts

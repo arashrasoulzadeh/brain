@@ -1,5 +1,7 @@
 # Restore runbook
 
+Use the [deployment runbook](deployment-runbook.md) for release coordination and [runtime operations](runtime-operations.md) for current storage and readiness behavior.
+
 This procedure describes the PostgreSQL/object-storage release recovery rehearsal. The currently wired application host instead uses SQLite and local function files; follow the [current runtime backup and restore guidance](runtime-operations.md#durable-data-and-restart) for those deployments. Do not restore a PostgreSQL backup expecting the SQLite application to read it. Restore PostgreSQL data and referenced object data as one recovery unit when exercising that release architecture.
 
 ## Preconditions

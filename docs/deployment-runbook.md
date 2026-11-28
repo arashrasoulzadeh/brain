@@ -1,5 +1,7 @@
 # Deployment runbook
 
+Before releasing, review [quality gates](quality.md) and [runtime operations](runtime-operations.md). The public documentation deployment is separate from application releases.
+
 This runbook is for an operator deploying a validated release with Compose. Do not run these steps against an unreviewed image or an unverified database backup.
 
 ## Preconditions

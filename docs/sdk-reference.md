@@ -1,5 +1,7 @@
 # TypeScript SDK reference
 
+Use this reference after reading the [plugin manifest contract](plugin-manifest.md) and [developer guide](developers.md). The published generated plugin contracts are authoritative for each manifest's declared operations.
+
 The trusted shared SDK lives in [plugins/sdk-typescript/src/index.ts](../plugins/sdk-typescript/src/index.ts). Import declared runtime dependencies from this boundary (or explicitly permitted helper modules). A local helper or request builder never grants authority to a plugin.
 
 | Area | Exported APIs | Contract |

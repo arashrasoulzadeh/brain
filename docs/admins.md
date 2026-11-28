@@ -1,5 +1,7 @@
 # Administrator guide
 
+Use this guide to operate the Brain control plane, manage installations and recover safely. Start with [runtime configuration](runtime-operations.md), consult the [admin page inventory](admin-pages/README.md), and follow the [deployment](deployment-runbook.md) and [restore](restore-runbook.md) runbooks for changes to live systems.
+
 ## Operating model
 
 The Go host owns transport, project isolation, configuration, lifecycle, permission brokering, storage primitives, and worker supervision. Product behavior belongs to replaceable TypeScript plugins.
