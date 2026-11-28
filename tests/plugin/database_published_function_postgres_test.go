@@ -1,0 +1,291 @@
+package plugin_test
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"net/url"
+	"os"
+	"testing"
+	"time"
+
+	brainadmin "brain/internal/admin"
+	"brain/internal/database"
+	"brain/internal/execution"
+	"brain/internal/operator"
+	"brain/internal/plugin"
+)
+
+type publishedDatabaseExecutor func(context.Context, execution.Request) (execution.Result, error)
+
+func (f publishedDatabaseExecutor) Execute(ctx context.Context, req execution.Request) (execution.Result, error) {
+	return f(ctx, req)
+}
+
+// Real PostgreSQL RLS and durable authorization with fixture worker replies.
+// The Synapse lease and native runtime boundaries have separate tests.
+func TestDatabasePublishedFunctionPostgres(t *testing.T) {
+	dsn := os.Getenv("BRAIN_TEST_POSTGRES_DSN")
+	if dsn == "" {
+		t.Skip("set BRAIN_TEST_POSTGRES_DSN to an isolated PostgreSQL integration database")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	cfg := database.PoolConfig{MaxOpen: 4, MaxIdle: 2, MaxLifetime: time.Minute, IdleTimeout: time.Minute}
+	admin, err := database.OpenPool(ctx, dsn, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer admin.Close()
+	var entropy [12]byte
+	if _, err := rand.Read(entropy[:]); err != nil {
+		t.Fatal(err)
+	}
+	suffix := hex.EncodeToString(entropy[:])
+	projectID, login := "function-"+suffix, "function_login_"+suffix
+	quotedLogin, _ := database.QuoteIdentifier(login)
+	ns, err := database.Names(projectID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	schema, _ := database.QuoteIdentifier(ns.Schema)
+	if _, err := admin.ExecContext(ctx, "CREATE ROLE "+quotedLogin+" LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD '"+suffix+"'"); err != nil {
+		t.Fatal("create isolated function runtime role failed")
+	}
+	defer func() {
+		cleanup, stop := context.WithTimeout(context.Background(), 10*time.Second)
+		defer stop()
+		if _, err := admin.ExecContext(cleanup, "DROP SCHEMA IF EXISTS "+schema+" CASCADE"); err != nil {
+			t.Error("function schema cleanup failed")
+		}
+		for _, name := range []string{ns.Runtime, ns.Writer, ns.Owner, login} {
+			role, _ := database.QuoteIdentifier(name)
+			if _, err := admin.ExecContext(cleanup, "DROP ROLE IF EXISTS "+role); err != nil {
+				t.Error("function role cleanup failed")
+			}
+		}
+	}()
+	if err := database.Provision(ctx, admin, projectID, login); err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"items", "public_items"} {
+		table := database.TableDefinition{Name: name, Columns: []database.ColumnDefinition{
+			{Name: "owner", Type: "string"}, {Name: "name", Type: "string"},
+		}}
+		if err := database.ApplyTableDefinition(ctx, admin, projectID, table); err != nil {
+			t.Fatal(err)
+		}
+		review, err := database.ReviewSchema(ctx, admin, projectID, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		policy := database.ReadExposure{Mode: "public", ReadColumns: []string{"id", "name"}}
+		if name == "items" {
+			policy = database.ReadExposure{Mode: "owner", OwnerColumn: "owner", ReadColumns: []string{"id", database.VersionColumn, "name"},
+				Writes: &database.OwnerWriteExposure{AllowInsert: true, InsertColumns: []string{"name"}, UpdateColumns: []string{"name"}, AllowDelete: true}}
+		}
+		if _, err := database.ApplyMigration(ctx, admin, projectID, database.MigrationDefinition{ID: name + "-policy", Version: 1, Table: name, ExpectedFingerprint: review.Fingerprint, ReadExposure: &policy}, "apply"); err != nil {
+			t.Fatal(err)
+		}
+		quoted, _ := database.QuoteIdentifier(name)
+		if _, err := admin.ExecContext(ctx, "INSERT INTO "+schema+"."+quoted+" (owner,name) VALUES ($1,$2)", projectID+":bob", "fixture"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	runtimeURL, err := url.Parse(dsn)
+	if err != nil || runtimeURL.Host == "" {
+		t.Fatal("integration DSN must be a PostgreSQL URL")
+	}
+	runtimeURL.User = url.UserPassword(login, suffix)
+	pool, err := database.OpenPool(ctx, runtimeURL.String(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	store, err := database.NewStore(pool, 5*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	m, err := plugin.LoadManifest("../../plugins/database/plugin.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	auth, err := plugin.LoadManifest("../../plugins/auth/plugin.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	functions, err := plugin.LoadManifest("../../plugins/functions/plugin.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, storage := accessRegistry(t, m, auth, functions)
+	seedVerifiedSession(t, storage, projectID)
+	installAccessTestPlugin(t, r, projectID, accessManifest(t), &contractWorker{ready: true})
+	installAccessTestPlugin(t, r, projectID, auth, &storageCommitWorker{handle: func(req plugin.WorkerRequest) plugin.WorkerResponse {
+		payload, _ := json.Marshal(map[string]string{"userId": projectID + ":alice"})
+		return plugin.WorkerResponse{Protocol: req.Protocol, Success: true, Payload: payload}
+	}})
+	identity, _ := auth.Route("auth.identity")
+	createAccessRule(t, r, projectID, "auth-host", "host", auth, identity, "", true)
+	if err := r.BindRelationalStorage(store); err != nil {
+		t.Fatal(err)
+	}
+	installAccessTestPlugin(t, r, projectID, m, &storageCommitWorker{handle: func(req plugin.WorkerRequest) plugin.WorkerResponse {
+		var input struct{ Table string }
+		if err := json.Unmarshal(req.Payload, &input); err != nil {
+			t.Fatal(err)
+		}
+		payload, _ := json.Marshal(map[string]any{"approved": true, "operation": req.Operation, "table": input.Table})
+		return plugin.WorkerResponse{Protocol: req.Protocol, Success: true, Payload: payload}
+	}})
+	installAccessTestPlugin(t, r, projectID, functions, &contractWorker{ready: true})
+	principal := "user:" + projectID + ":alice"
+	for _, scope := range []struct{ operation, actor, table, rule string }{
+		{"database.published.public.list", "public", "public_items", "public-read"},
+		{"database.published.user.list", principal, "items", "owner-read"},
+		{"database.published.user.insert", principal, "items", "owner-insert"},
+	} {
+		route, exists := m.Route(scope.operation)
+		if !exists {
+			t.Fatal("missing route", scope.operation)
+		}
+		if err := r.GrantResource(projectID, m.ID, m.Version, route.Capability, scope.table); err != nil {
+			t.Fatal(err)
+		}
+		createAccessRule(t, r, projectID, scope.rule, scope.actor, m, route, scope.table, true)
+	}
+	publish, _ := functions.Route("functions.publish")
+	call, _ := functions.Route("functions.call")
+	createAccessRule(t, r, projectID, "function-publish", "operator:root", functions, publish, "sample", true)
+	createAccessRule(t, r, projectID, "public-function", "public", functions, call, "sample", true)
+	createAccessRule(t, r, projectID, "owner-function", principal, functions, call, "sample", true)
+	if err := r.Configure(projectID, m.ID, m.Version, map[string]interface{}{"publishedReads": true, "publishedWrites": true, "functionWrites": true}); err != nil {
+		t.Fatal(err)
+	}
+
+	cwd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chdir(cwd); err != nil {
+			t.Error(err)
+		}
+	})
+	service := brainadmin.NewLifecycleService(nil, r)
+	catalog, err := execution.NewCatalog(16, 1<<20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	operation := "database.records.list"
+	payload := json.RawMessage(`{"table":"public_items"}`)
+	failAfterStage := false
+	var seen json.RawMessage
+	executor := publishedDatabaseExecutor(func(ctx context.Context, req execution.Request) (execution.Result, error) {
+		handler := execution.HostHandler(ctx)
+		if handler == nil || req.ProjectID != projectID || req.Auth.OriginalCaller != req.Auth.Caller {
+			t.Fatal("published host handler lost its original caller")
+		}
+		raw, err := handler(execution.WithParent(ctx, req), operation, payload)
+		if err != nil {
+			return execution.Result{}, err
+		}
+		seen = raw
+		if failAfterStage {
+			return execution.Result{ID: req.ID, WorkerID: "test", Status: execution.Failed, Error: &execution.Failure{Code: "function_error"}}, nil
+		}
+		output, _ := json.Marshal(map[string]json.RawMessage{"result": raw})
+		return execution.Result{ID: req.ID, WorkerID: "test", Status: execution.Succeeded, Output: output}, nil
+	})
+	if err := service.BindFunctionExecution(catalog, executor, execution.Runtime{Kind: execution.UserFunctionRuntimeKind, Profile: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	actor := operator.Actor{Kind: operator.ActorOperator, ID: "root"}
+	const source = "export const config = { method: 'GET' }; export default () => []"
+	permissions := []string{"database.published.read:public_items", "database.published.read:items", "database.published.insert:items"}
+	if _, err := service.CreateFunctionDraftWithSettings(actor, projectID, "sample", source, 1, false, permissions, "GET"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := service.PublishFunction(actor, projectID, "sample", "GET"); err != nil {
+		t.Fatal(err)
+	}
+	public := func() (map[string]any, error) {
+		return service.PublicInvokeFunctionContext(ctx, projectID, "sample", "GET", nil)
+	}
+	user := func() (map[string]any, error) {
+		return service.PublicInvokeFunctionWithSessionContext(ctx, projectID, "sample", "GET", nil, "valid-session")
+	}
+	assertRows := func(want int) {
+		t.Helper()
+		var result struct{ Rows []map[string]json.RawMessage }
+		if err := json.Unmarshal(seen, &result); err != nil || len(result.Rows) != want {
+			t.Fatalf("unexpected row count: want %d, got %d: %v", want, len(result.Rows), err)
+		}
+		for _, row := range result.Rows {
+			if _, leaked := row["owner"]; leaked {
+				t.Fatal("hidden owner leaked")
+			}
+		}
+	}
+	if _, err := public(); err != nil {
+		t.Fatal(err)
+	}
+	assertRows(1)
+	payload = json.RawMessage(`{"table":"items"}`)
+	if _, err := public(); err == nil {
+		t.Fatal("anonymous caller read owner table")
+	}
+	if _, err := user(); err != nil {
+		t.Fatal(err)
+	}
+	assertRows(0)
+	operation, payload = "database.records.insert", json.RawMessage(`{"table":"items","fields":{"name":"owned"},"idempotency_key":"one"}`)
+	if _, err := public(); err == nil {
+		t.Fatal("anonymous mutation admitted")
+	}
+	failAfterStage = true
+	if _, err := user(); err == nil {
+		t.Fatal("failed function committed a stage")
+	}
+	failAfterStage = false
+	operation, payload = "database.records.list", json.RawMessage(`{"table":"items"}`)
+	if _, err := user(); err != nil {
+		t.Fatal(err)
+	}
+	assertRows(0)
+	operation, payload = "database.records.insert", json.RawMessage(`{"table":"items","fields":{"name":"owned"},"idempotency_key":"one"}`)
+	result, err := user()
+	if err != nil || result["database_transaction"] == nil {
+		t.Fatalf("missing mutation receipt: %v", err)
+	}
+	if _, err := user(); err != nil {
+		t.Fatal(err)
+	}
+	operation, payload = "database.records.list", json.RawMessage(`{"table":"items"}`)
+	if _, err := user(); err != nil {
+		t.Fatal(err)
+	}
+	assertRows(1)
+	if err := service.UpdateFunctionPermissions(actor, projectID, "sample", nil, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := user(); err == nil {
+		t.Fatal("revoked published permission admitted")
+	}
+	digest := sha256.Sum256([]byte("valid-session"))
+	if err := storage.PutState(projectID, "auth.sessions", hex.EncodeToString(digest[:]), map[string]any{"projectId": projectID, "username": "alice", "expiresAt": int64(1)}); err != nil {
+		t.Fatal(err)
+	}
+	if err := service.UpdateFunctionPermissions(actor, projectID, "sample", permissions, true); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := user(); err == nil {
+		t.Fatal("expired session admitted")
+	}
+}
