@@ -3,6 +3,20 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `a2b39461` — 2026-11-28 22:47:44 +0330 — Merge pull request #72 from arashrasoulzadeh/fix-local-plugin-reload
+  Files: 
+- `264adc48` — 2026-11-28 22:46:55 +0330 — Exercise actual native dev restart with a stale shared artifact pin
+  Files: tests/development/test_dev_neurons.py
+- `f799d27f` — 2026-11-28 22:45:54 +0330 — Document safe opt-in local plugin reload and immutable release boundaries
+  Files: docs/developers.md
+- `a6d99b8f` — 2026-11-28 22:45:41 +0330 — Gate checkout plugin reload behind explicit managed loopback development mode
+  Files: cmd/brain/dev_neurons.go,cmd/brain/main.go cmd/brain/production_neurons.go
+- `817e27f8` — 2026-11-28 22:45:27 +0330 — Keep shared checkout pins generation-local only in explicit development mode
+  Files: internal/plugin/artifact_pins.go
+- `86951be4` — 2026-11-28 22:45:16 +0330 — Test checkout-only artifact reload across generations without replacing durable pins
+  Files: tests/plugin/artifact_pins_test.go
+- `86e7f743` — 2026-11-28 19:11:12 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `f331790b` — 2026-11-28 22:40:44 +0330 — Merge pull request #70 from arashrasoulzadeh/database-production-verification
   Files: 
 - `cc0d90e9` — 2026-11-28 22:33:42 +0330 — Record PR 69 verification failures and expanded database CI gate
@@ -89,17 +103,3 @@ Automatically generated from commits on main.
   Files: clients/javascript/src/client.ts,clients/javascript/src/database.ts clients/javascript/src/index.ts,docs/database-redesign.md tests/client/database-client.test.ts
 - `88c5a2bf` — 2026-11-28 20:44:45 +0330 — feat(database): expose reviewed reads through existing function bridge and test batch permissions
   Files: docs/database-redesign.md,internal/plugin/function_read.go internal/plugin/registry_storage.go,internal/plugin/registry_workers.go plugins/database/plugin.yaml,tests/plugin/database_broker_test.go
-- `54b1a898` — 2026-11-28 20:43:47 +0330 — feat(database): execute mixed transactions with per-operation broker checks
-  Files: docs/database-redesign.md,internal/database/batch.go internal/database/command.go,internal/plugin/relational_storage.go plugins/database/index.ts,plugins/database/plugin.yaml plugins/sdk-typescript/src/manifest-operations.generated.d.ts,tests/database/batch_test.go tests/database/plugin.test.ts,tests/database/postgres_test.go
-- `9e36a2d4` — 2026-11-28 20:40:29 +0330 — test(database): cover resumable imports and isolate incomplete targets
-  Files: docs/database-redesign.md,internal/database/import.go internal/database/import_resumable.go,internal/plugin/relational_storage.go tests/database/postgres_test.go
-- `3a057b50` — 2026-11-28 20:39:50 +0330 — feat(database): implement resumable offline SQLite import with durable checkpoints
-  Files: cmd/brain/database.go,cmd/brain/database_import_resumable.go docs/database-redesign.md,internal/database/catalog.go internal/database/import_checkpoint.go,internal/database/import_resumable.go internal/database/legacy_mapping.go,internal/database/legacy_source.go internal/database/legacy_stream.go,internal/database/provision.go tests/database/legacy_stream_test.go
-- `cc9c86b6` — 2026-11-28 20:37:01 +0330 — fix(database): keep delivery dormant until consumers are ready and expose schema drift status
-  Files: docs/database-redesign.md,internal/database/migration.go internal/database/outbox_schema.go,tests/database/postgres_test.go
-- `ae1e85ee` — 2026-11-28 20:36:15 +0330 — feat(database): add durable outbox leases retries dead letters and capacity backpressure
-  Files: docs/database-redesign.md,internal/database/journal.go internal/database/outbox.go,internal/database/outbox_schema.go internal/database/provision.go,tests/database/postgres_test.go
-- `7b154d9d` — 2026-11-28 20:34:20 +0330 — feat(database): add guided versioned migrations and fail-closed schema fingerprints
-  Files: cmd/brain/database.go,cmd/brain/database_migration.go docs/database-redesign.md,internal/database/catalog.go internal/database/fingerprint.go,internal/database/migration.go internal/database/migration_plan.go,internal/database/provision.go internal/database/transaction.go,tests/database/migration_test.go tests/database/postgres_test.go
-- `effa500f` — 2026-11-28 20:32:00 +0330 — feat(database): add version-checked native upsert with explicit operator grant
-  Files: docs/database-redesign.md,internal/database/command.go internal/database/mutation.go,plugins/database/plugin.yaml plugins/sdk-typescript/src/manifest-operations.generated.d.ts,tests/database/mutation_test.go tests/database/plugin.test.ts,tests/database/postgres_test.go
