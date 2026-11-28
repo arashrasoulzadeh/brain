@@ -392,8 +392,19 @@ func TestPostgresNativeRecords(t *testing.T) {
 			t.Fatalf("safe role restoration failed: %v", err)
 		}
 	}
-	// The separate writer cannot turn a custom session setting into an
-	// operator credential or assume the API role.
+	// Configuration drift after admission must reject the transaction too.
+	err = store.WithinProject(project.WithCaller(ctx, alpha, actor), true, func(ctx context.Context, tx *sql.Tx, _ database.Namespace) error {
+		_, err := admin.ExecContext(ctx, "GRANT CREATE ON SCHEMA "+projectSchema+" TO "+apiRole)
+		return err
+	}, allow)
+	if _, revokeErr := admin.ExecContext(ctx, "REVOKE CREATE ON SCHEMA "+projectSchema+" FROM "+apiRole); revokeErr != nil {
+		t.Fatal(revokeErr)
+	}
+	if !errors.Is(err, database.ErrUnsafeRole) {
+		t.Fatalf("role drift after admission did not fail commit: %v", err)
+	}
+	// The reserved writer has no table access, even if it supplies an
+	// operator-looking custom session setting.
 	writerTx, err := admin.BeginTx(ctx, nil)
 	if err != nil {
 		t.Fatal(err)
