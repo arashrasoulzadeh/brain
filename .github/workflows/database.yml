@@ -89,18 +89,7 @@ jobs:
             -e 'BRAIN_TEST_POSTGRES_DSN=postgres://postgres:integration-fixture@127.0.0.1:5432/postgres?sslmode=disable' \
             -v "$RUNNER_TEMP/database-runtime.test:/tmp/database-runtime.test:ro" \
             -w /workspace/tests/plugin --entrypoint /tmp/database-runtime.test \
-            brain:database-runtime-fixture -test.v -test.count=1 -test.run '^TestDatabasePublishedFunctionRuntime    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - run: npm ci
-      - run: npm run lint:ts
-      - run: npm run typecheck
-      - run: npm run test:ts
-
+            brain:database-runtime-fixture -test.v -test.count=1 -test.run '^TestDatabasePublishedFunctionRuntime$'
   typescript:
     runs-on: ubuntu-latest
     steps:
