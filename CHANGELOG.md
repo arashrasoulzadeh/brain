@@ -3,6 +3,36 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `10c02f01` — 2026-11-28 19:51:29 +0330 — Merge pull request #67 from arashrasoulzadeh/database-redesign
+  Files: 
+- `9ca675cc` — 2026-11-28 19:51:25 +0330 — Fix database integration test gofmt spacing
+  Files: tests/database/postgres_test.go
+- `f05553cf` — 2026-11-28 16:47:47 +0330 — Add bounded, repeatable legacy SQLite snapshot import (unverified)
+  Files: cmd/brain/database.go,cmd/brain/database_import.go docs/database-redesign.md,internal/database/import.go tests/database/import_test.go,tests/database/postgres_test.go
+- `3322ff6e` — 2026-11-28 16:46:32 +0330 — Add native PostgreSQL integration gate and database rollout documentation
+  Files: .github/workflows/database.yml,cmd/brain/main.go docs/admins.md,docs/database-redesign.md docs/developers.md,roadmap_backend.md tests/database/postgres_test.go
+- `e245098d` — 2026-11-28 16:45:08 +0330 — Wire explicit PostgreSQL startup and trusted schema provisioning CLI (unverified)
+  Files: cmd/brain/database.go,cmd/brain/main.go internal/app/app.go,internal/database/catalog.go internal/database/command.go,internal/plugin/relational_storage.go plugins/database/plugin.yaml,plugins/sdk-typescript/src/manifest-operations.generated.d.ts tests/database/scope_test.go
+- `d7c90cee` — 2026-11-28 16:44:00 +0330 — Add operator-only database plugin and broker-bound relational adapter (unverified)
+  Files: docs/plugin-guides/database.md,internal/plugin/legacy_table_admin.go internal/plugin/relational_storage.go,plugins/README.md plugins/database/index.ts,plugins/database/plugin.yaml plugins/sdk-typescript/src/manifest-operations.generated.d.ts,tests/database/plugin.test.ts
+- `5907cbb9` — 2026-11-28 16:43:22 +0330 — Add bounded relational commands with native queries and retry execution (unverified)
+  Files: internal/database/command.go,tests/database/command_test.go
+- `c3bfa170` — 2026-11-28 16:42:40 +0330 — Add transactional idempotency and native change outbox primitives (unverified)
+  Files: internal/database/catalog.go,internal/database/journal.go internal/database/provision.go,internal/database/schema.go
+- `d518f77c` — 2026-11-28 16:41:53 +0330 — Add native catalog inspection and lossless bounded SQL results (unverified)
+  Files: internal/database/catalog.go,internal/database/result.go internal/database/value.go,tests/database/value_test.go
+- `9538cc24` — 2026-11-28 16:41:11 +0330 — Add native managed table definitions and isolated namespace provisioning (unverified)
+  Files: internal/database/provision.go,internal/database/schema.go tests/database/schema_test.go
+- `55875eca` — 2026-11-28 16:40:26 +0330 — Add parameterized inserts and optimistic record mutations (unverified)
+  Files: internal/database/mutation.go,tests/database/mutation_test.go
+- `23683932` — 2026-11-28 16:39:20 +0330 — Vendor pinned PostgreSQL driver and bounded host pool (unverified)
+  Files: go.mod,go.sum internal/database/pool.go,vendor/github.com/lib/pq/LICENSE vendor/github.com/lib/pq/README.md,vendor/github.com/lib/pq/array.go vendor/github.com/lib/pq/as.go,vendor/github.com/lib/pq/as_go126.go vendor/github.com/lib/pq/buf.go,vendor/github.com/lib/pq/conn.go vendor/github.com/lib/pq/conn_go18.go,vendor/github.com/lib/pq/connector.go vendor/github.com/lib/pq/copy.go,vendor/github.com/lib/pq/deprecated.go vendor/github.com/lib/pq/doc.go,vendor/github.com/lib/pq/encode.go vendor/github.com/lib/pq/error.go,vendor/github.com/lib/pq/internal/pgpass/pgpass.go vendor/github.com/lib/pq/internal/pgservice/pgservice.go,vendor/github.com/lib/pq/internal/pqsql/copy.go vendor/github.com/lib/pq/internal/pqtime/loc.go,vendor/github.com/lib/pq/internal/pqtime/pqtime.go vendor/github.com/lib/pq/internal/pqutil/path.go,vendor/github.com/lib/pq/internal/pqutil/perm.go vendor/github.com/lib/pq/internal/pqutil/perm_unsupported.go,vendor/github.com/lib/pq/internal/pqutil/pqutil.go vendor/github.com/lib/pq/internal/pqutil/user_other.go,vendor/github.com/lib/pq/internal/pqutil/user_posix.go vendor/github.com/lib/pq/internal/pqutil/user_windows.go,vendor/github.com/lib/pq/internal/proto/proto.go vendor/github.com/lib/pq/internal/proto/sz_32.go,vendor/github.com/lib/pq/internal/proto/sz_64.go vendor/github.com/lib/pq/krb.go,vendor/github.com/lib/pq/notice.go vendor/github.com/lib/pq/notify.go,vendor/github.com/lib/pq/oid/doc.go vendor/github.com/lib/pq/oid/types.go,vendor/github.com/lib/pq/pqerror/codes.go vendor/github.com/lib/pq/pqerror/pqerror.go,vendor/github.com/lib/pq/quote.go vendor/github.com/lib/pq/rows.go,vendor/github.com/lib/pq/scram/scram.go vendor/github.com/lib/pq/ssl.go,vendor/github.com/lib/pq/stmt.go vendor/modules.txt
+- `b172ecf4` — 2026-11-28 16:36:53 +0330 — Add bounded parameterized relational select builder (unverified)
+  Files: internal/database/query.go,internal/database/value.go tests/database/query_test.go
+- `b8c8f162` — 2026-11-28 16:36:31 +0330 — Add scoped PostgreSQL transaction primitives and boundary tests (unverified)
+  Files: internal/database/scope.go,internal/database/transaction.go tests/database/scope_test.go
+- `14065c09` — 2026-11-28 13:04:50 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `19317bed` — 2026-11-28 16:34:34 +0330 — Cover concurrent table appends and exact numeric persistence
   Files: admin-nextjs/app/components/database-panel.tsx,internal/plugin/legacy_table_admin_test.go
 - `728103e9` — 2026-11-28 13:04:23 +0000 — docs: update changelog [skip ci]
@@ -73,33 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `d481e6ff` — 2026-11-28 16:10:28 +0330 — Measure Node initialization, descriptor loading and VM setup
   Files: scripts/function-worker.mjs
-- `3f115dcb` — 2026-11-28 16:09:44 +0330 — Display hierarchical function latency with fractional milliseconds
-  Files: admin-nextjs/app/functions/[name]/view.tsx
-- `579ea3fb` — 2026-11-28 16:09:37 +0330 — Add hierarchical latency rows and fractional millisecond helpers
-  Files: admin-nextjs/app/lib/function-inspection.ts
-- `c9761434` — 2026-11-28 16:09:30 +0330 — Expose cumulative lifecycle histograms through authenticated Prometheus endpoint
-  Files: internal/app/neuron_metrics.go
-- `cddeb7b9` — 2026-11-28 16:09:27 +0330 — Expose cumulative lifecycle histograms through authenticated Prometheus endpoint
-  Files: internal/cortex/scheduler.go
-- `385300ad` — 2026-11-28 12:39:05 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `6b457b5f` — 2026-11-28 16:08:08 +0330 — Add bounded cumulative function lifecycle histograms
-  Files: internal/cortex/function_histograms.go
-- `d99990f8` — 2026-11-28 16:08:01 +0330 — Collect successful function lifecycle timing histograms
-  Files: internal/cortex/telemetry.go
-- `3afe03b0` — 2026-11-28 12:37:27 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `ced6b1e6` — 2026-11-28 16:05:15 +0330 — Skip unnecessary tsx loader for isolated JavaScript function worker
-  Files: scripts/run-sandboxed-typescript-worker.sh
-- `f1c0c78a` — 2026-11-28 16:05:12 +0330 — Skip unnecessary tsx loader for isolated JavaScript function worker
-  Files: scripts/run-macos-typescript-worker.sh
-- `663d29ed` — 2026-11-28 12:33:01 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `8646f062` — 2026-11-28 16:02:41 +0330 — Instrument function execution lifecycle timings (#66)
-  Files: internal/admin/functions.go,internal/execution/function_profile.go internal/neuron/engine.go,internal/neuron/function_runtime.go internal/plugin/typescript_worker.go
-- `868d30e4` — 2026-11-28 12:22:19 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `00ab96e7` — 2026-11-28 15:50:38 +0330 — Cover ten-Neuron rotation, operator pause and weighted load preference
-  Files: tests/cortex/scheduler_test.go
-- `996e5f05` — 2026-11-28 15:50:29 +0330 — Rotate equally loaded Neurons in Cortex placement
-  Files: internal/cortex/scheduler.go
