@@ -11,11 +11,14 @@ import (
 	"net/url"
 	"os"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
 	"brain/internal/database"
 	"brain/internal/project"
+
+	_ "modernc.org/sqlite"
 )
 
 func TestPostgresNativeRecords(t *testing.T) {
@@ -23,7 +26,7 @@ func TestPostgresNativeRecords(t *testing.T) {
 	if dsn == "" {
 		t.Skip("set BRAIN_TEST_POSTGRES_DSN to an isolated PostgreSQL integration database")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 180*time.Second)
 	defer cancel()
 	config := database.PoolConfig{MaxOpen: 4, MaxIdle: 2, MaxLifetime: time.Minute, IdleTimeout: time.Minute}
 	admin, err := database.OpenPool(ctx, dsn, config)
@@ -528,6 +531,76 @@ func TestPostgresNativeRecords(t *testing.T) {
 	}
 	if leases, err := store.ClaimChanges(project.WithCaller(ctx, beta, database.DeliveryPrincipal), 1, time.Minute, allow); err != nil || len(leases) != 0 {
 		t.Fatalf("dormant delivery emitted historical events: %#v %v", leases, err)
+	}
+	// A temporary SQLite snapshot tests interruption, durable resume, exact
+	// mapping, duplicate identities and source changes without production data.
+	legacySource, err := sql.Open("sqlite", t.TempDir()+"/legacy.sqlite")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer legacySource.Close()
+	if _, err := legacySource.ExecContext(ctx, "CREATE TABLE plugin_table_rows (project_id TEXT,table_name TEXT,rows_json TEXT,PRIMARY KEY(project_id,table_name))"); err != nil {
+		t.Fatal(err)
+	}
+	var legacyRows []string
+	for i := 0; i < 205; i++ {
+		legacyRows = append(legacyRows, fmt.Sprintf(`{"old_id":"legacy-%d","label":"value-%d","price":12345678901234567890.123456}`, i, i))
+	}
+	legacyJSON := "[" + strings.Join(legacyRows, ",") + "]"
+	if _, err := legacySource.ExecContext(ctx, "INSERT INTO plugin_table_rows VALUES(?,?,?),(?,?,?)", alpha, "legacy-items", legacyJSON, alpha, "duplicates", `[{"old_id":"same"},{"old_id":"same"}]`); err != nil {
+		t.Fatal(err)
+	}
+	page, err := database.LegacyInventory(ctx, legacySource, alpha, "", 1)
+	if err != nil || len(page.Tables) != 1 || page.Tables[0].Table != "duplicates" || page.Next != "duplicates" {
+		t.Fatalf("inventory: %#v %v", page, err)
+	}
+	targetDefinition := database.TableDefinition{Name: "imported", Columns: []database.ColumnDefinition{
+		{Name: "legacy_index", Type: "bigint"},
+		{Name: "legacy_payload", Type: "string"},
+		{Name: "legacy_sha256", Type: "string"},
+		{Name: "name", Type: "string", Nullable: true},
+		{Name: "amount", Type: "decimal", Nullable: true},
+	}, Indexes: []database.IndexDefinition{{Name: "imported_legacy_idx", Columns: []string{"legacy_index"}, Unique: true}}}
+	if err := database.ApplyTableDefinition(ctx, admin, alpha, targetDefinition); err != nil {
+		t.Fatal(err)
+	}
+	mapping := database.ImportMapping{IdentityMode: "field", IdentityField: "old_id", Fields: []database.ImportFieldMapping{{Source: "label", Target: "name"}, {Source: "price", Target: "amount"}}}
+	interrupted := errors.New("stop after checkpoint")
+	partial, err := database.ImportLegacyResumable(ctx, legacySource, store, alpha, "legacy-items", "imported", mapping, func(progress database.ImportProgress) error { return interrupted })
+	if !errors.Is(err, interrupted) || partial.NextIndex != 100 || partial.Verified {
+		t.Fatalf("checkpoint interruption: %#v %v", partial, err)
+	}
+	if _, err := run(alpha, actor, "records.list", `{"table":"imported"}`, allow); !errors.Is(err, database.ErrSchemaDrift) {
+		t.Fatalf("incomplete import exposed: %v", err)
+	}
+	verified, err := database.ImportLegacyResumable(ctx, legacySource, store, alpha, "legacy-items", "imported", mapping, nil)
+	if err != nil || !verified.Verified || verified.NextIndex != 205 {
+		t.Fatalf("resumable import: %#v %v", verified, err)
+	}
+	imported, err := run(alpha, actor, "records.list", `{"table":"imported","filters":[{"column":"legacy_index","operator":"eq","value":"204"}]}`, allow)
+	if err != nil || len(imported["rows"].([]interface{})) != 1 {
+		t.Fatalf("verified import not readable: %#v %v", imported, err)
+	}
+	importedRow := imported["rows"].([]interface{})[0].(map[string]interface{})
+	if importedRow["amount"] != "12345678901234567890.123456" || importedRow["name"] != "value-204" || importedRow["legacy_payload"] != legacyRows[204] {
+		t.Fatalf("lossy imported values: %#v", importedRow)
+	}
+	if repeated, err := database.ImportLegacyResumable(ctx, legacySource, store, alpha, "legacy-items", "imported", mapping, nil); err != nil || !repeated.Verified || repeated.NextIndex != 205 {
+		t.Fatalf("resumable import replay: %#v %v", repeated, err)
+	}
+	if _, err := legacySource.ExecContext(ctx, "UPDATE plugin_table_rows SET rows_json=? WHERE project_id=? AND table_name=?", legacyJSON+" ", alpha, "legacy-items"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.ImportLegacyResumable(ctx, legacySource, store, alpha, "legacy-items", "imported", mapping, nil); !errors.Is(err, database.ErrSnapshotConflict) {
+		t.Fatalf("changed source accepted: %v", err)
+	}
+	targetDefinition.Name = "duplicate_import"
+	targetDefinition.Indexes = nil
+	if err := database.ApplyTableDefinition(ctx, admin, alpha, targetDefinition); err != nil {
+		t.Fatal(err)
+	}
+	if duplicate, err := database.ImportLegacyResumable(ctx, legacySource, store, alpha, "duplicates", "duplicate_import", mapping, nil); err == nil || duplicate.Verified || duplicate.NextIndex != 0 {
+		t.Fatalf("duplicate source identity accepted: %#v %v", duplicate, err)
 	}
 	var current string
 	if err := runtimePool.QueryRowContext(ctx, "SELECT current_user").Scan(&current); err != nil || current != login {

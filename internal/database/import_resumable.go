@@ -100,7 +100,7 @@ func lockImportTable(ctx context.Context, tx *sql.Tx, ns Namespace, target strin
 		return Table{}, "", err
 	}
 	relation, _ := qualifiedRelation(ns, target)
-	if _, err := tx.ExecContext(ctx, "LOCK TABLE ONLY "+relation+" IN SHARE ROW EXCLUSIVE MODE"); err != nil {
+	if _, err := tx.ExecContext(ctx, "LOCK TABLE ONLY "+relation+" IN ACCESS EXCLUSIVE MODE"); err != nil {
 		return Table{}, "", err
 	}
 	if err := verifyFingerprint(ctx, tx, ns, target); err != nil {
@@ -236,21 +236,21 @@ func ImportLegacyResumable(ctx context.Context, source *sql.DB, store *Store, pr
 	if err := sourceTx.Rollback(); err != nil {
 		return progress, err
 	}
-	checkSource := func() error {
-		check, err := source.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
-		if err != nil {
-			return err
-		}
-		defer check.Rollback()
-		latest, err := openLegacyReader(ctx, check, projectID, sourceName)
-		if err != nil {
-			return err
-		}
-		actual, err := digestLegacySource(latest)
-		if err != nil || actual != digest || latest.size != expected.SourceBytes {
-			return ErrSnapshotConflict
-		}
-		return ctx.Err()
+	// Hash the latest SQLite snapshot outside the short PostgreSQL
+	// transaction deadline. Keep that read snapshot open through completion;
+	// operational maintenance must prevent concurrent source writers.
+	check, err := source.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		return progress, err
+	}
+	defer check.Rollback()
+	latest, err := openLegacyReader(ctx, check, projectID, sourceName)
+	if err != nil {
+		return progress, err
+	}
+	actual, err := digestLegacySource(latest)
+	if err != nil || actual != digest || latest.size != expected.SourceBytes {
+		return progress, ErrSnapshotConflict
 	}
 	err = store.WithinProject(importCtx, false, func(ctx context.Context, tx *sql.Tx, ns Namespace) error {
 		_, fingerprint, err := lockImportTable(ctx, tx, ns, targetName, mapping)
@@ -270,7 +270,7 @@ func ImportLegacyResumable(ctx context.Context, source *sql.DB, store *Store, pr
 			return updateImportProgress(ctx, tx, ns, current, total, true)
 		}
 		return nil
-	}, checkSource)
+	}, guard)
 	if err != nil {
 		return progress, err
 	}

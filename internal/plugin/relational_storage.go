@@ -54,7 +54,7 @@ func (p relationalStoragePlanner) prepareResponseWithObservations(request Worker
 		return request, nil, ErrStoredResourceMissing
 	}
 	actor := request.accessPrincipal
-	if !strings.HasPrefix(actor, "operator:") || !validAccessPrincipal(actor) || request.originalPrincipal() != actor || request.Project == nil || request.Project.ID != request.ProjectID || !request.Project.Active {
+	if !strings.HasPrefix(actor, "operator:") || actor == database.LegacyImportPrincipal || !validAccessPrincipal(actor) || request.originalPrincipal() != actor || request.Project == nil || request.Project.ID != request.ProjectID || !request.Project.Active {
 		return request, nil, ErrActorDenied
 	}
 	kind, ok := strings.CutPrefix(request.Operation, "database.")

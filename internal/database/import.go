@@ -68,6 +68,17 @@ func ImportSnapshot(ctx context.Context, tx *sql.Tx, namespace Namespace, projec
 	if err != nil {
 		return err
 	}
+	progress, err := qualifiedRelation(namespace, "_brain_import_progress")
+	if err != nil {
+		return err
+	}
+	var resumable bool
+	if err := tx.QueryRowContext(ctx, "SELECT EXISTS(SELECT 1 FROM "+progress+" WHERE target_name=$1)", targetName).Scan(&resumable); err != nil {
+		return err
+	}
+	if resumable {
+		return ErrSnapshotConflict
+	}
 	for name, typ := range map[string]string{"legacy_index": "bigint", "legacy_payload": "string", "legacy_sha256": "string"} {
 		column := table.Column(name)
 		if column.Type != typ || column.Nullable || !column.Insertable || !column.Readable {
