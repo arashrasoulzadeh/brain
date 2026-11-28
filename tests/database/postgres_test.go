@@ -356,4 +356,56 @@ func TestPostgresNativeRecords(t *testing.T) {
 	if err == nil {
 		t.Fatal("project runtime role read another project schema")
 	}
+	names, _ := database.Names(alpha)
+	apiRole, _ := database.QuoteIdentifier(names.Runtime)
+	ownerRole, _ := database.QuoteIdentifier(names.Owner)
+	writerRole, _ := database.QuoteIdentifier(names.Writer)
+	projectSchema, _ := database.QuoteIdentifier(names.Schema)
+	assertUnsafeRole := func() {
+		t.Helper()
+		called := false
+		err := store.WithinProject(project.WithCaller(ctx, alpha, actor), true, func(context.Context, *sql.Tx, database.Namespace) error {
+			called = true
+			return nil
+		}, allow)
+		if !errors.Is(err, database.ErrUnsafeRole) || called {
+			t.Fatalf("unsafe role configuration reached application SQL: called=%v err=%v", called, err)
+		}
+	}
+	for _, change := range []struct{ grant, revoke string }{
+		{"GRANT " + writerRole + " TO " + apiRole, "REVOKE " + writerRole + " FROM " + apiRole},
+		{"GRANT " + ownerRole + " TO " + quotedLogin, "REVOKE " + ownerRole + " FROM " + quotedLogin},
+		{"GRANT " + apiRole + " TO " + writerRole, "REVOKE " + apiRole + " FROM " + writerRole},
+		{"GRANT CREATE ON SCHEMA " + projectSchema + " TO " + apiRole, "REVOKE CREATE ON SCHEMA " + projectSchema + " FROM " + apiRole},
+		{"GRANT USAGE ON SCHEMA " + projectSchema + " TO " + quotedLogin, "REVOKE USAGE ON SCHEMA " + projectSchema + " FROM " + quotedLogin},
+		{"GRANT USAGE ON SCHEMA " + schema + " TO " + apiRole, "REVOKE USAGE ON SCHEMA " + schema + " FROM " + apiRole},
+		{"GRANT " + apiRole + " TO " + quotedLogin + " WITH INHERIT TRUE", "GRANT " + apiRole + " TO " + quotedLogin + " WITH INHERIT FALSE"},
+	} {
+		if _, err := admin.ExecContext(ctx, change.grant); err != nil {
+			t.Fatal(err)
+		}
+		assertUnsafeRole()
+		if _, err := admin.ExecContext(ctx, change.revoke); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := run(alpha, actor, "records.list", list, allow); err != nil {
+			t.Fatalf("safe role restoration failed: %v", err)
+		}
+	}
+	// The separate writer cannot turn a custom session setting into an
+	// operator credential or assume the API role.
+	writerTx, err := admin.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer writerTx.Rollback()
+	if _, err := writerTx.ExecContext(ctx, "SET LOCAL ROLE "+writerRole); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := writerTx.ExecContext(ctx, "SELECT pg_catalog.set_config('brain.actor_id','operator:forged',true)"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := writerTx.ExecContext(ctx, "SELECT id FROM "+projectSchema+`."items"`); err == nil {
+		t.Fatal("writer forged operator identity through a custom GUC")
+	}
 }
