@@ -47,16 +47,16 @@ func verifyReadExposurePolicy(ctx context.Context, tx *sql.Tx, ns Namespace, tab
 	if err := checkExposurePolicyNames(ctx, tx, ns, table.Name); err != nil {
 		return err
 	}
-	var read, insert, update, remove int
-	err := tx.QueryRowContext(ctx, `SELECT
+	var total, read, insert, update, remove int
+	err := tx.QueryRowContext(ctx, `SELECT count(*) FILTER (WHERE p.polname<>'_brain_operator'),
  count(*) FILTER (WHERE p.polname='_brain_published_read' AND p.polcmd='r'),
  count(*) FILTER (WHERE p.polname='_brain_published_insert' AND p.polcmd='a'),
  count(*) FILTER (WHERE p.polname='_brain_published_update' AND p.polcmd='w'),
  count(*) FILTER (WHERE p.polname='_brain_published_delete' AND p.polcmd='d')
  FROM pg_catalog.pg_policy p JOIN pg_catalog.pg_class c ON c.oid=p.polrelid
  JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
- WHERE n.nspname=$1 AND c.relname=$2`, ns.Schema, table.Name).Scan(&read, &insert, &update, &remove)
-	if err != nil {
+ WHERE n.nspname=$1 AND c.relname=$2`, ns.Schema, table.Name).Scan(&total, &read, &insert, &update, &remove)
+	if err != nil || total != read+insert+update+remove {
 		return ErrSchemaDrift
 	}
 	if policy.Mode == "private" {
@@ -87,7 +87,7 @@ WHERE n.nspname=$1 AND c.relname=$2 AND p.polname='_brain_published_read' AND p.
 
 // ReadPublished is a trusted host primitive for an already authenticated
 // public or project user read. Both admission and commit must be authorized
-// by the existing broker. This does not enable any application-facing route.
+// by the existing broker; application routes remain separately gated.
 func (s *Store) ReadPublished(ctx context.Context, command Command, authorize func() error) (json.RawMessage, error) {
 	caller, ok := project.CallerFromContext(ctx)
 	if !ok || authorize == nil || command.digest == "" || (command.Kind != "records.get" && command.Kind != "records.list") {

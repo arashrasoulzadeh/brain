@@ -621,6 +621,7 @@ func TestPostgresNativeRecords(t *testing.T) {
 		t.Fatalf("partial transaction leaked: %#v %v", leaked, err)
 	}
 	verifyPublishedReads(t, ctx, admin, store, alpha, beta, run)
+	verifyOwnerWrites(t, ctx, admin, store, alpha, beta, run)
 	var current string
 	if err := runtimePool.QueryRowContext(ctx, "SELECT current_user").Scan(&current); err != nil || current != login {
 		t.Fatalf("transaction role leaked into pool: %q %v", current, err)

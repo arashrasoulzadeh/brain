@@ -32,10 +32,10 @@ Backend infrastructure, release, deployment, backup, capacity, and security work
 - [ ] Verify native PostgreSQL pool, project roles, RLS, transaction lifecycle and integration suite.
 - [ ] Verify operator-only database plugin, broker binding, schema inspection, CRUD, idempotency and change history.
 - [ ] Verify guided versioned migrations, transactional dry runs, native indexes/constraints and structural drift fingerprints (implemented; PostgreSQL execution pending); finish advanced/destructive DDL, full dependency validation and restore/review.
-- [ ] Verify gated public/authenticated/owner read exposure, migration metadata, native SELECT RLS, column/filter/sort allowlists, broker grants and session rechecks (implemented; real PostgreSQL and full broker CI pending); complete user/server writes, server credentials and scoped realtime delivery.
+- [ ] Verify gated public/authenticated/owner read exposure, migration metadata, native SELECT RLS, column/filter/sort allowlists, broker grants and session rechecks (implemented; real PostgreSQL and full broker CI pending); verify owner-only writes, write-column allowlists and authorization-aware retry receipts (implemented behind a separate default-denied gate); complete relationship-aware user writes, server credentials and scoped realtime delivery.
 - [ ] Verify legacy snapshot and resumable import integrity, interruption/resume, duplicate detection and rollback; rehearse cutover/recovery (streaming parser unit tests pass; PostgreSQL/SQLite integration pending).
 - [ ] Complete dedicated admin workspace, Flutter/Android SDK parity, public/user SDK exposure and subscriptions; JavaScript/TypeScript operator transport query/mutation/transaction contract implemented and isolated type-check/transport test passed. Full client and browser gates pending.
-- [ ] Verify bounded membership, range and literal text filters (unit and real PostgreSQL CI; implementation on follow-up branch).
+- [ ] Verify bounded membership, range and literal text filters (unit and real PostgreSQL CI; implementation merged in PR #68).
 - [ ] Verify nested AND/OR filters, multi-column sorting, stable composite cursors, counts and bounded aggregations in full CI and real PostgreSQL (implemented; focused unit tests pass).
 - [ ] Verify bounded homogeneous bulk operations in full CI and real PostgreSQL (implemented; focused unit tests pass).
 - [ ] Verify version-checked upsert and broker-authorized mixed-operation/cross-table transactions (implemented; focused tests pass; broker and PostgreSQL integration pending).
