@@ -13,7 +13,7 @@ import (
 )
 
 func TestNamespaceIsBoundedAndProjectSpecific(t *testing.T) {
-	ids := []string{"alpha", "Alpha", "beta", strings.Repeat("x", 100)+"a", strings.Repeat("x", 100)+"b", "a-b", "a_b"}
+	ids := []string{"alpha", "Alpha", "beta", strings.Repeat("x", 100) + "a", strings.Repeat("x", 100) + "b", "a-b", "a_b"}
 	seen := map[string]bool{}
 	for _, id := range ids {
 		names, err := database.Names(id)

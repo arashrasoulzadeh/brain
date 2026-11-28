@@ -4,8 +4,8 @@ export interface ManifestOperations {
   "analytics": "analytics.capture" | "analytics.history" | "analytics.summary" | "analytics.timeline";
   "arena": "arena.admin.interrupt" | "arena.connect" | "arena.input" | "arena.player.input" | "arena.result" | "arena.snapshot" | "arena.start";
   "auth": "auth.admin.accounts" | "auth.admin.accounts.reactivate" | "auth.admin.accounts.suspend" | "auth.admin.sessions.inspect" | "auth.admin.sessions.revoke" | "auth.guest" | "auth.identity" | "auth.session" | "auth.signin" | "auth.signup";
-  "database": "database.changes.list" | "database.records.delete" | "database.records.get" | "database.records.insert" | "database.records.list" | "database.records.update" | "database.tables.describe" | "database.tables.list";
   "dashboard": "plugin.disable.apply" | "plugin.disable.preview" | "plugin.drain" | "plugin.enable" | "plugin.grant" | "plugin.install" | "plugin.promote" | "plugin.readiness" | "plugin.resume" | "plugin.rollback" | "plugin.stop" | "plugin.uninstall" | "project.create";
+  "database": "database.changes.list" | "database.records.delete" | "database.records.get" | "database.records.insert" | "database.records.list" | "database.records.update" | "database.tables.describe" | "database.tables.list";
   "files": "files.download" | "files.metadata" | "files.publish" | "files.upload";
   "functions": "functions.call" | "functions.inspect" | "functions.invoke" | "functions.logs" | "functions.publish";
   "games": "games.mode.describe" | "games.modes";

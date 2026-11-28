@@ -16,6 +16,7 @@ capabilities:
   - database.records.update
   - database.records.delete
   - database.changes.read
+config_schema: {}
 routes:
   - operation: database.tables.list
     method: POST

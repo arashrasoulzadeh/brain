@@ -109,6 +109,8 @@ func relationalError(err error) error {
 		return ErrStoredResourceMissing
 	case errors.Is(err, database.ErrScopeRequired), errors.Is(err, database.ErrUnsafeRole):
 		return ErrActorDenied
+	case errors.Is(err, ErrGrantDenied), errors.Is(err, ErrActorDenied), errors.Is(err, ErrProjectInvalid), errors.Is(err, ErrDisabled), errors.Is(err, ErrNotReady), errors.Is(err, ErrLifecycleStorage):
+		return err
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 		return err
 	}

@@ -11,17 +11,17 @@ import (
 )
 
 type Command struct {
-	Kind           string      `json:"-"`
-	Table          string      `json:"table,omitempty"`
-	Columns        []string    `json:"columns,omitempty"`
-	Filters        []Predicate `json:"filters,omitempty"`
-	Limit          *int        `json:"limit,omitempty"`
-	After          string      `json:"after,omitempty"`
-	Descending     bool        `json:"descending,omitempty"`
-	ID             string      `json:"id,omitempty"`
-	Version        string      `json:"version,omitempty"`
+	Kind           string                 `json:"-"`
+	Table          string                 `json:"table,omitempty"`
+	Columns        []string               `json:"columns,omitempty"`
+	Filters        []Predicate            `json:"filters,omitempty"`
+	Limit          *int                   `json:"limit,omitempty"`
+	After          string                 `json:"after,omitempty"`
+	Descending     bool                   `json:"descending,omitempty"`
+	ID             string                 `json:"id,omitempty"`
+	Version        string                 `json:"version,omitempty"`
 	Fields         map[string]interface{} `json:"fields,omitempty"`
-	IdempotencyKey string      `json:"idempotency_key,omitempty"`
+	IdempotencyKey string                 `json:"idempotency_key,omitempty"`
 	digest         string
 }
 
@@ -128,6 +128,9 @@ func (command Command) pageLimit() int {
 
 func (command Command) Execute(ctx context.Context, tx *sql.Tx, namespace Namespace, actor string) (json.RawMessage, error) {
 	if command.IsWrite() {
+		if _, err := Inspect(ctx, tx, namespace, command.Table); err != nil {
+			return nil, err
+		}
 		return ReplayWrite(ctx, tx, namespace, actor, command.Kind, command.Table, command.IdempotencyKey, command.digest,
 			func() (json.RawMessage, error) { return command.execute(ctx, tx, namespace) })
 	}

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"database/sql"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -16,6 +17,7 @@ import (
 	"brain/internal/admin"
 	"brain/internal/app"
 	"brain/internal/config"
+	"brain/internal/database"
 	"brain/internal/deploy"
 	"brain/internal/execution"
 	"brain/internal/operator"
@@ -24,6 +26,12 @@ import (
 )
 
 func main() {
+	if len(os.Args) > 1 && strings.HasPrefix(os.Args[1], "database-") {
+		if err := databaseCommand(os.Args[1:]); err != nil {
+			log.Fatal(err)
+		}
+		return
+	}
 	if len(os.Args) > 1 && os.Args[1] == "neuron" {
 		if len(os.Args) < 3 || os.Args[2] != "connect" {
 			log.Fatal("usage: brain neuron connect --brain host:port --id ID --cert FILE --key FILE --ca FILE --server-name NAME")
@@ -85,6 +93,7 @@ func main() {
 		cluster.Close()
 		log.Fatal(err)
 	}
+	defer server.Close()
 	if err := server.SetMetricsToken(os.Getenv("BRAIN_METRICS_TOKEN")); err != nil {
 		cluster.Close()
 		log.Fatal(err)
@@ -191,6 +200,32 @@ func productionServerWithCluster(cluster *devCluster) (*app.Server, error) {
 		_ = projects.Close()
 		return nil, fmt.Errorf("registry state unavailable: %w", err)
 	}
+	var relationalPool *sql.DB
+	var relationalStore *database.Store
+	relationalBound := false
+	defer func() {
+		if !relationalBound && relationalPool != nil {
+			_ = relationalPool.Close()
+		}
+	}()
+	if dsn := os.Getenv("BRAIN_DATABASE_DSN"); dsn != "" {
+		relationalPool, err = database.OpenPool(context.Background(), dsn, database.PoolConfig{
+			MaxOpen: 16, MaxIdle: 4, MaxLifetime: 30 * time.Minute, IdleTimeout: 5 * time.Minute,
+		})
+		if err == nil {
+			relationalStore, err = database.NewStore(relationalPool, 5*time.Second)
+		}
+		if err != nil {
+			_ = storage.Close()
+			_ = projects.Close()
+			return nil, fmt.Errorf("relational database unavailable")
+		}
+	}
+	if err := registry.BindRelationalStorage(relationalStore); err != nil {
+		_ = storage.Close()
+		_ = projects.Close()
+		return nil, fmt.Errorf("relational storage binding unavailable")
+	}
 	registry.BindProjectResolver(func(id string) (plugin.ProjectSnapshot, error) {
 		model, err := projects.Resolve(id)
 		return plugin.ProjectSnapshot{ID: model.ID, Active: model.Active}, err
@@ -210,7 +245,15 @@ func productionServerWithCluster(cluster *devCluster) (*app.Server, error) {
 		}
 	}
 	server := app.NewServerWithOperatorAdmin(service, operators, digest)
+	server.SetShutdownHook(func() {
+		if relationalPool != nil {
+			_ = relationalPool.Close()
+		}
+	})
 	server.SetReadinessCheck(func(ctx context.Context) error {
+		if relationalPool != nil && relationalPool.PingContext(ctx) != nil {
+			return database.ErrUnavailable
+		}
 		if err := registry.LifecycleStorageHealth(); err != nil {
 			return err
 		}
@@ -230,6 +273,7 @@ func productionServerWithCluster(cluster *devCluster) (*app.Server, error) {
 		}
 		return nil
 	})
+	relationalBound = true
 	return server, nil
 }
 

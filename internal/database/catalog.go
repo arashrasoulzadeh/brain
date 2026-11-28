@@ -39,7 +39,7 @@ func Inspect(ctx context.Context, tx *sql.Tx, namespace Namespace, name string) 
 	if _, err := QuoteIdentifier(name); err != nil {
 		return Table{}, err
 	}
-	rows, err := tx.QueryContext(ctx, `SELECT a.attname, typ.typname, NOT a.attnotnull,
+	rows, err := tx.QueryContext(ctx, `SELECT a.attname, typ.typname, tn.nspname, NOT a.attnotnull,
 pg_catalog.has_column_privilege(c.oid, a.attnum, 'SELECT'),
 pg_catalog.has_column_privilege(c.oid, a.attnum, 'INSERT') AND a.attgenerated='' AND a.attidentity='',
 pg_catalog.has_column_privilege(c.oid, a.attnum, 'UPDATE') AND a.attgenerated='' AND a.attidentity=''
@@ -50,7 +50,7 @@ JOIN pg_catalog.pg_type typ ON typ.oid=a.atttypid
 JOIN pg_catalog.pg_namespace tn ON tn.oid=typ.typnamespace
 WHERE n.nspname=$1 AND c.relname=$2 AND pg_catalog.pg_get_userbyid(c.relowner)=$3
 AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity
-AND a.attnum>0 AND NOT a.attisdropped AND tn.nspname='pg_catalog'
+AND a.attnum>0 AND NOT a.attisdropped
 AND EXISTS (SELECT 1 FROM pg_catalog.pg_constraint pk
  WHERE pk.conrelid=c.oid AND pk.contype='p' AND pg_catalog.array_length(pk.conkey, 1)=1
  AND pk.conkey[1]=(SELECT attnum FROM pg_catalog.pg_attribute WHERE attrelid=c.oid AND attname='id' AND NOT attisdropped))
@@ -68,12 +68,12 @@ ORDER BY a.attnum LIMIT 129`, namespace.Schema, name, namespace.Owner)
 	table := Table{Name: name, Columns: []Column{}}
 	for rows.Next() {
 		var column Column
-		var native string
-		if err := rows.Scan(&column.Name, &native, &column.Nullable, &column.Readable, &column.Insertable, &column.Updatable); err != nil {
+		var native, typeSchema string
+		if err := rows.Scan(&column.Name, &native, &typeSchema, &column.Nullable, &column.Readable, &column.Insertable, &column.Updatable); err != nil {
 			return Table{}, err
 		}
 		column.Type = catalogTypes[native]
-		if column.Type == "" || len(table.Columns) == 128 {
+		if typeSchema != "pg_catalog" || column.Type == "" || len(table.Columns) == 128 {
 			return Table{}, ErrSchemaDrift
 		}
 		if strings.HasPrefix(column.Name, "_brain_") {
