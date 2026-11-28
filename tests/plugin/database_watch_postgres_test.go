@@ -278,4 +278,100 @@ func TestDatabaseWatchPostgresHandoff(t *testing.T) {
 	if _, err := invoke("database.published.user.watch.poll", map[string]string{"table": table.Name, "ticket": third.Ticket, "after": third.Revision}); !errors.Is(err, plugin.ErrActorDenied) {
 		t.Fatalf("revoked published read admitted: %v", err)
 	}
+
+	// Independent database pools model two Brain hosts using the same
+	// project outbox. Test competing leases, revocation and host loss
+	// without relying on process-local serialization.
+	secondPool, err := database.OpenPool(ctx, runtimeURL.String(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer secondPool.Close()
+	secondStore, err := database.NewStore(secondPool, 5*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	insert(projectID+":alice", "concurrent-a")
+	insert(projectID+":alice", "concurrent-b")
+	verifyConcurrentDatabaseClaims(t, ctx, admin, schema, projectID, store, secondStore)
+}
+
+func verifyConcurrentDatabaseClaims(t *testing.T, ctx context.Context, admin *sql.DB, schema, projectID string, first, second *database.Store) {
+	t.Helper()
+	delivery := project.WithCaller(ctx, projectID, database.DeliveryPrincipal)
+	allow := func() error { return nil }
+	type claimResult struct {
+		store  *database.Store
+		events []database.ChangeLease
+		err    error
+	}
+	start := make(chan struct{})
+	results := make(chan claimResult, 2)
+	for _, store := range []*database.Store{first, second} {
+		go func(store *database.Store) {
+			<-start
+			events, err := store.ClaimChanges(delivery, 1, time.Minute, allow)
+			results <- claimResult{store: store, events: events, err: err}
+		}(store)
+	}
+	close(start)
+	a, b := <-results, <-results
+	for _, result := range []claimResult{a, b} {
+		if result.err != nil || len(result.events) != 1 || result.events[0].Attempt != 1 {
+			t.Fatalf("concurrent claim did not return one first-attempt event: %d %v", len(result.events), result.err)
+		}
+	}
+	left, right := a.events[0], b.events[0]
+	if left.Sequence == right.Sequence || left.Token == right.Token {
+		t.Fatal("independent pools acquired overlapping leases")
+	}
+	if left.Sequence > right.Sequence {
+		a, b = b, a
+		left, right = right, left
+	}
+	outcome := database.DeliveryOutcome{Status: "delivered"}
+	revoked := errors.New("delivery grant revoked")
+	if err := a.store.FinishChange(delivery, left.Sequence, left.Token, outcome, func() error { return revoked }); !errors.Is(err, revoked) {
+		t.Fatalf("revoked lease finish did not roll back: %v", err)
+	}
+	if err := b.store.FinishChange(delivery, right.Sequence, right.Token, outcome, allow); err != nil {
+		t.Fatalf("later sequence could not finish independently: %v", err)
+	}
+	stableID, err := database.StableChangeID(projectID, left)
+	if err != nil {
+		t.Fatal(err)
+	}
+	release := func(context.Context) error {
+		t.Error("nonterminal event authorized receipt reclamation")
+		return nil
+	}
+	if err := second.WithTerminalChange(delivery, left.Sequence, stableID, allow, release); !errors.Is(err, database.ErrDeliveryLease) {
+		t.Fatalf("revoked finish made event terminal: %v", err)
+	}
+	// Expire the original claim with the database clock to simulate host
+	// loss deterministically; the later completed sequence must not hide it.
+	if _, err := admin.ExecContext(ctx, "UPDATE "+schema+`."_brain_outbox" SET lease_until=pg_catalog.clock_timestamp()-interval '1 second' WHERE sequence=$1`, left.Sequence); err != nil {
+		t.Fatal(err)
+	}
+	recovered, err := b.store.ClaimChanges(delivery, 1, time.Minute, allow)
+	if err != nil || len(recovered) != 1 {
+		t.Fatalf("lost host lease was not recovered: %d %v", len(recovered), err)
+	}
+	event := recovered[0]
+	if event.Sequence != left.Sequence || event.Token == left.Token || event.Attempt != 2 {
+		t.Fatal("recovered lease did not fence the old attempt")
+	}
+	if err := a.store.FinishChange(delivery, left.Sequence, left.Token, outcome, allow); !errors.Is(err, database.ErrDeliveryLease) {
+		t.Fatalf("stale host was permitted to acknowledge: %v", err)
+	}
+	if err := b.store.FinishChange(delivery, event.Sequence, event.Token, outcome, allow); err != nil {
+		t.Fatal(err)
+	}
+	reclaimed := false
+	if err := first.WithTerminalChange(delivery, event.Sequence, stableID, allow, func(context.Context) error {
+		reclaimed = true
+		return nil
+	}); err != nil || !reclaimed {
+		t.Fatalf("terminal identity did not authorize receipt reclamation: %v", err)
+	}
 }

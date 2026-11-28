@@ -7,6 +7,9 @@ on:
       - 'internal/plugin/**'
       - 'plugins/database/**'
       - 'tests/database/**'
+      - 'tests/plugin/**'
+      - 'tests/admin/**'
+      - 'tests/synapse/**'
       - 'cmd/brain/**'
       - 'go.mod'
       - 'go.sum'
@@ -52,7 +55,11 @@ jobs:
       - name: Compile host integration
         run: go test ./internal/plugin ./cmd/brain -run '^$'
       - name: Verify database broker and durable observation contracts
-        run: go test -count=1 -v ./tests/plugin -run 'Test(Database|PublishedDatabase|FunctionTransaction|DurableHostObservation|ObservationHandoff)'
+        shell: bash
+        run: |
+          go test -count=1 -v ./tests/plugin -run 'Test(Database|PublishedDatabase|FunctionTransaction|DurableHostObservation|ObservationHandoff)' | tee "$RUNNER_TEMP/database-plugin-tests.log"
+          grep -q '^--- PASS: TestDatabaseWatchPostgresHandoff (' "$RUNNER_TEMP/database-plugin-tests.log"
+          grep -q '^--- PASS: TestDatabasePublishedFunctionPostgres (' "$RUNNER_TEMP/database-plugin-tests.log"
       - name: Verify published function permissions and nested transport
         run: go test -count=1 -v ./tests/admin ./tests/synapse -run 'Test(PublishedDatabasePermissionsRequireRepublish|PublishedDatabaseHostCallLeasePreservesCaller|GRPCNestedReadOnSameTwoSlotNeuron)'
       - name: Validate manifest-generated SDK
@@ -81,6 +88,7 @@ jobs:
           CGO_ENABLED=0 go test -c -o "$RUNNER_TEMP/database-runtime.test" ./tests/plugin
           docker build -t brain:database-runtime-fixture .
       - name: Verify native HTTP function database calls against PostgreSQL
+        shell: bash
         run: |
           # Privileged namespace access is required only for this disposable
           # test of Bubblewrap isolation, matching the packaged runtime smoke.
@@ -89,7 +97,8 @@ jobs:
             -e 'BRAIN_TEST_POSTGRES_DSN=postgres://postgres:integration-fixture@127.0.0.1:5432/postgres?sslmode=disable' \
             -v "$RUNNER_TEMP/database-runtime.test:/tmp/database-runtime.test:ro" \
             -w /workspace/tests/plugin --entrypoint /tmp/database-runtime.test \
-            brain:database-runtime-fixture -test.v -test.count=1 -test.run '^TestDatabasePublishedFunctionRuntime$'
+            brain:database-runtime-fixture -test.v -test.count=1 -test.run '^TestDatabasePublishedFunctionRuntime$' | tee "$RUNNER_TEMP/database-runtime-tests.log"
+          grep -q '^--- PASS: TestDatabasePublishedFunctionRuntime (' "$RUNNER_TEMP/database-runtime-tests.log"
   typescript:
     runs-on: ubuntu-latest
     steps:
