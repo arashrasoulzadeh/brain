@@ -19,7 +19,7 @@ func (c *remoteNeuron) callHost(ctx context.Context, job *remoteJob, operation s
 	}
 	c.mu.Lock()
 	if c.jobs[job.lease.Attempt] != job || job.hostReply != nil || job.hostCallID >= execution.MaxHostCalls ||
-		!execution.ValidHostCall(operation, input) || job.request.Artifact.Entrypoint != "functions.invoke" ||
+		!execution.ValidHostCall(operation, input) || (job.request.Artifact.Entrypoint != "functions.invoke" && job.request.Artifact.Entrypoint != "functions.call") ||
 		job.request.Runtime.Kind != execution.UserFunctionRuntimeKind {
 		c.mu.Unlock()
 		return nil, execution.ErrHostCallDenied
