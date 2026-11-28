@@ -70,6 +70,9 @@ func (p relationalStoragePlanner) prepareResponseWithObservations(request Worker
 	} else if request.httpRoute == nil || request.functionRead {
 		return request, nil, ErrActorDenied
 	}
+	if published && databaseWatchOperation(request.Operation) {
+		return p.prepareDatabaseWatch(request)
+	}
 	command, err := database.DecodeCommand(kind, request.Payload)
 	if err != nil {
 		return request, nil, relationalError(err)
@@ -189,7 +192,7 @@ func relationalError(err error) error {
 		return ErrStoredResourceMissing
 	case errors.Is(err, database.ErrScopeRequired), errors.Is(err, database.ErrUnsafeRole):
 		return ErrActorDenied
-	case errors.Is(err, ErrGrantDenied), errors.Is(err, ErrActorDenied), errors.Is(err, ErrProjectInvalid), errors.Is(err, ErrDisabled), errors.Is(err, ErrNotReady), errors.Is(err, ErrLifecycleStorage):
+	case errors.Is(err, ErrObservationCapacity), errors.Is(err, ErrGrantDenied), errors.Is(err, ErrActorDenied), errors.Is(err, ErrProjectInvalid), errors.Is(err, ErrDisabled), errors.Is(err, ErrNotReady), errors.Is(err, ErrLifecycleStorage):
 		return err
 	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
 		return err

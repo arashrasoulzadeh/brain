@@ -40,6 +40,7 @@ func outboxDeliveryPlan(ns Namespace) ([]string, error) {
 		"ALTER TABLE " + budget + " ADD COLUMN IF NOT EXISTS enabled BOOLEAN NOT NULL DEFAULT false",
 		"INSERT INTO " + budget + " (singleton,outstanding) SELECT true,pg_catalog.count(*)::integer FROM " + outbox + " WHERE delivery_state IN ('pending','leased') ON CONFLICT (singleton) DO NOTHING",
 		"REVOKE ALL ON " + budget + " FROM PUBLIC, " + runtime,
+		"GRANT SELECT (singleton,enabled) ON " + budget + " TO " + runtime,
 		"CREATE OR REPLACE FUNCTION " + reserve + `() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $brain$
 BEGIN
  IF TG_TABLE_SCHEMA <> '` + ns.Schema + `' OR TG_TABLE_NAME <> '_brain_outbox' OR NEW.delivery_state <> 'pending' THEN

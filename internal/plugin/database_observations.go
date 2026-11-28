@@ -61,6 +61,10 @@ func (r *Registry) DrainDatabaseObservations(ctx context.Context, projectID, ver
 	if !ok || planner.relational == nil || queue == nil {
 		return 0, ErrStoredResourceMissing
 	}
+	// Match the existing authenticated invocation lock order. Session and
+	// account mutations cannot interleave with local recipient selection.
+	_, unlockAuth := r.lockStorageInvocation(WorkerRequest{ProjectID: projectID, PluginID: "auth"})
+	defer unlockAuth()
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	ctx = project.WithCaller(ctx, projectID, database.DeliveryPrincipal)
@@ -80,8 +84,12 @@ func (r *Registry) DrainDatabaseObservations(ctx context.Context, projectID, ver
 		table := event.Lease.Table
 		authorize := func() error { return r.authorizeDatabaseObservationLocked(projectID, version, table) }
 		err := planner.relational.WithLeasedChange(eventCtx, event.Lease, authorize, func(handoffCtx context.Context) error {
+			watches, err := r.planDatabaseWatchesLocked(handoffCtx, queue, projectID, version, event.Lease)
+			if err != nil {
+				return err
+			}
 			payload, _ := json.Marshal(database.TableInvalidation{Table: table})
-			return r.publishDurableHostObservationLocked(handoffCtx, queue, projectID, "database", version, databaseObservationEvent, event.ID, event.Lease.Sequence, payload)
+			return r.publishDurableHostObservationLocked(handoffCtx, queue, projectID, "database", version, databaseObservationEvent, event.ID, event.Lease.Sequence, payload, watches)
 		})
 		switch {
 		case err == nil:

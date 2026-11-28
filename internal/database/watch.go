@@ -48,6 +48,14 @@ func (s *Store) WithPublishedWatch(ctx context.Context, tableName string, author
 		if _, err := PublishedRelation(table, policy); err != nil {
 			return err
 		}
+		budget, err := qualifiedRelation(ns, "_brain_outbox_budget")
+		if err != nil {
+			return err
+		}
+		var enabled bool
+		if err := tx.QueryRowContext(ctx, "SELECT enabled FROM "+budget+" WHERE singleton").Scan(&enabled); err != nil || !enabled {
+			return ErrUnavailable
+		}
 		var scoped bool
 		err = tx.QueryRowContext(ctx, `SELECT EXISTS (
 SELECT 1 FROM pg_catalog.pg_trigger tr JOIN pg_catalog.pg_class c ON c.oid=tr.tgrelid

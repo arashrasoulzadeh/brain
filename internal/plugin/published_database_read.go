@@ -17,6 +17,12 @@ func publishedDatabaseKind(operation string) (kind, auth string, ok bool) {
 		return "records.get", "user", true
 	case "database.published.user.list":
 		return "records.list", "user", true
+	case "database.published.user.watch.open":
+		return "watch.open", "user", true
+	case "database.published.user.watch.poll":
+		return "watch.poll", "user", true
+	case "database.published.user.watch.close":
+		return "watch.close", "user", true
 	case "database.published.user.insert":
 		return "records.insert", "user", true
 	case "database.published.user.update":
@@ -33,7 +39,8 @@ func publishedDatabaseKind(operation string) (kind, auth string, ok bool) {
 func (r *Registry) authorizePublishedDatabaseLocked(request WorkerRequest, route Route, installation Installation, resource string) error {
 	kind, auth, ok := publishedDatabaseKind(request.Operation)
 	capability, function, gate := "database.published.read", "preparePublishedRead", "publishedReads"
-	if kind != "records.get" && kind != "records.list" {
+	watch := databaseWatchOperation(request.Operation)
+	if !watch && kind != "records.get" && kind != "records.list" {
 		capability = "database.published." + strings.TrimPrefix(kind, "records.")
 		function, gate = "preparePublishedWrite", "publishedWrites"
 	}
@@ -42,6 +49,9 @@ func (r *Registry) authorizePublishedDatabaseLocked(request WorkerRequest, route
 		route.ResourceField != "table" || route.Helper != "sdk.context" || route.Function != function ||
 		route.Model != nil || route.Call != nil || route.WebSocketAdmission != "" || installation.Draining ||
 		installation.Config[gate] != true || !r.accessInstalledLocked(request.ProjectID) {
+		return ErrActorDenied
+	}
+	if watch && (installation.Config["publishedSubscriptions"] != true || installation.Config["observationDelivery"] != true) {
 		return ErrActorDenied
 	}
 	if resource == "" || !installation.Resources[route.Capability][resource] {
@@ -88,6 +98,9 @@ func (r *Registry) authorizePublishedDatabaseLocked(request WorkerRequest, route
 		if err != nil || account == nil || account.Username != username || account.UserID != request.ProjectID+":"+username || account.Suspended {
 			return ErrActorDenied
 		}
+	}
+	if watch {
+		return r.authorizeDatabaseWatchReadLocked(request, resource)
 	}
 	return nil
 }

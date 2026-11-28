@@ -35,10 +35,10 @@ func (r *Registry) PublishDurableHostObservation(projectID, pluginID, version, e
 	defer r.readinessMu.RUnlock()
 	r.installationMu.RLock()
 	defer r.installationMu.RUnlock()
-	return r.publishDurableHostObservationLocked(context.Background(), store, projectID, pluginID, version, event, id, 0, payload)
+	return r.publishDurableHostObservationLocked(context.Background(), store, projectID, pluginID, version, event, id, 0, payload, nil)
 }
 
-func (r *Registry) publishDurableHostObservationLocked(ctx context.Context, store *SQLiteStorage, projectID, pluginID, version, event, id string, sourceSequence int64, payload json.RawMessage) error {
+func (r *Registry) publishDurableHostObservationLocked(ctx context.Context, store *SQLiteStorage, projectID, pluginID, version, event, id string, sourceSequence int64, payload json.RawMessage, watches *databaseWatchPlan) error {
 	if (pluginID == "database" && event == databaseObservationEvent) != (sourceSequence > 0) || sourceSequence < 0 {
 		return ErrInvalidWorkerRequest
 	}
@@ -87,7 +87,7 @@ func (r *Registry) publishDurableHostObservationLocked(ctx context.Context, stor
 		}
 		deliveries = append(deliveries, observationDelivery{ID: id, Publisher: publisher, Target: target, Source: "host", Principal: "host", RequireAccessPolicy: publisher.requireAccessPolicy, DurableHost: true})
 	}
-	return store.enqueueObservationHandoff(ctx, projectID, pluginID, id, hex.EncodeToString(digest[:]), sourceSequence, deliveries, time.Now())
+	return store.enqueueObservationHandoff(ctx, projectID, pluginID, id, hex.EncodeToString(digest[:]), sourceSequence, deliveries, watches, time.Now())
 }
 
 // Callers hold lifecycle, readiness and installation locks. Source and target
@@ -166,7 +166,7 @@ func (r *Registry) authorizeDurableHostObservationLocked(request WorkerRequest, 
 // The receipt outlives queue execution, including non-persisted observers.
 // It is never time-expired. Database receipts can be reclaimed only after
 // PostgreSQL proves the matching event terminal; other sources retain them.
-func (s *SQLiteStorage) enqueueObservationHandoff(ctx context.Context, projectID, publisher, id, digest string, sourceSequence int64, deliveries []observationDelivery, now time.Time) error {
+func (s *SQLiteStorage) enqueueObservationHandoff(ctx context.Context, projectID, publisher, id, digest string, sourceSequence int64, deliveries []observationDelivery, watches *databaseWatchPlan, now time.Time) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -197,7 +197,7 @@ VALUES(?,?,?,?,?,?) ON CONFLICT(project_id,publisher,observation_id) DO NOTHING`
 		}
 		return tx.Commit()
 	}
-	if len(deliveries) == 0 {
+	if len(deliveries) == 0 && watches == nil {
 		return ErrGrantDenied
 	}
 	var global, scoped int
@@ -214,6 +214,9 @@ VALUES(?,?,?,?,?,?) ON CONFLICT(project_id,publisher,observation_id) DO NOTHING`
 		if err := enqueueSQLiteObservation(tx, delivery, now); err != nil {
 			return err
 		}
+	}
+	if err := applyDatabaseWatchPlan(ctx, tx, watches, now); err != nil {
+		return err
 	}
 	return tx.Commit()
 }
