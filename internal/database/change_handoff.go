@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"reflect"
 
 	"brain/internal/project"
 )
@@ -35,9 +36,10 @@ func (s *Store) WithLeasedChange(ctx context.Context, expected ChangeLease, auth
 		var actual ChangeLease
 		var revision sql.NullInt64
 		var fingerprint sql.NullString
-		err = tx.QueryRowContext(ctx, "SELECT sequence,table_name,operation,record_id,record_version,occurred_at,scope_revision,scope_fingerprint FROM "+outbox+
+		var oldRaw, newRaw []byte
+		err = tx.QueryRowContext(ctx, "SELECT sequence,table_name,operation,record_id,record_version,occurred_at,scope_revision,scope_fingerprint,scope_old,scope_new FROM "+outbox+
 			" WHERE sequence=$1 AND lease_token=$2::uuid AND delivery_state='leased' AND lease_until>pg_catalog.statement_timestamp() FOR SHARE", expected.Sequence, expected.Token).
-			Scan(&actual.Sequence, &actual.Table, &actual.Operation, &actual.RecordID, &actual.RecordVersion, &actual.OccurredAt, &revision, &fingerprint)
+			Scan(&actual.Sequence, &actual.Table, &actual.Operation, &actual.RecordID, &actual.RecordVersion, &actual.OccurredAt, &revision, &fingerprint, &oldRaw, &newRaw)
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrDeliveryLease
 		}
@@ -48,8 +50,30 @@ func (s *Store) WithLeasedChange(ctx context.Context, expected ChangeLease, auth
 		if err != nil || actualID != id || !revision.Valid || revision.Int64 != expected.ScopeRevision || !fingerprint.Valid || fingerprint.String != expected.Fingerprint {
 			return ErrSchemaDrift
 		}
-		if _, err := Inspect(ctx, tx, ns, actual.Table); err != nil {
+		oldScope, err := decodeChangeScope(ns, oldRaw)
+		if err != nil {
 			return err
+		}
+		newScope, err := decodeChangeScope(ns, newRaw)
+		if err != nil {
+			return err
+		}
+		if !reflect.DeepEqual(oldScope, expected.OldScope) || !reflect.DeepEqual(newScope, expected.NewScope) ||
+			(actual.Operation != "INSERT") != (oldScope != nil) || (actual.Operation != "DELETE") != (newScope != nil) {
+			return ErrSchemaDrift
+		}
+		table, err := Inspect(ctx, tx, ns, actual.Table)
+		if err != nil {
+			return err
+		}
+		policy, err := storedReadExposure(ctx, tx, ns, table)
+		if err != nil {
+			return err
+		}
+		for _, scope := range []*ChangeScope{oldScope, newScope} {
+			if scope != nil && scope.Mode != "private" && scope.Mode != policy.Mode {
+				return ErrSchemaDrift
+			}
 		}
 		version, current, err := registeredFingerprint(ctx, tx, ns, actual.Table)
 		if err != nil || version != revision.Int64 || current != fingerprint.String {

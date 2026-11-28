@@ -146,6 +146,25 @@ func verifyScopedCapture(t *testing.T, ctx context.Context, admin *sql.DB, store
 	}); !errors.Is(err, denied) || result.Table != "" {
 		t.Fatalf("revoked audience received invalidation: %#v %v", result, err)
 	}
+	for _, principal := range []string{"user:" + projectID + ":alice", "user:" + projectID + ":bob"} {
+		watchCalls := 0
+		err := store.WithPublishedWatch(project.WithCaller(ctx, projectID, principal), table.Name, allow, func(_ context.Context, scope database.WatchScope) error {
+			watchCalls++
+			if !database.WatchMatchesChange(projectID, principal, scope, moved) {
+				t.Fatalf("watch scope does not match transfer: %#v", scope)
+			}
+			return nil
+		})
+		if err != nil || watchCalls != 1 {
+			t.Fatalf("watch publication validation: %d %v", watchCalls, err)
+		}
+	}
+	if err := store.WithPublishedWatch(delivery, table.Name, allow, func(context.Context, database.WatchScope) error {
+		t.Fatal("delivery principal admitted as user")
+		return nil
+	}); !errors.Is(err, database.ErrScopeRequired) {
+		t.Fatalf("invalid watch principal: %v", err)
+	}
 	handoffs := 0
 	handoff := func(context.Context) error { handoffs++; return nil }
 	if err := store.WithLeasedChange(delivery, moved, allow, handoff); err != nil || handoffs != 1 {

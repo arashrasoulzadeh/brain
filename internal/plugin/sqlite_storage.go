@@ -48,6 +48,10 @@ func OpenSQLiteStorage(path string) (*SQLiteStorage, error) {
 		_ = db.Close()
 		return nil, err
 	}
+	if err := storage.initializeDatabaseWatches(); err != nil {
+		_ = db.Close()
+		return nil, err
+	}
 	return storage, nil
 }
 

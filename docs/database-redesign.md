@@ -201,3 +201,8 @@ The subscriptions plugin now declares a resource-scoped `database.tableChanged` 
 ### Terminal acknowledgment reclamation
 
 Database handoff receipts now retain the upstream sequence as host-only metadata alongside their stable event digest. A bounded cleanup pass checks the exact PostgreSQL event under its row lock; only a matching delivered or dead event with a terminal timestamp permits deleting the handoff receipt. A missing or reused sequence or nonterminal event is retained and revisited later, without blocking other receipts. The existing observer queue and retained subscription receipts are not deleted by this cleanup. Receipt metadata upgrades preserve earlier identities, and queued durable observations recheck source and recipient authorization immediately before persisting a success receipt. Reclaim before purging PostgreSQL history; missing source rows are not treated as proof of acknowledgment. Consistent cross-store backup/restore and multi-host delivery are still required before activation.
+
+
+### Authenticated watch foundation
+
+The database watch storage contract uses short-lived opaque ticket digests, exact project/version/table/principal/session/publication binding, bounded allocation (16 per session, 256 per project, 4,096 total) and non-consuming revision polling. Native publication verification requires the authenticated/owner read policy and reviewed scoped-capture trigger, and holds the project migration/table lock through host work. Owner transfers match both old and new audience scopes. The lease handoff now revalidates captured scopes against the actual row and current read exposure, not only the stable event identity. No user watch route is enabled by this foundation alone.
