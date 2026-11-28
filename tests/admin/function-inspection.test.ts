@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { functionTemplate, functionMethods, functionNameError, functionVersion, functionPermissions, functionInput } from "../../admin-nextjs/app/lib/function-studio.js";
+import { functionTemplate, functionMethods, functionNameError, functionVersion, functionPermissions, functionInput, publishedDatabasePermissions } from "../../admin-nextjs/app/lib/function-studio.js";
 import { filterFunctionDrafts, filterFunctionLogs, functionLogMetrics, projectFunctionRecords, functionCatalogSummary, functionCatalogRows, functionCatalogPage } from "../../admin-nextjs/app/lib/function-inspection.js";
 test("function list filters name, publication and visibility without changing input", () => {
   const drafts = [{ name: "Zulu" }, { name: "Alpha", public: true, published_at: "2026-01-01" }, { name: "Beta", public: true }];
@@ -59,4 +59,17 @@ test("studio templates and input checks follow the host function contract", () =
   assert.deepEqual(functionInput('{"x":1}'), { x: 1 });
   assert.equal(functionInput("null"), null);
   assert.throws(() => functionInput("{"), /valid JSON/);
+});
+
+test("published database scope distinguishes pinned, revoked and pending grants", () => {
+  const read = "database.published.read:test";
+  const update = "database.published.update:test";
+  const insert = "database.published.insert:test";
+  assert.deepEqual(publishedDatabasePermissions([read, update, "database.records.read", "database.published.read:*", "database.published.read:_brain_private"], read + "\n" + insert), [
+    { permission: insert, status: "revoked" },
+    { permission: read, status: "pinned" },
+    { permission: update, status: "republish" },
+  ]);
+  assert.deepEqual(publishedDatabasePermissions([], undefined), []);
+  assert.deepEqual(publishedDatabasePermissions([read, read], undefined), [{ permission: read, status: "republish" }]);
 });
