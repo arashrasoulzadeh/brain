@@ -9,6 +9,30 @@ import (
 // BindArtifactPins initializes a host-only immutable artifact index in the
 // same durable database as installation state, before registering artifacts.
 func (s *SQLiteStorage) BindArtifactPins(catalog *execution.Catalog) error {
+	return s.bindArtifactPins(catalog, s)
+}
+
+// BindDevelopmentArtifactPins is for explicitly opted-in, managed loopback
+// checkout development only. Shared plugins remain pinned for the lifetime of
+// the catalog, but a new generation may register newly edited checkout bytes.
+// Existing durable release pins are never changed, and all project-specific
+// artifacts still use the ordinary durable pin store.
+func (s *SQLiteStorage) BindDevelopmentArtifactPins(catalog *execution.Catalog) error {
+	return s.bindArtifactPins(catalog, developmentArtifactPinStore{storage: s})
+}
+
+type developmentArtifactPinStore struct {
+	storage *SQLiteStorage
+}
+
+func (s developmentArtifactPinStore) PinArtifact(key execution.ArtifactKey, pin execution.ArtifactPin) error {
+	if key.ProjectID == "" {
+		return nil
+	}
+	return s.storage.PinArtifact(key, pin)
+}
+
+func (s *SQLiteStorage) bindArtifactPins(catalog *execution.Catalog, store execution.PinStore) error {
 	if catalog == nil {
 		return execution.ErrInvalidRequest
 	}
@@ -18,7 +42,7 @@ func (s *SQLiteStorage) BindArtifactPins(catalog *execution.Catalog) error {
 	)`); err != nil {
 		return err
 	}
-	return catalog.BindPinStore(s)
+	return catalog.BindPinStore(store)
 }
 
 // PinArtifact is called only by the trusted catalog after canonical bundle
