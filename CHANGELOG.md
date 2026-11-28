@@ -3,6 +3,34 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `f331790b` — 2026-11-28 22:40:44 +0330 — Merge pull request #70 from arashrasoulzadeh/database-production-verification
+  Files: 
+- `cc0d90e9` — 2026-11-28 22:33:42 +0330 — Record PR 69 verification failures and expanded database CI gate
+  Files: roadmap_backend.md
+- `fab25f44` — 2026-11-28 22:33:35 +0330 — Expose database formatting diffs and run broker regression contracts in database CI
+  Files: .github/workflows/database.yml
+- `f8f4930c` — 2026-11-28 22:33:01 +0330 — Include relational database in mandatory plugin guide index
+  Files: docs/plugin-guides/index.md
+- `9a0a47ee` — 2026-11-28 22:32:46 +0330 — Fix remaining PR 69 database and observation formatting failures
+  Files: internal/plugin/database_observation_reclaim.go,internal/plugin/database_watch.go internal/plugin/observation_handoff.go,internal/plugin/observations.go tests/database/scale_benchmark_test.go,tests/plugin/database_watch_broker_test.go
+- `681f1a4d` — 2026-11-28 18:54:31 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
+- `ad4a9e1f` — 2026-11-28 22:18:24 +0330 — Record observed database baseline CI failures and executable release gates
+  Files: roadmap_backend.md
+- `4ad3890f` — 2026-11-28 22:17:59 +0330 — Add database guide payload examples and explicit release limitations
+  Files: docs/plugin-guides/database.md
+- `0468f89f` — 2026-11-28 22:17:50 +0330 — Document mounted metrics and Neuron management HTTP routes
+  Files: docs/http-api.md
+- `0b2c77da` — 2026-11-28 22:17:44 +0330 — Align legacy worker recovery test with shared Neuron refresh action
+  Files: tests/admin-ui/pages.test.mjs
+- `213befb3` — 2026-11-28 22:17:08 +0330 — Apply CI-reported Go formatting corrections (HTTP and execution tests)
+  Files: internal/app/admin.go,internal/app/neuron_metrics.go internal/app/project_http.go,tests/execution/function_profile_test.go tests/neuron/function_warm_macos_test.go
+- `22bac3d4` — 2026-11-28 22:16:53 +0330 — Apply CI-reported Go formatting corrections (Neuron runtime)
+  Files: internal/execution/function_profile.go,internal/neuron/function_runtime.go internal/neuron/function_warm_pool.go,internal/neuron/function_warm_pool_test.go internal/neuron/warm_start_gate_darwin.go,internal/neuron/warm_start_gate_other.go
+- `8dd2a093` — 2026-11-28 22:16:37 +0330 — Apply CI-reported Go formatting corrections (storage and logs)
+  Files: internal/admin/function_logs.go,internal/admin/function_logs_test.go internal/plugin/legacy_storage_adapter.go,internal/plugin/legacy_table_admin_test.go internal/plugin/sqlite_storage.go,internal/plugin/typescript_worker.go
+- `f17950c3` — 2026-11-28 22:16:21 +0330 — Apply CI-reported Go formatting corrections (Cortex and admin)
+  Files: cmd/brain/neuron.go,internal/admin/functions.go internal/cortex/function_histograms.go,internal/cortex/performance.go internal/cortex/scheduler.go,internal/cortex/telemetry.go
 - `e4ccae4d` — 2026-11-28 21:53:15 +0330 — Merge pull request #69 from arashrasoulzadeh/database-redesign-next
   Files: 
 - `eef16998` — 2026-11-28 21:48:50 +0330 — test(database): cover disabled capture, forged watch audience and invalid poll payloads
@@ -75,31 +103,3 @@ Automatically generated from commits on main.
   Files: cmd/brain/database.go,cmd/brain/database_migration.go docs/database-redesign.md,internal/database/catalog.go internal/database/fingerprint.go,internal/database/migration.go internal/database/migration_plan.go,internal/database/provision.go internal/database/transaction.go,tests/database/migration_test.go tests/database/postgres_test.go
 - `effa500f` — 2026-11-28 20:32:00 +0330 — feat(database): add version-checked native upsert with explicit operator grant
   Files: docs/database-redesign.md,internal/database/command.go internal/database/mutation.go,plugins/database/plugin.yaml plugins/sdk-typescript/src/manifest-operations.generated.d.ts,tests/database/mutation_test.go tests/database/plugin.test.ts,tests/database/postgres_test.go
-- `383e7b57` — 2026-11-28 20:20:21 +0330 — Update database plugin guide for structured operations and native schema objects
-  Files: docs/plugin-guides/database.md
-- `526db3d0` — 2026-11-28 20:20:14 +0330 — Record implemented database milestones and remaining verification gates
-  Files: roadmap_backend.md
-- `eca2763a` — 2026-11-28 20:20:06 +0330 — Document native schema creation capabilities and limits
-  Files: docs/database-redesign.md
-- `33273574` — 2026-11-28 20:19:57 +0330 — Exercise native unique and foreign-key enforcement in PostgreSQL
-  Files: tests/database/postgres_test.go
-- `4c6e43d9` — 2026-11-28 20:19:15 +0330 — Validate managed foreign-key targets and serialize guided DDL
-  Files: internal/database/provision.go
-- `e4e77d82` — 2026-11-28 20:19:04 +0330 — Integrate index and constraint definitions into guided table creation
-  Files: internal/database/schema.go
-- `2e0153d5` — 2026-11-28 20:18:57 +0330 — Build bounded native indexes and same-project foreign keys
-  Files: internal/database/schema_objects.go
-- `22629a87` — 2026-11-28 20:18:47 +0330 — Specify native indexes and same-project relationship validation
-  Files: tests/database/schema_objects_test.go
-- `eb6776b1` — 2026-11-28 20:17:32 +0330 — Document PostgreSQL 16 role isolation and deployment constraints
-  Files: docs/database-redesign.md
-- `13cdddf0` — 2026-11-28 20:17:24 +0330 — Test role drift between transaction admission and commit
-  Files: tests/database/postgres_test.go
-- `62a524e1` — 2026-11-28 20:17:05 +0330 — Restrict PostgreSQL 16 role memberships during provisioning
-  Files: internal/database/provision.go
-- `1ee53dfc` — 2026-11-28 20:16:57 +0330 — Enforce runtime role isolation at transaction admission and commit
-  Files: internal/database/transaction.go
-- `781e5578` — 2026-11-28 20:15:59 +0330 — feat(database): validate PostgreSQL role memberships and schema privileges at runtime
-  Files: internal/database/roles.go
-- `20a83b01` — 2026-11-28 20:15:40 +0330 — test(database): specify fail-closed runtime role membership and schema privilege checks
-  Files: tests/database/postgres_test.go
