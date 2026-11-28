@@ -8,6 +8,8 @@ import json
 import math
 import os
 import re
+import sqlite3
+from pathlib import Path
 import sys
 import threading
 import time
@@ -90,6 +92,41 @@ def metric_delta(before, after):
     return result
 
 
+def log_watermark(path):
+    if not path.is_file():
+        return None
+    with sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=5) as db:
+        return db.execute("SELECT COALESCE(MAX(sequence),0) FROM function_logs").fetchone()[0]
+
+
+def log_report(path, watermark, project, name):
+    if watermark is None:
+        return None
+    with sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True, timeout=5) as db:
+        rows = db.execute(
+            "SELECT record_json FROM function_logs WHERE sequence>? AND project_id=? AND name=? ORDER BY sequence",
+            (watermark, project, name)).fetchall()
+    groups = {"warm": [], "cold": [], "unprofiled": []}
+    stage_values = collections.defaultdict(list)
+    for (record,) in rows:
+        log = json.loads(record)
+        if log.get("status") != "success":
+            continue
+        steps = {step["name"]: step for step in log.get("steps", [])}
+        mode = "warm" if "warm sandbox hit" in steps else ("cold" if "sandbox startup" in steps else "unprofiled")
+        ms = log["duration_ns"] / 1e6 if "duration_ns" in log else log["duration_ms"]
+        groups[mode].append(ms)
+        for stage in ("sandbox execution", "cortex queue wait", "cortex assignment", "warm pool lookup and wait", "sandbox startup", "sandbox invocation"):
+            if stage in steps:
+                step = steps[stage]
+                stage_values[stage].append(step["duration_ns"] / 1e6 if "duration_ns" in step else step["duration_ms"])
+    profiled = len(groups["warm"]) + len(groups["cold"])
+    return {"matching_records": len(rows), "profiled_successes": profiled,
+            "warm_hit_rate_percent": round(100 * len(groups["warm"]) / profiled, 2) if profiled else None,
+            "function_log_latency_by_mode": {mode: latency(values) for mode, values in groups.items()},
+            "stage_latency": {stage: latency(values) for stage, values in stage_values.items()}}
+
+
 def run(args):
     url = args.url or ("http://127.0.0.1:18082/%s/admin/functions" % args.project if args.draft_source else "http://127.0.0.1:18082/%s/functions/%s" % (args.project, args.name))
     host, port, path = endpoint(url)
@@ -128,6 +165,13 @@ def run(args):
         conn.close()
     time.sleep(args.warmup_delay)
     before = scrape(metric_host, metric_port, token, args.timeout)
+    log_path = Path(args.log_db)
+    log_warning = None
+    try:
+        watermark = log_watermark(log_path)
+    except (OSError, sqlite3.Error) as error:
+        watermark = None
+        log_warning = str(error)
     lock = threading.Lock()
     next_index = 0
     start = time.perf_counter()
@@ -172,6 +216,15 @@ def run(args):
         "http_all_attempt_latency": latency([ms for _, ms in rows]),
         "neuron_metrics": metrics,
     }
+    try:
+        result["local_function_logs"] = log_report(log_path, watermark, args.project, args.name)
+    except (OSError, sqlite3.Error, ValueError, KeyError) as error:
+        result["local_function_logs"] = None
+        log_warning = str(error)
+    if log_warning:
+        result["log_warning"] = "local log analysis unavailable: " + log_warning
+    elif result["local_function_logs"] is not None and result["local_function_logs"]["matching_records"] != len(rows):
+        result["log_warning"] = "matching local logs differ from request count; check project ID, concurrent traffic or log persistence"
     if metrics is None:
         result["metrics_warning"] = "set BRAIN_METRICS_TOKEN in both Brain and benchmark environments for warm/cold counts"
     elif metrics["profiled_successes"] != len(successes):
@@ -195,6 +248,7 @@ def main():
     parser.add_argument("--warmup-delay", type=float, default=.2)
     parser.add_argument("--timeout", type=float, default=20)
     parser.add_argument("--output", help="optional JSON report path")
+    parser.add_argument("--log-db", default=".local/function-logs.sqlite", help="local Brain log database for read-only per-stage statistics")
     args = parser.parse_args()
     if (not 1 <= args.requests <= 100000 or not 1 <= args.concurrency <= 128
             or not 0 <= args.warmup <= 10000 or not math.isfinite(args.rate) or args.rate < 0
