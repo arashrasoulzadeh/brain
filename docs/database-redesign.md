@@ -24,6 +24,14 @@ Example definition:
 
 Provisioning creates project-specific schema and restricted owner/runtime/writer roles. Names are derived from fixed-width hashes so long and mixed-case project IDs cannot collide through PostgreSQL identifier truncation. The writer role is reserved; it has no direct table grants. The host login may only be a member of isolated API roles, with SET enabled and INHERIT and ADMIN disabled. It must not have database/schema CREATE privileges or direct usage of project schemas. Provisioning checks these privileges and denies unexpected API role members. Each application transaction checks the original login, effective API role, owner role, role memberships and project schema privileges both before executing the command and before committing. These checks fail closed on detected drift; database administrators remain trusted and concurrent privileged DDL must be coordinated with application maintenance. The extra catalog checks have not yet been benchmarked. The schema CLI creates UUID primary keys, record versions, timestamps, RLS and transactional capture triggers. It does not expose arbitrary SQL or destructive schema changes. The migration role must be authorized to create roles, create schemas and set the project owner role.
 
+Guided table creation also accepts `indexes`, `unique_constraints`, and `foreign_keys`. Each object has a validated name and one to eight distinct managed columns. Indexes optionally set `unique: true`; foreign keys specify `reference_table` and `reference_columns` of equal arity. Targets must be managed tables in the same project schema (or the table being created). Foreign keys use NO ACTION for updates/deletes; cascades are not exposed. The plan is bounded to 32 schema objects and executes in the existing migration transaction with a project advisory lock. PostgreSQL validates uniqueness and type compatibility. Example for an existing managed `customers` table:
+
+```json
+{"name":"orders","columns":[{"name":"customer_id","type":"uuid"},{"name":"code","type":"string"}],"indexes":[{"name":"orders_customer_code_idx","columns":["customer_id","code"]}],"unique_constraints":[{"name":"orders_code_key","columns":["code"]}],"foreign_keys":[{"name":"orders_customer_fk","columns":["customer_id"],"reference_table":"customers","reference_columns":["id"]}]}
+```
+
+These additions cover creation only. Altering existing tables, check/default/generated expressions, versioned migration history, and drift fingerprints remain release blockers.
+
 Install and enable the new plugin only after provisioning. Grant its capabilities and appropriate exact-resource access rules through existing operator controls. The new page is the manifest-driven Relational Database screen; the old Database alias remains bound to Tables.
 
 ## Native commands
