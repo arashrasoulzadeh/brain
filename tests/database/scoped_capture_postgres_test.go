@@ -34,10 +34,21 @@ func verifyScopedCapture(t *testing.T, ctx context.Context, admin *sql.DB, store
 		}
 	}
 	migrate(1, "scope-policy", &policy, nil)
+	userWatchContext := project.WithCaller(ctx, projectID, "user:"+projectID+":alice")
+	unexpectedWatch := func(context.Context, database.WatchScope) error {
+		t.Fatal("unavailable watch reached host callback")
+		return nil
+	}
+	if err := store.WithPublishedWatch(userWatchContext, table.Name, allow, unexpectedWatch); err == nil {
+		t.Fatal("watch admitted without scoped capture")
+	}
 	migrate(2, "scope-capture", nil, []database.MigrationStep{{Kind: "enable_scoped_capture"}})
 	names, _ := database.Names(projectID)
 	schema, _ := database.QuoteIdentifier(names.Schema)
 	budget := schema + `."_brain_outbox_budget"`
+	if err := store.WithPublishedWatch(userWatchContext, table.Name, allow, unexpectedWatch); err == nil {
+		t.Fatal("watch admitted before native delivery activation")
+	}
 	// Beta has only historical events before this point. Activate delivery
 	// exclusively inside the disposable integration project.
 	if _, err := admin.ExecContext(ctx, "UPDATE "+budget+" SET enabled=true WHERE singleton"); err != nil {
@@ -175,10 +186,18 @@ func verifyScopedCapture(t *testing.T, ctx context.Context, admin *sql.DB, store
 	if err := store.WithLeasedChange(delivery, forged, allow, handoff); !errors.Is(err, database.ErrSchemaDrift) || handoffs != 1 {
 		t.Fatalf("forged lease delivered: %d %v", handoffs, err)
 	}
+	forged = moved
+	forged.NewScope = &database.ChangeScope{Mode: "owner", Owner: projectID + ":charlie"}
+	if err := store.WithLeasedChange(delivery, forged, allow, handoff); !errors.Is(err, database.ErrSchemaDrift) || handoffs != 1 {
+		t.Fatalf("forged recipient scope delivered: %d %v", handoffs, err)
+	}
 	if err := store.WithLeasedChange(delivery, moved, allow, func(context.Context) error { return denied }); !errors.Is(err, denied) {
 		t.Fatalf("failed handoff was acknowledged: %v", err)
 	}
 	migrate(3, "scope-revoked", &database.ReadExposure{Mode: "private"}, nil)
+	if err := store.WithPublishedWatch(userWatchContext, table.Name, allow, unexpectedWatch); !errors.Is(err, database.ErrScopeRequired) {
+		t.Fatalf("revoked publication admitted a watch: %v", err)
+	}
 	if err := store.WithLeasedChange(delivery, moved, allow, handoff); !errors.Is(err, database.ErrSchemaDrift) || handoffs != 1 {
 		t.Fatalf("stale capture handoff: %d %v", handoffs, err)
 	}

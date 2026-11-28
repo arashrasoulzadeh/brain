@@ -70,6 +70,11 @@ func TestDatabaseWatchBrokerRequiresReadGrantAndLiveSession(t *testing.T) {
 			t.Fatalf("unsafe watch payload dispatched: %v", err)
 		}
 	}
+	for _, payload := range []string{`{"table":"items","ticket":"short","after":"short"}`, `{"table":"items","ticket":null,"after":"short"}`, `{"table":"items","ticket":"short","after":"short","actor":"operator:root"}`} {
+		if err := invoke(poll, "valid-session", payload); err == nil || calls.Load() != 0 {
+			t.Fatalf("malformed watch poll dispatched: %v", err)
+		}
+	}
 	pollPayload := `{"table":"items","ticket":"`+strings.Repeat("a",32)+`","after":"`+strings.Repeat("b",32)+`"}`
 	if err := invoke(poll, "valid-session", pollPayload); !errors.Is(err, plugin.ErrStoredResourceMissing) || calls.Load() != 1 {
 		t.Fatalf("authorized poll did not reach restricted storage: %v", err)
