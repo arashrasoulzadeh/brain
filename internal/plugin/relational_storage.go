@@ -1,0 +1,126 @@
+package plugin
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"strings"
+
+	"brain/internal/database"
+	"brain/internal/project"
+
+	"github.com/lib/pq"
+)
+
+// relationalStoragePlanner composes the existing SQLite compatibility adapter
+// with host-owned relational primitives. Legacy inventory and observation
+// methods are preserved through the embedded planner.
+type relationalStoragePlanner struct {
+	legacyStoragePlanner
+	relational *database.Store
+	registry   *Registry
+}
+
+// BindRelationalStorage must follow BindSQLiteStorage during host setup.
+// A nil relational store deliberately fails closed, not to an in-memory table.
+func (r *Registry) BindRelationalStorage(store *database.Store) error {
+	r.storagePlannerMu.Lock()
+	defer r.storagePlannerMu.Unlock()
+	legacy, ok := r.storagePlanner.(legacyStoragePlanner)
+	if !ok {
+		return ErrLifecycleStorage
+	}
+	r.storagePlanner = relationalStoragePlanner{legacyStoragePlanner: legacy, relational: store, registry: r}
+	return nil
+}
+
+func (p relationalStoragePlanner) Supports(pluginID string) bool {
+	return pluginID == "database" || p.legacyStoragePlanner.Supports(pluginID)
+}
+
+func (p relationalStoragePlanner) Prepare(request WorkerRequest) (WorkerRequest, func() error, error) {
+	if request.PluginID == "database" {
+		return request, nil, ErrGrantDenied // Requires response-aware commit.
+	}
+	return p.legacyStoragePlanner.Prepare(request)
+}
+
+func (p relationalStoragePlanner) prepareResponseWithObservations(request WorkerRequest) (WorkerRequest, func(*WorkerResponse, []observationDelivery) error, error) {
+	if request.PluginID != "database" {
+		return p.legacyStoragePlanner.prepareResponseWithObservations(request)
+	}
+	if p.relational == nil {
+		return request, nil, ErrStoredResourceMissing
+	}
+	actor := request.accessPrincipal
+	if !strings.HasPrefix(actor, "operator:") || !validAccessPrincipal(actor) || request.originalPrincipal() != actor || request.Project == nil || request.Project.ID != request.ProjectID || !request.Project.Active {
+		return request, nil, ErrActorDenied
+	}
+	kind, ok := strings.CutPrefix(request.Operation, "database.")
+	if !ok {
+		return request, nil, ErrInvalidWorkerRequest
+	}
+	command, err := database.DecodeCommand(kind, request.Payload)
+	if err != nil {
+		return request, nil, relationalError(err)
+	}
+	return request, func(response *WorkerResponse, deliveries []observationDelivery) error {
+		if response == nil || len(response.Observations) != 0 || len(deliveries) != 0 {
+			return ErrInvalidWorkerRequest
+		}
+		var approval struct {
+			Approved  bool   `json:"approved"`
+			Operation string `json:"operation"`
+			Table     string `json:"table"`
+		}
+		if json.Unmarshal(response.Payload, &approval) != nil || !approval.Approved || approval.Operation != request.Operation || approval.Table != command.Table {
+			return ErrInvalidWorkerRequest
+		}
+		ctx := project.WithCaller(request.executionContext(), request.ProjectID, actor)
+		var result json.RawMessage
+		err := p.relational.WithinProject(ctx, !command.IsWrite(), func(ctx context.Context, tx *sql.Tx, namespace database.Namespace) error {
+			var err error
+			result, err = command.Execute(ctx, tx, namespace, actor)
+			return err
+		}, func() error {
+			// Registry admission and lifecycle read locks remain held while
+			// this callback runs; recheck project and effective grants.
+			if err := request.executionContext().Err(); err != nil {
+				return err
+			}
+			return p.registry.authorizeInvocationLocked(request, false)
+		})
+		if err != nil {
+			return relationalError(err)
+		}
+		response.Payload = result
+		return nil
+	}, nil
+}
+
+func relationalError(err error) error {
+	switch {
+	case errors.Is(err, database.ErrQuery), errors.Is(err, database.ErrIdentifier):
+		return ErrInvalidWorkerRequest
+	case errors.Is(err, database.ErrConflict), errors.Is(err, database.ErrIdempotency):
+		return ErrModelConflict
+	case errors.Is(err, database.ErrSchemaDrift), errors.Is(err, database.ErrUnavailable):
+		return ErrStoredResourceMissing
+	case errors.Is(err, database.ErrScopeRequired), errors.Is(err, database.ErrUnsafeRole):
+		return ErrActorDenied
+	case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+		return err
+	}
+	var pgError *pq.Error
+	if errors.As(err, &pgError) {
+		switch string(pgError.Code) {
+		case "23505", "23503", "23514", "23502":
+			return ErrModelConflict
+		case "42501":
+			return ErrActorDenied
+		}
+	}
+	// Driver errors may contain SQL fragments, credentials or sensitive values.
+	return ErrStoredResourceMissing
+}
