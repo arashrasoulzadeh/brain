@@ -69,6 +69,21 @@ FROM pg_catalog.pg_roles WHERE rolname=$1`, role).Scan(&safe)
 			return err
 		}
 	}
+	if _, err := tx.ExecContext(ctx, "SET LOCAL ROLE "+owner); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, "SET LOCAL search_path = pg_catalog"); err != nil {
+		return err
+	}
+	plan, err := journalPlan(names)
+	if err != nil {
+		return err
+	}
+	for _, statement := range plan {
+		if _, err := tx.ExecContext(ctx, statement); err != nil {
+			return err
+		}
+	}
 	return tx.Commit()
 }
 

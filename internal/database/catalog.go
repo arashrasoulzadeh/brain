@@ -33,6 +33,9 @@ var catalogTypes = map[string]string{
 // It refuses unmanaged relations, schema ownership drift, disabled RLS, and
 // missing or disabled version triggers. Exposure policy may narrow this view.
 func Inspect(ctx context.Context, tx *sql.Tx, namespace Namespace, name string) (Table, error) {
+	if strings.HasPrefix(name, "_brain_") {
+		return Table{}, ErrSchemaDrift
+	}
 	if _, err := QuoteIdentifier(name); err != nil {
 		return Table{}, err
 	}
@@ -54,6 +57,9 @@ AND EXISTS (SELECT 1 FROM pg_catalog.pg_constraint pk
 AND EXISTS (SELECT 1 FROM pg_catalog.pg_trigger tr JOIN pg_catalog.pg_proc fn ON fn.oid=tr.tgfoid
  WHERE tr.tgrelid=c.oid AND tr.tgname='_brain_record_version' AND tr.tgenabled IN ('O','A')
  AND fn.pronamespace=n.oid AND fn.proname='_brain_record_version')
+AND EXISTS (SELECT 1 FROM pg_catalog.pg_trigger tr JOIN pg_catalog.pg_proc fn ON fn.oid=tr.tgfoid
+ WHERE tr.tgrelid=c.oid AND tr.tgname='_brain_capture' AND tr.tgenabled IN ('O','A')
+ AND fn.pronamespace=n.oid AND fn.proname='_brain_capture')
 ORDER BY a.attnum LIMIT 129`, namespace.Schema, name, namespace.Owner)
 	if err != nil {
 		return Table{}, err
@@ -125,6 +131,7 @@ func ListTables(ctx context.Context, tx *sql.Tx, namespace Namespace, after stri
 JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
 WHERE n.nspname=$1 AND pg_catalog.pg_get_userbyid(c.relowner)=$2
 AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity
+AND c.relname::text !~ '^_brain_'
 AND pg_catalog.has_any_column_privilege(c.oid,'SELECT')
 AND c.relname::text COLLATE "C" > $3::text COLLATE "C"
 ORDER BY c.relname::text COLLATE "C" LIMIT $4`, namespace.Schema, namespace.Owner, after, limit+1)

@@ -39,6 +39,10 @@ func CreateTablePlan(namespace Namespace, definition TableDefinition) ([]string,
 	if err != nil {
 		return nil, err
 	}
+	capture, err := qualifiedRelation(namespace, "_brain_capture")
+	if err != nil {
+		return nil, err
+	}
 	columns := []string{
 		`"id" UUID PRIMARY KEY DEFAULT pg_catalog.gen_random_uuid()`,
 		`"_brain_version" BIGINT NOT NULL DEFAULT 1 CHECK ("_brain_version" > 0)`,
@@ -74,6 +78,7 @@ END;
 $brain$`,
 		"REVOKE ALL ON FUNCTION " + function + "() FROM PUBLIC",
 		`CREATE TRIGGER "_brain_record_version" BEFORE UPDATE ON ` + table + " FOR EACH ROW EXECUTE FUNCTION " + function + "()",
+		`CREATE TRIGGER "_brain_capture" AFTER INSERT OR UPDATE OR DELETE ON ` + table + " FOR EACH ROW EXECUTE FUNCTION " + capture + "()",
 		"ALTER TABLE " + table + " ENABLE ROW LEVEL SECURITY",
 		"ALTER TABLE " + table + " FORCE ROW LEVEL SECURITY",
 		`CREATE POLICY "_brain_operator" ON ` + table + " TO " + runtime +
