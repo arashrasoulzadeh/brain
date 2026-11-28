@@ -102,6 +102,7 @@ type devCluster struct {
 	controlMu     sync.Mutex
 	controlCtx    context.Context
 	controlCancel context.CancelFunc
+	reloadPlugins bool
 	closeOnce     sync.Once
 }
 
@@ -116,6 +117,10 @@ func startDevCluster(server *app.Server, httpAddress string) (*devCluster, error
 	}
 	if mode == "" {
 		mode = "cortex"
+	}
+	reload := os.Getenv("BRAIN_DEV_RELOAD_PLUGINS")
+	if reload != "" && (reload != "1" || mode != "cortex") {
+		return nil, errors.New("BRAIN_DEV_RELOAD_PLUGINS=1 requires managed Cortex development")
 	}
 	count, err := strconv.Atoi(rawCount)
 	if err != nil || count < 0 || count > 32 || !strings.HasPrefix(httpAddress, "127.0.0.1:") || os.Getenv("BRAIN_LOCAL_DEV") != "1" {
@@ -133,7 +138,7 @@ func startDevCluster(server *app.Server, httpAddress string) (*devCluster, error
 		return nil, err
 	}
 	controlCtx, controlCancel := context.WithCancel(context.Background())
-	cluster := &devCluster{dir: dir, controlCtx: controlCtx, controlCancel: controlCancel}
+	cluster := &devCluster{dir: dir, controlCtx: controlCtx, controlCancel: controlCancel, reloadPlugins: reload == "1"}
 	success := false
 	defer func() {
 		if !success {

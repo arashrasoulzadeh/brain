@@ -4,6 +4,7 @@
 import json
 import os
 import signal
+import sqlite3
 import subprocess
 import tempfile
 import time
@@ -31,6 +32,7 @@ class DevNeuronProcessesTest(unittest.TestCase):
                        BRAIN_LOCAL_DEV="1", BRAIN_LOCAL_MACOS="1", BRAIN_DEV_WORKERS="4", BRAIN_DEV_SLOTS="1")
             # Verify the default rather than an explicitly selected Cortex mode.
             env.pop("BRAIN_DEV_PLUGIN_EXECUTION", None)
+            env.pop("BRAIN_DEV_RELOAD_PLUGINS", None)
             log_path = root / "server.log"
             with log_path.open("w+") as log:
                 process = subprocess.Popen([str(binary)], cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
@@ -94,6 +96,62 @@ class DevNeuronProcessesTest(unittest.TestCase):
                     except ProcessLookupError:
                         pass
                     process.wait(timeout=5)
+
+            # Reproduce an older shared artifact pin against the current
+            # checkout using only this disposable test database.
+            with sqlite3.connect(env["PROJECTS_FILE"]) as db:
+                pin, = db.execute(
+                    "SELECT pin_json FROM execution_artifact_pins WHERE project_id='' AND artifact_id='subscriptions'"
+                ).fetchone()
+                stale = json.loads(pin)
+                stale["Digest"] = "0" * 64
+                stale_pin = json.dumps(stale)
+                db.execute(
+                    "UPDATE execution_artifact_pins SET pin_json=? WHERE project_id='' AND artifact_id='subscriptions'",
+                    (stale_pin,),
+                )
+            restart_env = dict(env, BRAIN_DEV_WORKERS="0")
+            strict = subprocess.run([str(binary)], cwd=ROOT, env=restart_env,
+                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=30)
+            self.assertNotEqual(strict.returncode, 0)
+            self.assertIn("plugin artifact subscriptions@", strict.stdout)
+            self.assertIn("execution artifact version already pinned", strict.stdout)
+            nonmanaged_env = dict(restart_env, BRAIN_DEV_RELOAD_PLUGINS="1")
+            nonmanaged_env.pop("BRAIN_DEV_WORKERS")
+            rejected = subprocess.run([str(binary)], cwd=ROOT, env=nonmanaged_env,
+                                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=30)
+            self.assertNotEqual(rejected.returncode, 0)
+            self.assertIn("requires managed local Neurons", rejected.stdout)
+            with log_path.open("w+") as log:
+                process = subprocess.Popen([str(binary)], cwd=ROOT,
+                                           env=dict(restart_env, BRAIN_DEV_RELOAD_PLUGINS="1"),
+                                           stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
+                try:
+                    deadline = time.monotonic() + 30
+                    while time.monotonic() < deadline:
+                        if process.poll() is not None:
+                            self.fail(log_path.read_text())
+                        try:
+                            with urllib.request.urlopen(origin + "/_system/livez", timeout=1) as response:
+                                self.assertEqual(response.read(), b"ok\\n")
+                            break
+                        except OSError:
+                            time.sleep(.25)
+                    else:
+                        self.fail(log_path.read_text())
+                    process.send_signal(signal.SIGTERM)
+                    self.assertEqual(process.wait(timeout=15), 0, log_path.read_text())
+                finally:
+                    try:
+                        os.killpg(process.pid, signal.SIGKILL)
+                    except ProcessLookupError:
+                        pass
+                    process.wait(timeout=5)
+            with sqlite3.connect(env["PROJECTS_FILE"]) as db:
+                actual, = db.execute(
+                    "SELECT pin_json FROM execution_artifact_pins WHERE project_id='' AND artifact_id='subscriptions'"
+                ).fetchone()
+                self.assertEqual(actual, stale_pin)
 
 
 if __name__ == "__main__":
