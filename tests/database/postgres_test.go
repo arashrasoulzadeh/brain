@@ -37,7 +37,7 @@ func TestPostgresNativeRecords(t *testing.T) {
 	}
 	suffix := hex.EncodeToString(entropy[:])
 	login := "test_login_" + suffix
-	alpha, beta := "test_alpha_" + suffix, "test_beta_" + suffix
+	alpha, beta := "test_alpha_"+suffix, "test_beta_"+suffix
 	quotedLogin, _ := database.QuoteIdentifier(login)
 	if _, err := admin.ExecContext(ctx, "CREATE ROLE "+quotedLogin+" LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD '"+suffix+"'"); err != nil {
 		t.Fatal("create test runtime role failed")
