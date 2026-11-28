@@ -45,9 +45,9 @@ func TestMacOSPublishedDatabaseFunctionSandbox(t *testing.T) {
 	req := execution.Request{
 		ID: "published-db-sandbox", TraceID: "published-db-sandbox", ProjectID: "alpha",
 		Artifact: execution.Artifact{ID: "published-db-sandbox", ProjectID: "alpha", Version: "1", Digest: execution.ArtifactDigest(bundle), Entrypoint: "functions.call"},
-		Runtime: r.Capability(), Input: json.RawMessage("null"), Deadline: time.Now().Add(15 * time.Second),
+		Runtime:  r.Capability(), Input: json.RawMessage("null"), Deadline: time.Now().Add(15 * time.Second),
 		Limits: execution.Limits{CPUTime: neuron.TypeScriptCPU, MemoryBytes: neuron.TypeScriptMemory, InputBytes: 4096, OutputBytes: 4096},
-		Auth: execution.Authorization{ProjectID: "alpha", OriginalCaller: "public", Caller: "public", Capability: "functions.call", Resource: "hello"},
+		Auth:   execution.Authorization{ProjectID: "alpha", OriginalCaller: "public", Caller: "public", Capability: "functions.call", Resource: "hello"},
 	}
 	calls := 0
 	ctx = execution.WithHostCaller(ctx, func(_ context.Context, operation string, input json.RawMessage) (json.RawMessage, error) {

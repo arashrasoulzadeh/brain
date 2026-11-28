@@ -22,6 +22,7 @@ type publishedDatabaseInvocation struct {
 	mu                                       sync.Mutex
 	staged                                   *functionPluginRequest
 	reads                                    []functionPluginRequest
+	calls                                    int
 	rejected, closed                         bool
 }
 
@@ -49,9 +50,10 @@ func (p *publishedDatabaseInvocation) invokeLocked(ctx context.Context, registry
 func (p *publishedDatabaseInvocation) call(ctx context.Context, registry *plugin.Registry, operation string, payload json.RawMessage) (json.RawMessage, error) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.closed || p.rejected || len(p.reads) >= execution.MaxHostCalls || registry == nil || ctx.Err() != nil {
+	if p.closed || p.rejected || p.calls >= execution.MaxHostCalls || registry == nil || ctx.Err() != nil || !execution.ValidHostCall(operation, payload) {
 		return nil, execution.ErrHostCallDenied
 	}
+	p.calls++
 	functionDrafts.RLock()
 	defer functionDrafts.RUnlock()
 	switch operation {
@@ -87,6 +89,10 @@ func (p *publishedDatabaseInvocation) call(ctx context.Context, registry *plugin
 	fields["idempotency_key"], _ = json.Marshal("function-" + hex.EncodeToString(sum[:]))
 	bound, err := json.Marshal(fields)
 	if err != nil {
+		p.rejected = true
+		return nil, execution.ErrHostCallDenied
+	}
+	if err := registry.CheckPublishedFunctionDatabase(ctx, p.projectID, p.name, p.principal, p.sessionToken, operation, bound, p.allowLocked); err != nil {
 		p.rejected = true
 		return nil, execution.ErrHostCallDenied
 	}

@@ -78,7 +78,8 @@ Keep published reads/writes, function writes, observation delivery, published su
 
 PR #73 adds exact `database.published.<capability>:<table>` grants pinned with immutable publication source/method, immediate settings revocation checks, original-caller public/user get/list routing, staged authenticated owner insert/update/delete (non-GET only), and bounded Cortex/Synapse/Neuron host calls. Production flags remain unchanged. The local publication metadata lock spans host database commit; this is not multi-host coordination.
 
-- [ ] Verify the real PostgreSQL published function integration regression (fixture worker replies), durable permission snapshot test, and authenticated write rollback/idempotency and revocation tests.
+- [x] Verify the initial real PostgreSQL published function integration regression (fixture worker replies), durable permission snapshot test, and authenticated insert rollback/idempotency and revocation tests. [Database CI at 1ea62fba](https://github.com/arashrasoulzadeh/brain/actions/runs/46192261300) executed TestDatabasePublishedFunctionPostgres (3.65s), TestPublishedDatabasePermissionsRequireRepublish, TestPublishedDatabaseHostCallLeasePreservesCaller and TestGRPCNestedReadOnSameTwoSlotNeuron; all passed. Native runtime test was explicitly skipped in that job.
+- [ ] Verify the expanded native PostgreSQL get/update/delete, feature-gate and forged project/projection regressions, and the final branch after the staging admission and call-budget hardening.
 - [ ] Verify gRPC parent/child published database transport and native macOS sandbox host calls; then run the combined actual HTTP/worker/PostgreSQL deployment path.
 - [ ] Retain default-denied gates until all production integration, security and recovery criteria pass.
 
