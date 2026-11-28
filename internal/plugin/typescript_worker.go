@@ -308,10 +308,10 @@ func (w *TypeScriptWorker) HandleContext(ctx context.Context, request WorkerRequ
 	return w.handleContext(ctx, request, nil)
 }
 
-// HandleContextWithHostCalls is reserved for the trusted operator draft
+// HandleContextWithHostCalls is reserved for the trusted function
 // runtime. Other plugin workers have no host-call authority on their stdio.
 func (w *TypeScriptWorker) HandleContextWithHostCalls(ctx context.Context, request WorkerRequest, handler execution.HostCallFunc) WorkerResponse {
-	if request.PluginID != "functions" || request.Operation != "functions.invoke" || handler == nil {
+	if request.PluginID != "functions" || (request.Operation != "functions.invoke" && request.Operation != "functions.call") || handler == nil {
 		return WorkerResponse{Protocol: request.Protocol, ErrorCode: ErrInvalidWorkerRequest.Error()}
 	}
 	return w.handleContext(ctx, request, handler)
