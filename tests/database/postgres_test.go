@@ -150,6 +150,38 @@ func TestPostgresNativeRecords(t *testing.T) {
 	if row["amount"] != "12345678901234567890.123456" {
 		t.Fatalf("decimal was not lossless: %#v", row)
 	}
+	filterCases := []struct {
+		name    string
+		filters string
+		want    int
+	}{
+		{"membership", `[{"column":"name","operator":"in","value":["missing","updated"]}]`, 1},
+		{"not in", `[{"column":"name","operator":"not_in","value":["updated"]}]`, 0},
+		{"lossless decimal range", `[{"column":"amount","operator":"between","value":["12345678901234567890.123455","12345678901234567890.123457"]}]`, 1},
+		{"literal contains", `[{"column":"name","operator":"contains","value":"dat"}]`, 1},
+		{"no wildcard expansion", `[{"column":"name","operator":"contains","value":"%"}]`, 0},
+		{"prefix", `[{"column":"name","operator":"starts_with","value":"up"}]`, 1},
+		{"suffix", `[{"column":"name","operator":"ends_with","value":"ted"}]`, 1},
+		{"combined filters", `[{"column":"name","operator":"in","value":["updated"]},{"column":"name","operator":"ends_with","value":"other"}]`, 0},
+	}
+	for _, entry := range filterCases {
+		payload := fmt.Sprintf(`{"table":"items","filters":%s}`, entry.filters)
+		result, err := run(alpha, actor, "records.list", payload, allow)
+		if err != nil || len(result["rows"].([]interface{})) != entry.want {
+			t.Fatalf("%s: unexpected filter result %#v %v", entry.name, result, err)
+		}
+	}
+	for _, filters := range []string{
+		`[{"column":"amount","operator":"in","value":[123]}]`,
+		`[{"column":"amount","operator":"contains","value":"123"}]`,
+		`[{"column":"name","operator":"not_in","value":[null]}]`,
+		`[{"column":"missing","operator":"in","value":["updated"]}]`,
+	} {
+		payload := fmt.Sprintf(`{"table":"items","filters":%s}`, filters)
+		if _, err := run(alpha, actor, "records.list", payload, allow); !errors.Is(err, database.ErrQuery) {
+			t.Fatalf("unsafe filter accepted: %s: %v", filters, err)
+		}
+	}
 	changes, err := run(alpha, actor, "changes.list", list, allow)
 	if err != nil || len(changes["rows"].([]interface{})) != 2 {
 		t.Fatalf("outbox not atomic: %#v %v", changes, err)
