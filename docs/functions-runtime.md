@@ -78,13 +78,19 @@ the project, function resource, version, digest and operation. Transient
 invocation IDs deliberately do not participate in this identity. The
 process is never reused after invocation and does not receive request
 inputs or credentials until claimed. Idle entries expire after 30 seconds.
-Operator draft tests are always cold. A disconnect or shutdown clears the
-pool. Burst traffic or a different function may still use the cold path.
+Operator draft tests are cold by default. To explicitly opt in to retaining
+one draft sandbox for at most 30 seconds in the same local-only pool, use
+`BRAIN_DEV_WARM_FUNCTIONS=1 BRAIN_DEV_WARM_DRAFTS=1 make dev WORKERS=10`.
+Drafts and published calls use distinct pool identities. Each draft call
+still requires fresh operator authorization and receives a fresh invocation
+context and host-call bridge. The pool does not execute the draft before
+assignment. A disconnect or shutdown clears the pool. Burst traffic or a different function may still use the cold path.
 
 To evaluate, publish a function and invoke its normal public HTTP route
 sequentially, allowing enough time for replenishment. For initial smoke
 testing use one Neuron, then compare identical traffic with ten Neurons.
-Look for the `warm sandbox hit` step in the execution details. Node
+For an opted-in draft test, repeatedly run the same unmodified source from
+ the function editor. Look for the `warm sandbox hit` step in the execution details. Node
 initialization stages are not counted in the warm request path. Pool
 preparation still consumes CPU and memory; warm latency is not a measure
 of total execution cost.

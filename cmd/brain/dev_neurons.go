@@ -230,7 +230,7 @@ func startDevCluster(server *app.Server, httpAddress string) (*devCluster, error
 		// or other Brain process environment to a Neuron.
 		// GOCOVERDIR belongs to the trusted instrumented Go process, not its
 		// sandbox. The existing OS launcher clears the sandbox environment.
-		for _, name := range []string{"PATH", "HOME", "TMPDIR", "GOCOVERDIR", "BRAIN_DEV_WARM_FUNCTIONS"} {
+		for _, name := range []string{"PATH", "HOME", "TMPDIR", "GOCOVERDIR", "BRAIN_DEV_WARM_FUNCTIONS", "BRAIN_DEV_WARM_DRAFTS"} {
 			if value, ok := os.LookupEnv(name); ok {
 				cmd.Env = append(cmd.Env, name+"="+value)
 			}

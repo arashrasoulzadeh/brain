@@ -100,7 +100,11 @@ func neuronConnect(args []string) error {
 	log.Printf("%s: isolated runtime probe passed (%s)", *id, runner.Capability().Profile)
 	for ctx.Err() == nil {
 		if functionRuntime != nil && *localMacOS && os.Getenv("BRAIN_DEV_WARM_FUNCTIONS") == "1" {
-			functionRuntime.EnableWarmPool(ctx)
+			if os.Getenv("BRAIN_DEV_WARM_DRAFTS") == "1" {
+				functionRuntime.EnableWarmPoolIncludingDrafts(ctx)
+			} else {
+				functionRuntime.EnableWarmPool(ctx)
+			}
 		}
 		err = synapse.RunNeuron(ctx, *address, tlsConfig, cfg)
 		if functionRuntime != nil { functionRuntime.CloseWarmPool() }

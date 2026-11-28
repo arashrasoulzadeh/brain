@@ -126,10 +126,20 @@ func (p *functionWarmPool) close() {
 	p.wg.Wait()
 }
 
-// EnableWarmPool must be called before advertising the runtime. Only published
-// function calls are eligible; operator draft tests keep the cold path.
+// EnableWarmPool must be called before advertising the runtime. Drafts remain
+// cold unless the operator explicitly opts in to short-lived draft retention.
 func (r *UserFunctionRuntime) EnableWarmPool(ctx context.Context) {
+	r.enableWarmPool(ctx, false)
+}
+
+// EnableWarmPoolIncludingDrafts is for explicitly configured local development.
+func (r *UserFunctionRuntime) EnableWarmPoolIncludingDrafts(ctx context.Context) {
+	r.enableWarmPool(ctx, true)
+}
+
+func (r *UserFunctionRuntime) enableWarmPool(ctx context.Context, drafts bool) {
 	if r.warmPool == nil && r.capability.Profile == MacOSProfile {
+		r.warmDrafts = drafts
 		r.warmPool = newFunctionWarmPool(ctx)
 	}
 }
@@ -138,6 +148,7 @@ func (r *UserFunctionRuntime) CloseWarmPool() {
 	if r.warmPool != nil {
 		r.warmPool.close()
 		r.warmPool = nil
+		r.warmDrafts = false
 	}
 }
 

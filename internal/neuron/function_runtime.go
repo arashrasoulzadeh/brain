@@ -15,6 +15,7 @@ import (
 type UserFunctionRuntime struct {
 	*TypeScriptRuntime
 	warmPool *functionWarmPool
+	warmDrafts bool
 }
 
 func NewUserFunctionRuntime(root string, localMacOS bool) (*UserFunctionRuntime, error) {
@@ -63,7 +64,7 @@ func (r *UserFunctionRuntime) Run(ctx context.Context, req execution.Request, fi
 	}()
 	key := functionWarmKey(req)
 	var sandbox *functionSandbox
-	eligible := r.warmPool != nil && operation == "functions.call"
+	eligible := r.warmPool != nil && (operation == "functions.call" || (operation == "functions.invoke" && r.warmDrafts))
 	if eligible { sandbox = r.warmPool.take(key) }
 	profile.Warm = sandbox != nil
 	if eligible {
