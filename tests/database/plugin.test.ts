@@ -24,6 +24,12 @@ test("database intent is bound to the admitted project, operation and resource",
   assert.throws(() => prepare(context, { table: "other" }), /resource mismatch/);
   assert.throws(() => prepare(context, { table: "_brain_outbox" }), /invalid table/);
   assert.throws(() => prepare(context, { table: "users", limit: 101 }), /page size/);
+  assert.deepEqual(prepare(context, { table: "users", filters: [{ or: [{ column: "name", operator: "eq", value: "Alice" }] }], order_by: [{ column: "name", direction: "asc" }] }), {
+    approved: true, operation: "database.records.list", table: "users",
+  });
+  assert.throws(() => prepare(context, { table: "users", order_by: [] }), /ordering/);
+  assert.throws(() => prepare(context, { table: "users", order_by: null }), /ordering/);
+  assert.throws(() => prepare(context, { table: "users", order_by: [{ column: "name", direction: "asc" }], descending: true }), /ordering/);
   assert.throws(() => prepare({ ...context, auth: undefined }, { table: "users" }), /permission required/);
   assert.throws(() => prepare({ ...context, execution: { operation: "database.records.delete" } }, { table: "users" }), /operation mismatch/);
 });
