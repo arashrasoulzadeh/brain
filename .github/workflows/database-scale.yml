@@ -1,0 +1,43 @@
+name: database-scale
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scale:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: benchmark-fixture
+          POSTGRES_DB: brain_benchmark
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d brain_benchmark"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      BRAIN_BENCH_POSTGRES_DSN: postgres://postgres:benchmark-fixture@127.0.0.1:5432/brain_benchmark?sslmode=disable
+      BRAIN_BENCH_ALLOW_DISPOSABLE: "yes"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Run isolated scale measurements
+        run: |
+          set -o pipefail
+          go test -count=1 -timeout=55m -run '^TestPostgresScaleBenchmark$' -v ./tests/database | tee database-scale.log
+      - name: Upload measured benchmark output
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: database-scale
+          path: database-scale.log

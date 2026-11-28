@@ -47,3 +47,5 @@ Backend infrastructure, release, deployment, backup, capacity, and security work
 - [ ] Measure 1K, 100K and 1M record workloads; verify pool limits, concurrent writes, outbox lag and function overhead (legacy invocation serialization bypassed only for native relational planner; measurement pending).
 - [ ] Rehearse production provisioning, TLS, separate credentials, backups, restore, monitoring and release rollback.
 - [ ] Retire legacy Tables only after all migration and release gates pass.
+
+- [ ] Execute opt-in PostgreSQL scale benchmark at 1K/100K/1M rows (harness and manual workflow added); publish measured latency, throughput, memory, query plans, pool waits, concurrent version checks and outbox lag; complete CPU, end-to-end and function overhead measurements.
