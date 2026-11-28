@@ -26,6 +26,13 @@ config_schema:
   publishedReads: bool
   publishedWrites: bool
   functionWrites: bool
+  observationDelivery: bool
+events:
+  - name: tableChanged
+    source: host
+    resource_field: table
+    fields:
+      table: string
 routes:
   - operation: database.tables.list
     method: POST

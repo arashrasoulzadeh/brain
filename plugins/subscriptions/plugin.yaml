@@ -12,6 +12,7 @@ source_files:
   - authorization.ts
   - stream.ts
   - routes.ts
+  - database-observation.ts
 imports:
   - ../sdk-typescript/src/index.js
   - node:crypto
@@ -30,6 +31,7 @@ capabilities:
   - subscriptions.inspect
   - subscriptions.revoke
   - observe.rooms.connected
+  - observe.database.tableChanged
 extension_points:
   - realtime.transport
 config_schema:
@@ -45,6 +47,12 @@ observe:
     event: connected
     function: observeRoomConnected
     capability: observe.rooms.connected
+  - plugin: database
+    event: tableChanged
+    function: observeDatabaseTableChanged
+    capability: observe.database.tableChanged
+    resource_field: table
+    persist: true
 routes:
   - operation: subscriptions.open
     method: POST

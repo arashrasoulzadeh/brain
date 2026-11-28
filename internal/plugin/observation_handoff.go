@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -20,16 +21,9 @@ const maxProjectObservationHandoffs = 10000
 // Unlike best-effort publication, missing durable storage, no authorized
 // consumer, excessive fanout or a full queue cannot acknowledge a new event.
 func (r *Registry) PublishDurableHostObservation(projectID, pluginID, version, event, id string, payload json.RawMessage) error {
-	if !durableObservationID.MatchString(id) || len(payload) > maxObservationPayload {
-		return ErrInvalidWorkerRequest
-	}
-	var fields map[string]json.RawMessage
-	if json.Unmarshal(payload, &fields) != nil || fields == nil {
-		return ErrInvalidWorkerRequest
-	}
-	canonical, err := json.Marshal(fields)
-	if err != nil {
-		return ErrInvalidWorkerRequest
+	// Database changes require a live PostgreSQL lease, not this generic API.
+	if pluginID == "database" && event == databaseObservationEvent {
+		return ErrGrantDenied
 	}
 	store := r.observationStorage()
 	if store == nil {
@@ -41,6 +35,24 @@ func (r *Registry) PublishDurableHostObservation(projectID, pluginID, version, e
 	defer r.readinessMu.RUnlock()
 	r.installationMu.RLock()
 	defer r.installationMu.RUnlock()
+	return r.publishDurableHostObservationLocked(context.Background(), store, projectID, pluginID, version, event, id, payload)
+}
+
+func (r *Registry) publishDurableHostObservationLocked(ctx context.Context, store *SQLiteStorage, projectID, pluginID, version, event, id string, payload json.RawMessage) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if !durableObservationID.MatchString(id) || len(payload) > maxObservationPayload {
+		return ErrInvalidWorkerRequest
+	}
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(payload, &fields) != nil || fields == nil {
+		return ErrInvalidWorkerRequest
+	}
+	canonical, err := json.Marshal(fields)
+	if err != nil {
+		return ErrInvalidWorkerRequest
+	}
 	manifest, err := r.durableObservationManifestLocked(projectID, pluginID, version)
 	if err != nil {
 		return err
@@ -72,7 +84,7 @@ func (r *Registry) PublishDurableHostObservation(projectID, pluginID, version, e
 		}
 		deliveries = append(deliveries, observationDelivery{ID: id, Publisher: publisher, Target: target, Source: "host", Principal: "host", RequireAccessPolicy: publisher.requireAccessPolicy, DurableHost: true})
 	}
-	return store.enqueueObservationHandoff(projectID, pluginID, id, hex.EncodeToString(digest[:]), deliveries, time.Now())
+	return store.enqueueObservationHandoff(ctx, projectID, pluginID, id, hex.EncodeToString(digest[:]), deliveries, time.Now())
 }
 
 // Callers hold lifecycle, readiness and installation locks. Source and target
@@ -138,6 +150,13 @@ func (r *Registry) authorizeDurableHostObservationLocked(request WorkerRequest, 
 		!manifest.acceptsObservation(ObservationIntent{Event: event.Event, Payload: event.Payload}, "host") {
 		return ErrInvalidWorkerRequest
 	}
+	if source.PluginID == "database" && event.Event == databaseObservationEvent {
+		var invalidation struct { Table string `json:"table"` }
+		if json.Unmarshal(event.Payload, &invalidation) != nil {
+			return ErrInvalidWorkerRequest
+		}
+		return r.authorizeDatabaseObservationLocked(source.ProjectID, source.Version, invalidation.Table)
+	}
 	return nil
 }
 
@@ -145,13 +164,13 @@ func (r *Registry) authorizeDurableHostObservationLocked(request WorkerRequest, 
 // It is deliberately never time-expired: upstream may retry after a long
 // outage. Bounded capacity fails closed until an upstream-aware cleanup
 // protocol is installed; do not silently forget acknowledged identities.
-func (s *SQLiteStorage) enqueueObservationHandoff(projectID, publisher, id, digest string, deliveries []observationDelivery, now time.Time) error {
-	tx, err := s.db.Begin()
+func (s *SQLiteStorage) enqueueObservationHandoff(ctx context.Context, projectID, publisher, id, digest string, deliveries []observationDelivery, now time.Time) error {
+	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	result, err := tx.Exec(`INSERT INTO plugin_observation_handoffs(project_id,publisher,observation_id,digest,created_at)
+	result, err := tx.ExecContext(ctx, `INSERT INTO plugin_observation_handoffs(project_id,publisher,observation_id,digest,created_at)
 VALUES(?,?,?,?,?) ON CONFLICT(project_id,publisher,observation_id) DO NOTHING`, projectID, publisher, id, digest, now.UnixMilli())
 	if err != nil {
 		return err
@@ -162,7 +181,7 @@ VALUES(?,?,?,?,?) ON CONFLICT(project_id,publisher,observation_id) DO NOTHING`, 
 	}
 	if count == 0 {
 		var previous string
-		if err := tx.QueryRow(`SELECT digest FROM plugin_observation_handoffs WHERE project_id=? AND publisher=? AND observation_id=?`, projectID, publisher, id).Scan(&previous); err != nil {
+		if err := tx.QueryRowContext(ctx, `SELECT digest FROM plugin_observation_handoffs WHERE project_id=? AND publisher=? AND observation_id=?`, projectID, publisher, id).Scan(&previous); err != nil {
 			return err
 		}
 		if previous != digest {
@@ -174,10 +193,10 @@ VALUES(?,?,?,?,?) ON CONFLICT(project_id,publisher,observation_id) DO NOTHING`, 
 		return ErrGrantDenied
 	}
 	var global, scoped int
-	if err := tx.QueryRow(`SELECT count(*) FROM plugin_observation_handoffs`).Scan(&global); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM plugin_observation_handoffs`).Scan(&global); err != nil {
 		return err
 	}
-	if err := tx.QueryRow(`SELECT count(*) FROM plugin_observation_handoffs WHERE project_id=?`, projectID).Scan(&scoped); err != nil {
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM plugin_observation_handoffs WHERE project_id=?`, projectID).Scan(&scoped); err != nil {
 		return err
 	}
 	if global > maxObservationHandoffs || scoped > maxProjectObservationHandoffs {

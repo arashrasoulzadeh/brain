@@ -145,7 +145,23 @@ func verifyScopedCapture(t *testing.T, ctx context.Context, admin *sql.DB, store
 	}); !errors.Is(err, denied) || result.Table != "" {
 		t.Fatalf("revoked audience received invalidation: %#v %v", result, err)
 	}
+	handoffs := 0
+	handoff := func(context.Context) error { handoffs++; return nil }
+	if err := store.WithLeasedChange(delivery, moved, allow, handoff); err != nil || handoffs != 1 {
+		t.Fatalf("verified lease handoff: %d %v", handoffs, err)
+	}
+	forged := moved
+	forged.Table = "items"
+	if err := store.WithLeasedChange(delivery, forged, allow, handoff); !errors.Is(err, database.ErrSchemaDrift) || handoffs != 1 {
+		t.Fatalf("forged lease delivered: %d %v", handoffs, err)
+	}
+	if err := store.WithLeasedChange(delivery, moved, allow, func(context.Context) error { return denied }); !errors.Is(err, denied) {
+		t.Fatalf("failed handoff was acknowledged: %v", err)
+	}
 	migrate(3, "scope-revoked", &database.ReadExposure{Mode: "private"}, nil)
+	if err := store.WithLeasedChange(delivery, moved, allow, handoff); !errors.Is(err, database.ErrSchemaDrift) || handoffs != 1 {
+		t.Fatalf("stale capture handoff: %d %v", handoffs, err)
+	}
 	if _, err := store.PrepareInvalidation(delivery, moved.Sequence, moved.Token, "user:"+projectID+":alice", authorize); !errors.Is(err, database.ErrSchemaDrift) {
 		t.Fatalf("stale publication admitted: %v", err)
 	}

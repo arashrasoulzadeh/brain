@@ -46,12 +46,14 @@ func (r *Registry) RunObservationDelivery(ctx context.Context, interval time.Dur
 	}
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
+	databaseCursor := ""
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case now := <-ticker.C:
 			_, _ = r.DrainObservations(now, maxObservationDeliveries)
+			databaseCursor = r.runDatabaseObservationTick(ctx, databaseCursor)
 		}
 	}
 }

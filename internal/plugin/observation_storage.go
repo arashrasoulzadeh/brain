@@ -111,6 +111,16 @@ func (s *SQLiteStorage) finishObservation(delivery observationDelivery, persist 
 			target.ProjectID, target.PluginID, delivery.ID, now.UnixMilli(), string(target.Payload)); err != nil {
 			return err
 		}
+		if delivery.DurableHost && delivery.Publisher.PluginID == "database" && target.PluginID == "subscriptions" && target.Operation == "@observe/database/"+databaseObservationEvent {
+			// Bound control-plane invalidation retention without deleting
+			// handoff deduplication receipts or unrelated observer history.
+			if _, err := tx.Exec(`DELETE FROM plugin_observation_receipts WHERE project_id=? AND plugin_id=? AND observation_id IN (
+SELECT observation_id FROM plugin_observation_receipts WHERE project_id=? AND plugin_id=?
+AND json_extract(payload_json,'$.pluginId')='database' AND json_extract(payload_json,'$.event')='tableChanged'
+ORDER BY delivered_at DESC,observation_id DESC LIMIT -1 OFFSET 1000)`, target.ProjectID, target.PluginID, target.ProjectID, target.PluginID); err != nil {
+				return err
+			}
+		}
 	}
 	if _, err := tx.Exec(`DELETE FROM plugin_observation_queue WHERE project_id=? AND target_plugin=? AND target_version=? AND observation_id=?`,
 		target.ProjectID, target.PluginID, target.Version, delivery.ID); err != nil {

@@ -15,3 +15,4 @@ export { SubscriptionTicketValidator } from "./authorization.js";
 export { SubscriptionTicketConsumer } from "./authorization.js";
 export type { SubscriptionEvent, SubscriptionTicket } from "./types.js";
 export { open, receive, resync, close, inspect, revokeChannel, observeRoomConnected } from "./routes.js";
+export { observeDatabaseTableChanged } from "./database-observation.js";
