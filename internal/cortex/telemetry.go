@@ -28,13 +28,13 @@ type ExecutionTrace struct {
 }
 
 type executionTelemetry struct {
-	totals   ExecutionTotals
+	totals         ExecutionTotals
 	functionStages FunctionStageHistograms
-	ring     [executionHistoryLimit]ExecutionTrace
-	next     int
-	count    int
-	store    ExecutionHistory
-	degraded bool
+	ring           [executionHistoryLimit]ExecutionTrace
+	next           int
+	count          int
+	store          ExecutionHistory
+	degraded       bool
 }
 
 // finish is called once under the scheduler lock after result fencing.
