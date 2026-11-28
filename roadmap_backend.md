@@ -35,4 +35,13 @@ Backend infrastructure, release, deployment, backup, capacity, and security work
 - [ ] Implement and verify published user/server resources, owner policies, column permissions and scoped realtime delivery.
 - [ ] Implement and verify SQLite snapshot import, integrity validation and rollback.
 - [ ] Implement and verify dedicated admin workspace, browser/Flutter/Android SDK contracts, performance and deployment gates.
+- [ ] Verify bounded membership, range and literal text filters (unit and real PostgreSQL CI; implementation on follow-up branch).
+- [ ] Implement and verify nested AND/OR filters, multi-column sorting, stable composite cursors, counts and bounded aggregations.
+- [ ] Implement and verify upsert, bounded bulk operations and broker-authorized atomic transaction batches.
+- [ ] Verify role memberships, session identity, permission revocation, idempotency races, and connection reuse.
+- [ ] Implement durable outbox claims, leases, retries, dead letters, retention and backpressure without sequence-watermark loss.
+- [ ] Integrate authorized typed database calls, transactional writes and change/scheduled triggers with existing Cortex, Neuron, Synapse and subscriptions infrastructure.
+- [ ] Implement resumable SQLite inventory, mapping, checkpoints, checksums and safe cutover/rollback with original snapshots retained.
+- [ ] Measure 1K, 100K and 1M record workloads; verify pool limits, concurrent writes, outbox lag and function overhead.
+- [ ] Rehearse production provisioning, TLS, separate credentials, backups, restore, monitoring and release rollback.
 - [ ] Retire legacy Tables only after all migration and release gates pass.
