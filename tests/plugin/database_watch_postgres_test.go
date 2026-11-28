@@ -1,0 +1,270 @@
+package plugin_test
+
+import (
+	"context"
+	"crypto/rand"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"net/url"
+	"os"
+	"testing"
+	"time"
+
+	"brain/internal/database"
+	"brain/internal/plugin"
+	"brain/internal/project"
+)
+
+// This test uses real PostgreSQL capture, leases, and the durable SQLite
+// watch handoff. Only the isolated worker replies are fixtures; HTTP socket
+// transport and production worker execution require separate end-to-end tests.
+func TestDatabaseWatchPostgresHandoff(t *testing.T) {
+	dsn := os.Getenv("BRAIN_TEST_POSTGRES_DSN")
+	if dsn == "" {
+		t.Skip("set BRAIN_TEST_POSTGRES_DSN to an isolated PostgreSQL integration database")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+	defer cancel()
+	cfg := database.PoolConfig{MaxOpen: 4, MaxIdle: 2, MaxLifetime: time.Minute, IdleTimeout: time.Minute}
+	admin, err := database.OpenPool(ctx, dsn, cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer admin.Close()
+	var entropy [12]byte
+	if _, err := rand.Read(entropy[:]); err != nil {
+		t.Fatal(err)
+	}
+	suffix := hex.EncodeToString(entropy[:])
+	projectID, login := "watch-"+suffix, "watch_login_"+suffix
+	quotedLogin, _ := database.QuoteIdentifier(login)
+	ns, err := database.Names(projectID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	schema, _ := database.QuoteIdentifier(ns.Schema)
+	if _, err := admin.ExecContext(ctx, "CREATE ROLE "+quotedLogin+" LOGIN NOINHERIT NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD '"+suffix+"'"); err != nil {
+		t.Fatal("create isolated watch runtime role failed")
+	}
+	defer func() {
+		cleanup, stop := context.WithTimeout(context.Background(), 10*time.Second)
+		defer stop()
+		if _, err := admin.ExecContext(cleanup, "DROP SCHEMA IF EXISTS "+schema+" CASCADE"); err != nil {
+			t.Error("watch schema cleanup failed")
+		}
+		for _, name := range []string{ns.Runtime, ns.Writer, ns.Owner, login} {
+			role, _ := database.QuoteIdentifier(name)
+			if _, err := admin.ExecContext(cleanup, "DROP ROLE IF EXISTS "+role); err != nil {
+				t.Error("watch role cleanup failed")
+			}
+		}
+	}()
+	if err := database.Provision(ctx, admin, projectID, login); err != nil {
+		t.Fatal(err)
+	}
+	table := database.TableDefinition{Name: "items", Columns: []database.ColumnDefinition{
+		{Name: "owner", Type: "string"}, {Name: "name", Type: "string"},
+	}}
+	if err := database.ApplyTableDefinition(ctx, admin, projectID, table); err != nil {
+		t.Fatal(err)
+	}
+	migrate := func(def database.MigrationDefinition) {
+		t.Helper()
+		review, err := database.ReviewSchema(ctx, admin, projectID, table.Name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		def.Table, def.ExpectedFingerprint = table.Name, review.Fingerprint
+		if _, err := database.ApplyMigration(ctx, admin, projectID, def, "apply"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	migrate(database.MigrationDefinition{ID: "watch-policy", Version: 1, ReadExposure: &database.ReadExposure{
+		Mode: "owner", OwnerColumn: "owner", ReadColumns: []string{"id", "name"},
+	}})
+	migrate(database.MigrationDefinition{ID: "watch-capture", Version: 2, Steps: []database.MigrationStep{{Kind: "enable_scoped_capture"}}})
+	if _, err := admin.ExecContext(ctx, "UPDATE "+schema+`."_brain_outbox_budget" SET enabled=true WHERE singleton`); err != nil {
+		t.Fatal(err)
+	}
+	runtimeURL, err := url.Parse(dsn)
+	if err != nil || runtimeURL.Host == "" {
+		t.Fatal("integration DSN must be a PostgreSQL URL")
+	}
+	runtimeURL.User = url.UserPassword(login, suffix)
+	pool, err := database.OpenPool(ctx, runtimeURL.String(), cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	store, err := database.NewStore(pool, 5*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	m, err := plugin.LoadManifest("../../plugins/database/plugin.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	auth, err := plugin.LoadManifest("../../plugins/auth/plugin.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, storage := accessRegistry(t, m, auth)
+	seedVerifiedSession(t, storage, projectID)
+	installAccessTestPlugin(t, r, projectID, accessManifest(t), &contractWorker{ready: true})
+	installAccessTestPlugin(t, r, projectID, auth, &storageCommitWorker{handle: func(req plugin.WorkerRequest) plugin.WorkerResponse {
+		payload, _ := json.Marshal(map[string]string{"userId": projectID + ":alice"})
+		return plugin.WorkerResponse{Protocol: req.Protocol, Success: true, Payload: payload}
+	}})
+	identity, _ := auth.Route("auth.identity")
+	createAccessRule(t, r, projectID, "auth-host", "host", auth, identity, "", true)
+	if err := r.BindRelationalStorage(store); err != nil {
+		t.Fatal(err)
+	}
+	installAccessTestPlugin(t, r, projectID, m, &storageCommitWorker{handle: func(req plugin.WorkerRequest) plugin.WorkerResponse {
+		payload, _ := json.Marshal(map[string]any{"approved": true, "operation": req.Operation, "table": "items"})
+		return plugin.WorkerResponse{Protocol: req.Protocol, Success: true, Payload: payload}
+	}})
+	if err := r.Configure(projectID, m.ID, m.Version, map[string]interface{}{
+		"publishedReads": true, "publishedSubscriptions": true, "observationDelivery": true,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	principal := "user:" + projectID + ":alice"
+	for _, operation := range []string{"database.published.user.watch.open", "database.published.user.watch.poll", "database.published.user.watch.close", "database.published.user.list", "database.changes.list"} {
+		route, exists := m.Route(operation)
+		if !exists {
+			t.Fatal("missing route", operation)
+		}
+		if err := r.GrantResource(projectID, m.ID, m.Version, route.Capability, table.Name); err != nil {
+			t.Fatal(err)
+		}
+		actor := principal
+		if operation == "database.changes.list" {
+			actor = "host"
+		}
+		createAccessRule(t, r, projectID, operation, actor, m, route, table.Name, true)
+	}
+	invoke := func(operation string, payload map[string]string) (plugin.WorkerResponse, error) {
+		t.Helper()
+		route, _ := m.Route(operation)
+		match, found := r.MatchHTTPRoute(projectID, "POST", m.Mount+route.Path)
+		if !found {
+			t.Fatal("missing mounted route", operation)
+		}
+		raw, _ := json.Marshal(payload)
+		return r.InvokeHTTPRouteContext(ctx, projectID, match, raw, "valid-session")
+	}
+	type watchReply struct {
+		Table    string `json:"table"`
+		Ticket   string `json:"ticket"`
+		Revision string `json:"revision"`
+		Changed  *bool  `json:"changed"`
+		Closed   bool   `json:"closed"`
+	}
+	watch := func(operation string, payload map[string]string) watchReply {
+		t.Helper()
+		response, err := invoke(operation, payload)
+		var result watchReply
+		if err != nil || !response.Success || json.Unmarshal(response.Payload, &result) != nil || result.Table != table.Name {
+			t.Fatalf("watch operation %s failed: %v", operation, err)
+		}
+		return result
+	}
+	open := watch("database.published.user.watch.open", map[string]string{"table": table.Name})
+	if len(open.Ticket) != 32 || len(open.Revision) != 32 {
+		t.Fatal("missing opaque watch binding")
+	}
+	poll := func(after string, changed bool) watchReply {
+		t.Helper()
+		result := watch("database.published.user.watch.poll", map[string]string{"table": table.Name, "ticket": open.Ticket, "after": after})
+		if result.Changed == nil || *result.Changed != changed || (result.Revision != after) != changed {
+			t.Fatal("incorrect watch invalidation")
+		}
+		return result
+	}
+	list := func(want int) {
+		t.Helper()
+		result, err := invoke("database.published.user.list", map[string]string{"table": table.Name})
+		var decoded struct {
+			Rows []map[string]json.RawMessage `json:"rows"`
+		}
+		if err != nil || !result.Success || json.Unmarshal(result.Payload, &decoded) != nil || len(decoded.Rows) != want {
+			t.Fatalf("published snapshot did not contain %d rows: %v", want, err)
+		}
+		for _, row := range decoded.Rows {
+			if _, exposed := row["owner"]; exposed {
+				t.Fatal("owner identity leaked")
+			}
+		}
+	}
+	mutate := func(kind string, payload map[string]any) map[string]any {
+		t.Helper()
+		raw, _ := json.Marshal(payload)
+		command, err := database.DecodeCommand(kind, raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var response json.RawMessage
+		actor := "operator:integration"
+		err = store.WithinProject(project.WithCaller(ctx, projectID, actor), false, func(ctx context.Context, tx *sql.Tx, ns database.Namespace) error {
+			var err error
+			response, err = command.Execute(ctx, tx, ns, actor)
+			return err
+		}, func() error { return nil })
+		var result map[string]any
+		if err != nil || json.Unmarshal(response, &result) != nil {
+			t.Fatalf("fixture mutation failed: %v", err)
+		}
+		return result
+	}
+	insert := func(owner, key string) string {
+		t.Helper()
+		result := mutate("records.insert", map[string]any{"table": table.Name, "fields": map[string]string{"owner": owner, "name": key}, "idempotency_key": key})
+		return result["record"].(map[string]any)["id"].(string)
+	}
+	drain := func(want int) {
+		t.Helper()
+		count, err := r.DrainDatabaseObservations(ctx, projectID, m.Version)
+		if err != nil || count != want {
+			t.Fatalf("durable handoff count=%d want=%d: %v", count, want, err)
+		}
+	}
+	list(0)
+	poll(open.Revision, false)
+	insert(projectID+":bob", "hidden")
+	drain(1)
+	poll(open.Revision, false)
+	list(0)
+	id := insert(projectID+":alice", "visible")
+	drain(1)
+	visible := poll(open.Revision, true)
+	// A lost poll response must not consume the revision.
+	if retry := poll(open.Revision, true); retry.Revision != visible.Revision {
+		t.Fatal("poll retry changed revision")
+	}
+	list(1)
+	drain(0)
+	poll(visible.Revision, false)
+	mutate("records.update", map[string]any{"table": table.Name, "id": id, "version": "1", "fields": map[string]string{"owner": projectID + ":bob"}, "idempotency_key": "transfer"})
+	drain(1)
+	transferred := poll(visible.Revision, true)
+	list(0)
+	if closed := watch("database.published.user.watch.close", map[string]string{"table": table.Name, "ticket": open.Ticket}); !closed.Closed {
+		t.Fatal("watch was not closed")
+	}
+	if _, err := invoke("database.published.user.watch.poll", map[string]string{"table": table.Name, "ticket": open.Ticket, "after": transferred.Revision}); err == nil {
+		t.Fatal("closed watch still admitted")
+	}
+	second := watch("database.published.user.watch.open", map[string]string{"table": table.Name})
+	digest := sha256.Sum256([]byte("valid-session"))
+	if err := storage.PutState(projectID, "auth.sessions", hex.EncodeToString(digest[:]), map[string]any{"projectId": projectID, "username": "alice", "expiresAt": int64(1)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := invoke("database.published.user.watch.poll", map[string]string{"table": table.Name, "ticket": second.Ticket, "after": second.Revision}); !errors.Is(err, plugin.ErrActorDenied) {
+		t.Fatalf("expired session admitted: %v", err)
+	}
+}
