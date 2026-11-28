@@ -178,19 +178,12 @@ func (command Command) execute(ctx context.Context, tx *sql.Tx, namespace Namesp
 		if len(columns) == 0 {
 			columns = relation.ReadColumns
 		}
-		if len(command.Filters) > 32 {
-			return nil, ErrQuery
+		if err := validateFilterTree(command.Filters); err != nil {
+			return nil, err
 		}
-		filters := make([]Predicate, 0, len(command.Filters)+1)
-		for _, filter := range command.Filters {
-			if _, err := allowedIdentifier(filter.Column, relation.FilterColumns); err != nil {
-				return nil, err
-			}
-			filter, err := normalizePredicate(table.Column(filter.Column), filter)
-			if err != nil {
-				return nil, err
-			}
-			filters = append(filters, filter)
+		filters, err := normalizeFilters(table, relation.Relation, command.Filters)
+		if err != nil {
+			return nil, err
 		}
 		query := Select{Columns: columns, Filters: filters, Limit: limit, Descending: command.Descending}
 		if command.Kind == "records.get" {
@@ -298,4 +291,32 @@ func normalizePredicate(column Column, predicate Predicate) (Predicate, error) {
 		return Predicate{}, ErrQuery
 	}
 	return predicate, nil
+}
+
+func normalizeFilters(table Table, relation Relation, filters []Predicate) ([]Predicate, error) {
+	normalized := make([]Predicate, 0, len(filters))
+	for _, filter := range filters {
+		if children, _ := filter.group(); children != nil {
+			nested, err := normalizeFilters(table, relation, children)
+			if err != nil {
+				return nil, err
+			}
+			if filter.And != nil {
+				filter.And = nested
+			} else {
+				filter.Or = nested
+			}
+		} else {
+			if _, err := allowedIdentifier(filter.Column, relation.FilterColumns); err != nil {
+				return nil, err
+			}
+			var err error
+			filter, err = normalizePredicate(table.Column(filter.Column), filter)
+			if err != nil {
+				return nil, err
+			}
+		}
+		normalized = append(normalized, filter)
+	}
+	return normalized, nil
 }
