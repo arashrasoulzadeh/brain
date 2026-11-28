@@ -9,7 +9,7 @@ import { FunctionEditor } from "../function-editor";
 import { FunctionRunner } from "../function-runner";
 import { FunctionWorkspace } from "../function-workspace";
 import { functionPermissions, functionVersion } from "../../lib/function-studio";
-import { filterFunctionLogs, functionLogMetrics, type FunctionLog as Log, type LogOutcome } from "../../lib/function-inspection";
+import { filterFunctionLogs, functionLogMetrics, latencyRows, stepMillis, type FunctionLog as Log, type LogOutcome } from "../../lib/function-inspection";
 type Draft = {
   project_id: string;
   name: string;
@@ -512,25 +512,25 @@ function FunctionDetail({ name, requestedProject }: { name: string; requestedPro
                             </div>
                           </div>
                           <div className="log-latency-breakdown">
-                            <small>Latency breakdown</small>
+                            <small>Latency breakdown — inclusive timings; nested stages are not additive</small>
                             {log.steps?.length ? (
-                              log.steps.map((step) => (
+                              latencyRows(log.steps).map(({ step, depth, ms, exclusiveMs }, index) => (
                                 <div
                                   className="latency-row"
-                                  key={`latency-${step.name}-${step.duration_ms}`}
+                                  key={`latency-${index}-${step.name}`}
                                 >
-                                  <span>{step.name}</span>
+                                  <span style={{ paddingLeft: depth * 12 }} title={`Exclusive remainder: ${exclusiveMs.toFixed(3)} ms`}>{depth ? "↳ " : ""}{step.name}</span>
                                   <div>
                                     <i
                                       style={{
-                                        width: `${Math.min(100, log.duration_ms ? Math.max(2, (step.duration_ms / log.duration_ms) * 100) : 2)}%`,
+                                        width: `${Math.min(100, log.duration_ms ? Math.max(2, (ms / log.duration_ms) * 100) : 2)}%`,
                                       }}
                                     />
                                   </div>
-                                  <strong>{step.duration_ms} ms</strong>
+                                  <strong>{ms.toFixed(3)} ms</strong>
                                   <em>
                                     {log.duration_ms
-                                      ? `${Math.round((step.duration_ms / log.duration_ms) * 100)}%`
+                                      ? `${Math.round((ms / log.duration_ms) * 100)}%`
                                       : "—"}
                                   </em>
                                 </div>
@@ -575,7 +575,7 @@ function FunctionDetail({ name, requestedProject }: { name: string; requestedPro
                                     {step.status === "success" ? "✓" : "!"}
                                   </span>
                                   <strong>{step.name}</strong>
-                                  <span>{step.duration_ms} ms</span>
+                                  <span>{stepMillis(step).toFixed(3)} ms</span>
                                   <small>{step.reason ?? step.error ?? "—"}</small>
                                 </div>
                               ))}
