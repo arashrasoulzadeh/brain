@@ -13,12 +13,17 @@ type FunctionStageHistogram struct {
 	Buckets [len(functionStageBuckets)]uint64
 }
 
-type FunctionStageHistograms [10]FunctionStageHistogram
+type FunctionStageHistograms [15]FunctionStageHistogram
 
-func (h *FunctionStageHistograms) observe(p execution.FunctionProfile) {
+func (h *FunctionStageHistograms) observe(p execution.FunctionProfile, runtimeStages []execution.FunctionStage) {
 	stages := append(p.Stages(), execution.FunctionStage{Name:"process spawn",Nanos:p.ProcessSpawnNanos}, execution.FunctionStage{Name:"runtime readiness",Nanos:p.RuntimeReadinessNanos})
-	for i, stage := range stages {
-		v := &h[i]
+	stages = append(stages, runtimeStages...)
+	for _, stage := range stages {
+		var v *FunctionStageHistogram
+		for i := range h {
+			if h[i].Name == stage.Name || h[i].Name == "" { v = &h[i]; break }
+		}
+		if v == nil { continue }
 		v.Name = stage.Name
 		v.Count++
 		v.SumSeconds += float64(stage.Nanos)/1e9
