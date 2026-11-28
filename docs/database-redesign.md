@@ -78,6 +78,21 @@ BRAIN_DATABASE_IMPORT_OFFLINE=1 brain database-import-snapshot PROJECT_ID SOURCE
 
 The importer uses a single PostgreSQL transaction, locks the target, rejects changed/conflicting records and unrelated target rows, verifies the final row count, and rechecks the source snapshot digest before commit. Rerunning an unchanged snapshot is safe while the imported target has not been edited. It leaves SQLite unchanged. Limits: 1,000 rows, 4 MiB source snapshot, 64 KiB per original row, 30-second transaction. Larger tables require a future resumable import. Do not cut over until integration and backup/restore gates pass.
 
+## Resumable legacy imports
+
+The offline resumable path inventories source tables with a name cursor and reads the exact SQLite JSON bytes in bounded chunks (maximum 512 MiB, 1,000,000 rows, 64 KiB per row). Source SQLite is opened read-only. Stop all legacy writers, take verified backups, and create an empty registered PostgreSQL target with the same non-null legacy metadata columns described above. A mapping file explicitly maps source keys to native target columns; identity mode is either `position` (same deterministic positional UUIDs as the original importer) or `field` with an original string/number `identity_field` (duplicate source identities conflict, numeric lexemes remain distinct).
+
+```json
+{"identity_mode":"field","identity_field":"id","fields":[{"source":"displayName","target":"name"},{"source":"price","target":"amount"}]}
+```
+
+```sh
+brain database-import-inventory PROJECT_ID
+BRAIN_DATABASE_IMPORT_OFFLINE=1 brain database-import-resumable PROJECT_ID SOURCE_TABLE TARGET_TABLE mapping.json
+```
+
+Batches contain at most 100 records and 1 MiB of raw row JSON. Each PostgreSQL batch commits its next-index checkpoint with inserted records and verifies raw payloads, per-row SHA-256, native mapped values and record versions. Resume requires the same source digest, mapping digest and registered target fingerprint; already committed rows are checked instead of overwritten. Incomplete targets deny normal API access. The final pass verifies the full target against the frozen source, checks target row count and rehashes the latest source before marking it verified. An interrupted or malformed import leaves its checkpoint and source intact. No automatic source deletion, destructive reset or cross-engine atomic cutover is performed. Keep all source/target writers stopped through final verification and the independently rehearsed cutover; large snapshots need measured source-query and transaction throughput before production.
+
 ## Verification
 
 Ordinary local tests do not require Docker or PostgreSQL:

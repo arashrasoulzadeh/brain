@@ -40,6 +40,9 @@ func Inspect(ctx context.Context, tx *sql.Tx, namespace Namespace, name string) 
 	if err := verifyFingerprint(ctx, tx, namespace, name); err != nil {
 		return Table{}, err
 	}
+	if err := verifyImportGate(ctx, tx, namespace, name); err != nil {
+		return Table{}, err
+	}
 	return table, nil
 }
 
