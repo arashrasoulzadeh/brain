@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `65c539af` — 2026-11-28 16:24:32 +0330 — Support authenticated draft benchmarks and document comparable cold/warm runs
+  Files: docs/functions-runtime.md,scripts/benchmark-functions.py
+- `567eda89` — 2026-11-28 16:24:02 +0330 — Add local HTTP function benchmark with latency percentiles and warm hit metrics
+  Files: scripts/benchmark-functions.py
+- `1a9a8c4a` — 2026-11-28 12:51:18 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `47cf3dcd` — 2026-11-28 16:21:04 +0330 — Allow explicit local-only prewarming of operator draft tests
   Files: cmd/brain/dev_neurons.go,cmd/brain/neuron.go docs/functions-runtime.md,internal/neuron/function_runtime.go internal/neuron/function_warm_pool.go
 - `97e5653b` — 2026-11-28 16:20:36 +0330 — Add opt-in real Seatbelt warm sandbox isolation smoke test
@@ -96,10 +102,4 @@ Automatically generated from commits on main.
 - `748921e8` — 2026-11-28 15:17:46 +0330 — Integrate persistent history with nested execution and Neuron management
   Files: admin-nextjs/app/lib/neuron-dashboard.ts,admin-nextjs/app/workers/view.tsx cmd/brain/main.go,docs/unified-execution-architecture.md internal/cortex/scheduler.go,tests/admin-ui/neuron-console.test.mjs
 - `57df4201` — 2026-11-28 11:47:29 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `15410b6f` — 2026-11-28 15:16:59 +0330 — Merge pull request #63 from arashrasoulzadeh/architecture/neuron-management
-  Files: 
-- `cad89382` — 2026-11-28 15:16:52 +0330 — Merge main into Neuron management and preserve nested execution
-  Files: docs/unified-execution-architecture.md,internal/cortex/scheduler.go
-- `470d264e` — 2026-11-28 11:46:37 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
