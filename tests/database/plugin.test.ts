@@ -33,3 +33,21 @@ test("database intent is bound to the admitted project, operation and resource",
   assert.throws(() => prepare({ ...context, auth: undefined }, { table: "users" }), /permission required/);
   assert.throws(() => prepare({ ...context, execution: { operation: "database.records.delete" } }, { table: "users" }), /operation mismatch/);
 });
+
+test("database aggregate intent uses existing read authorization and bounded input", () => {
+  const aggregateContext: PluginContext = {
+    ...context,
+    execution: { operation: "database.records.aggregate" },
+    auth: {
+      actor, caller: actor,
+      permissions: [{ operation: "database.records.aggregate", capability: "database.records.read", resource: "users" }],
+      can: (capability, resource) => capability === "database.records.read" && resource === "users",
+    },
+  };
+  assert.deepEqual(prepare(aggregateContext, { table: "users", metrics: [{ function: "count" }], max_rows: 10 }), {
+    approved: true, operation: "database.records.aggregate", table: "users",
+  });
+  assert.throws(() => prepare(aggregateContext, { table: "users", metrics: [] }), /metrics/);
+  assert.throws(() => prepare(aggregateContext, { table: "users", metrics: [{ function: "count" }], max_rows: 1000001 }), /aggregate limit/);
+  assert.throws(() => prepare(aggregateContext, { table: "other", metrics: [{ function: "count" }] }), /resource mismatch/);
+});
