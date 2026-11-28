@@ -1,0 +1,129 @@
+package database
+
+import (
+	"encoding/hex"
+	"strings"
+)
+
+// MigrationDefinition describes a single-table, forward-only, guided migration.
+// A reviewed pre-migration fingerprint and sequential version are mandatory.
+type MigrationDefinition struct {
+	ID                  string          `json:"id"`
+	Version             int64           `json:"version"`
+	Table               string          `json:"table"`
+	ExpectedFingerprint string          `json:"expected_fingerprint"`
+	Steps               []MigrationStep `json:"steps"`
+}
+
+type MigrationStep struct {
+	Kind    string            `json:"kind"`
+	Name    string            `json:"name,omitempty"`
+	NewName string            `json:"new_name,omitempty"`
+	Column  *ColumnDefinition `json:"column,omitempty"`
+	Index   *IndexDefinition  `json:"index,omitempty"`
+	Unique  *UniqueDefinition `json:"unique,omitempty"`
+}
+
+func validFingerprint(value string) bool {
+	decoded, err := hex.DecodeString(value)
+	return err == nil && len(decoded) == 32 && value == strings.ToLower(value)
+}
+
+// BuildMigrationPlan uses trusted catalog metadata, never caller SQL. It
+// simulates each step's column changes to validate later steps. Destructive
+// changes and type conversions need a separate recovery-aware workflow.
+func BuildMigrationPlan(namespace Namespace, table Table, definition MigrationDefinition) ([]string, error) {
+	if !keyPattern.MatchString(definition.ID) || definition.Version < 1 || table.Name != definition.Table || !validFingerprint(definition.ExpectedFingerprint) || len(definition.Steps) < 1 || len(definition.Steps) > 32 {
+		return nil, ErrQuery
+	}
+	if _, err := schemaObjectName(definition.Table); err != nil {
+		return nil, err
+	}
+	target, err := qualifiedRelation(namespace, definition.Table)
+	if err != nil {
+		return nil, err
+	}
+	allowed := map[string]bool{}
+	for _, col := range table.Columns {
+		allowed[col.Name] = true
+	}
+	names := map[string]bool{definition.Table: true}
+	plan := make([]string, 0, len(definition.Steps))
+	for _, step := range definition.Steps {
+		switch step.Kind {
+		case "add_column":
+			if step.Column == nil || step.Name != "" || step.NewName != "" || step.Index != nil || step.Unique != nil {
+				return nil, ErrQuery
+			}
+			col := step.Column
+			typ := columnTypes[col.Type]
+			if !col.Nullable || typ == "" || allowed[col.Name] || col.Name == "id" || len(allowed) >= 128 {
+				return nil, ErrQuery
+			}
+			name, err := schemaObjectName(col.Name)
+			if err != nil {
+				return nil, err
+			}
+			plan = append(plan, "ALTER TABLE "+target+" ADD COLUMN "+name+" "+typ)
+			allowed[col.Name] = true
+		case "rename_column":
+			if step.Column != nil || step.Index != nil || step.Unique != nil || !allowed[step.Name] || allowed[step.NewName] || step.Name == "id" || step.NewName == "id" {
+				return nil, ErrQuery
+			}
+			from, err := schemaObjectName(step.Name)
+			if err != nil {
+				return nil, err
+			}
+			to, err := schemaObjectName(step.NewName)
+			if err != nil {
+				return nil, err
+			}
+			plan = append(plan, "ALTER TABLE "+target+" RENAME COLUMN "+from+" TO "+to)
+			delete(allowed, step.Name)
+			allowed[step.NewName] = true
+		case "add_index", "add_unique":
+			if step.Name != "" || step.NewName != "" || step.Column != nil {
+				return nil, ErrQuery
+			}
+			var name string
+			var columns []string
+			if step.Kind == "add_index" {
+				if step.Index == nil || step.Unique != nil {
+					return nil, ErrQuery
+				}
+				name = step.Index.Name
+				columns = step.Index.Columns
+			} else {
+				if step.Unique == nil || step.Index != nil {
+					return nil, ErrQuery
+				}
+				name = step.Unique.Name
+				columns = step.Unique.Columns
+			}
+			if names[name] {
+				return nil, ErrQuery
+			}
+			names[name] = true
+			object, err := schemaObjectName(name)
+			if err != nil {
+				return nil, err
+			}
+			cols, err := schemaObjectColumns(columns, allowed)
+			if err != nil {
+				return nil, err
+			}
+			if step.Kind == "add_unique" {
+				plan = append(plan, "ALTER TABLE "+target+" ADD CONSTRAINT "+object+" UNIQUE ("+cols+")")
+			} else {
+				prefix := "CREATE INDEX "
+				if step.Index.Unique {
+					prefix = "CREATE UNIQUE INDEX "
+				}
+				plan = append(plan, prefix+object+" ON "+target+" ("+cols+")")
+			}
+		default:
+			return nil, ErrQuery
+		}
+	}
+	return plan, nil
+}

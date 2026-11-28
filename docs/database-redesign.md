@@ -46,6 +46,22 @@ All routes are operator-only. They use the normal project-first HTTP contract, w
 - Changes: list durable insert/update/delete metadata for a table. This is inspection/history, not a reliable consumer checkpoint; PostgreSQL sequences are not commit-order cursors.
 - Bigint and decimal use lossless strings; UUID uses a string; binary uses base64. JSON values and result sets are bounded.
 
+## Versioned guided migrations
+
+Provisioning now creates an owner-controlled schema registry and migration ledger. Newly created managed tables are registered atomically. Existing installations must stop traffic, re-run provisioning, review each existing managed table independently (including grants, RLS and trigger code), and explicitly register its reviewed fingerprint before enabling access. Unregistered or changed tables fail closed. Fingerprints cover table ownership/ACLs, columns/defaults, local constraints, indexes, policies, non-internal triggers and their immediate function definitions, and inheritance. They are cluster-local, so restore requires a reviewed recovery procedure; they do not prove safety of arbitrary transitive SQL dependencies, incoming foreign keys, or the protected journal itself. External privileged DDL must be coordinated with maintenance.
+
+```sh
+export BRAIN_DATABASE_MIGRATION_OFFLINE=1
+brain database-migration-review PROJECT_ID items
+# For pre-existing unregistered tables only, after independent catalog review:
+brain database-migration-register PROJECT_ID items REVIEWED_FINGERPRINT
+brain database-migration-preview PROJECT_ID migration.json
+brain database-migration-dry-run PROJECT_ID migration.json
+brain database-migration-apply PROJECT_ID migration.json
+```
+
+A migration definition contains `id`, a sequential per-table integer `version` (starting at 1), `table`, `expected_fingerprint` from review, and 1–32 `steps`. Supported steps are `add_column` with a nullable native column, `rename_column` with `name` and `new_name`, `add_index` with an index definition, and `add_unique` with a unique constraint definition. Managed identity/version fields cannot be changed. Preview emits SQL; dry-run executes then rolls back; apply writes the DDL, fingerprint and immutable migration definition/history in one transaction. Retry with an identical migration ID and definition returns the prior result after verifying the current registry fingerprint. Changed retries or stale versions fail. Application transactions hold a shared project advisory lock; guided migrations take the exclusive lock. This initial engine does not yet support destructive operations, data transforms, advanced SQL, online/recent-authenticated migration UI, or automatic revalidation of dependent tables and restore recovery.
+
 ## Bounded legacy snapshot import
 
 Take and verify an independent SQLite backup. Stop every legacy writer before invoking this offline command; it cannot atomically lock both database engines. Create a separate managed target table with non-null `legacy_index` (bigint), `legacy_payload` (string), and `legacy_sha256` (string) fields. Add native columns matching the source fields and desired types. Original IDs and the exact original row JSON remain in `legacy_payload`; native record IDs are deterministic UUIDs scoped to the source project, table and row index.

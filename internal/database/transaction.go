@@ -69,6 +69,9 @@ pg_catalog.set_config('brain.project_id', $2, true),
 pg_catalog.set_config('brain.actor_id', $3, true)`, milliseconds, caller.ProjectID, caller.ActorID); err != nil {
 		return err
 	}
+	if _, err := tx.ExecContext(ctx, `SELECT pg_catalog.pg_advisory_xact_lock_shared(pg_catalog.hashtextextended($1, 0))`, names.Schema); err != nil {
+		return err
+	}
 	if err := validateRuntimeScope(ctx, tx, names); err != nil {
 		return err
 	}

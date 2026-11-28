@@ -16,6 +16,9 @@ import (
 )
 
 func databaseCommand(args []string) error {
+	if len(args) > 0 && strings.HasPrefix(args[0], "database-migration-") {
+		return migrationCommand(args)
+	}
 	if len(args) > 0 && args[0] == "database-import-snapshot" {
 		return importLegacyDatabase(args)
 	}

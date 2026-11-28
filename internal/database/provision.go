@@ -88,6 +88,11 @@ WHERE api.rolname=$1 AND member.rolname<>$2)`, names.Runtime, login).Scan(&safe)
 	if err != nil {
 		return err
 	}
+	registryPlan, err := schemaRegistryPlan(names)
+	if err != nil {
+		return err
+	}
+	plan = append(plan, registryPlan...)
 	for _, statement := range plan {
 		if _, err := tx.ExecContext(ctx, statement); err != nil {
 			return err
@@ -145,6 +150,9 @@ func ApplyTableDefinition(ctx context.Context, migration *sql.DB, projectID stri
 		if _, err := tx.ExecContext(ctx, statement); err != nil {
 			return err
 		}
+	}
+	if err := registerFingerprint(ctx, tx, names, definition.Name, ""); err != nil {
+		return err
 	}
 	return tx.Commit()
 }

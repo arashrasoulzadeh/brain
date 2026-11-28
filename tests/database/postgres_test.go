@@ -394,6 +394,48 @@ func TestPostgresNativeRecords(t *testing.T) {
 	if _, err := run(alpha, actor, "records.upsert", staleUpsert, allow); !errors.Is(err, database.ErrConflict) {
 		t.Fatalf("stale upsert accepted: %v", err)
 	}
+	review, err := database.ReviewSchema(ctx, admin, alpha, "items")
+	if err != nil || review.Version != 0 {
+		t.Fatalf("review schema: %#v %v", review, err)
+	}
+	migration := database.MigrationDefinition{ID: "items-note", Version: 1, Table: "items", ExpectedFingerprint: review.Fingerprint, Steps: []database.MigrationStep{
+		{Kind: "add_column", Column: &database.ColumnDefinition{Name: "note", Type: "string", Nullable: true}},
+		{Kind: "add_index", Index: &database.IndexDefinition{Name: "items_note_idx", Columns: []string{"note"}}},
+	}}
+	if preview, err := database.ApplyMigration(ctx, admin, alpha, migration, "preview"); err != nil || len(preview.Statements) != 2 {
+		t.Fatalf("migration preview: %#v %v", preview, err)
+	}
+	if dry, err := database.ApplyMigration(ctx, admin, alpha, migration, "dry-run"); err != nil || !dry.DryRun {
+		t.Fatalf("migration dry run: %#v %v", dry, err)
+	}
+	if after, err := database.ReviewSchema(ctx, admin, alpha, "items"); err != nil || after.Version != review.Version || after.Fingerprint != review.Fingerprint {
+		t.Fatalf("dry run persisted state: %#v %v", after, err)
+	}
+	applied, err := database.ApplyMigration(ctx, admin, alpha, migration, "apply")
+	if err != nil || applied.Version != 1 || applied.Fingerprint == review.Fingerprint {
+		t.Fatalf("apply migration: %#v %v", applied, err)
+	}
+	if replay, err := database.ApplyMigration(ctx, admin, alpha, migration, "apply"); err != nil || !replay.Replayed || replay.Fingerprint != applied.Fingerprint {
+		t.Fatalf("migration replay: %#v %v", replay, err)
+	}
+	migration.Steps = []database.MigrationStep{{Kind: "rename_column", Name: "note", NewName: "changed"}}
+	if _, err := database.ApplyMigration(ctx, admin, alpha, migration, "apply"); !errors.Is(err, database.ErrMigrationConflict) {
+		t.Fatalf("changed migration replay accepted: %v", err)
+	}
+	namesForDrift, _ := database.Names(alpha)
+	schemaForDrift, _ := database.QuoteIdentifier(namesForDrift.Schema)
+	if _, err := admin.ExecContext(ctx, "ALTER TABLE "+schemaForDrift+`."items" ADD COLUMN drift TEXT`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := run(alpha, actor, "records.list", list, allow); !errors.Is(err, database.ErrSchemaDrift) {
+		t.Fatalf("schema drift accepted: %v", err)
+	}
+	if _, err := admin.ExecContext(ctx, "ALTER TABLE "+schemaForDrift+`."items" DROP COLUMN drift`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := run(alpha, actor, "records.list", list, allow); err != nil {
+		t.Fatalf("restored schema not available: %v", err)
+	}
 	var current string
 	if err := runtimePool.QueryRowContext(ctx, "SELECT current_user").Scan(&current); err != nil || current != login {
 		t.Fatalf("transaction role leaked into pool: %q %v", current, err)

@@ -33,11 +33,29 @@ var catalogTypes = map[string]string{
 // It refuses unmanaged relations, schema ownership drift, disabled RLS, and
 // missing or disabled version triggers. Exposure policy may narrow this view.
 func Inspect(ctx context.Context, tx *sql.Tx, namespace Namespace, name string) (Table, error) {
+	table, err := inspectCatalog(ctx, tx, namespace, name)
+	if err != nil {
+		return Table{}, err
+	}
+	if err := verifyFingerprint(ctx, tx, namespace, name); err != nil {
+		return Table{}, err
+	}
+	return table, nil
+}
+
+func inspectCatalog(ctx context.Context, tx *sql.Tx, namespace Namespace, name string) (Table, error) {
 	if strings.HasPrefix(name, "_brain_") {
 		return Table{}, ErrSchemaDrift
 	}
 	if _, err := QuoteIdentifier(name); err != nil {
 		return Table{}, err
+	}
+	target, err := qualifiedRelation(namespace, name)
+	if err != nil {
+		return Table{}, err
+	}
+	if _, err := tx.ExecContext(ctx, "LOCK TABLE ONLY "+target+" IN ACCESS SHARE MODE"); err != nil {
+		return Table{}, ErrSchemaDrift
 	}
 	rows, err := tx.QueryContext(ctx, `SELECT a.attname, typ.typname, tn.nspname, NOT a.attnotnull,
 pg_catalog.has_column_privilege(c.oid, a.attnum, 'SELECT'),
