@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `6b457b5f` — 2026-11-28 16:08:08 +0330 — Add bounded cumulative function lifecycle histograms
+  Files: internal/cortex/function_histograms.go
+- `d99990f8` — 2026-11-28 16:08:01 +0330 — Collect successful function lifecycle timing histograms
+  Files: internal/cortex/telemetry.go
+- `3afe03b0` — 2026-11-28 12:37:27 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `ced6b1e6` — 2026-11-28 16:05:15 +0330 — Skip unnecessary tsx loader for isolated JavaScript function worker
   Files: scripts/run-sandboxed-typescript-worker.sh
 - `f1c0c78a` — 2026-11-28 16:05:12 +0330 — Skip unnecessary tsx loader for isolated JavaScript function worker
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: 
 - `ae02ab4e` — 2026-11-28 14:31:22 +0330 — Exercise published function API in runtime integration tests
   Files: internal/admin/function_execution.go,internal/admin/functions.go internal/neuron/function_runtime.go,scripts/test-runtime-api.mjs
-- `dc58257e` — 2026-11-28 14:30:02 +0330 — Propagate function cancellation and cover scheduled dispatch
-  Files: cmd/brain/main.go,docs/functions-runtime.md docs/unified-execution-architecture.md,internal/admin/function_execution.go internal/admin/functions.go,internal/admin/lifecycle.go internal/app/admin_functions.go,tests/admin/scheduled_function_test.go tests/development/test_dev_neurons.py,tests/development/verify-neurons.mjs
-- `199c72d8` — 2026-11-28 14:29:08 +0330 — Route published functions through isolated Neuron runtime
-  Files: Dockerfile,cmd/brain/main.go cmd/brain/neuron.go,internal/admin/function_execution.go internal/admin/functions.go,internal/admin/lifecycle.go internal/execution/catalog.go,internal/execution/function.go internal/execution/runtime_identity.go,internal/neuron/function_runtime.go scripts/function-worker.mjs,scripts/run-macos-typescript-worker.sh scripts/run-sandboxed-typescript-worker.sh,tests/execution/runtime_identity_test.go tests/execution/transient_catalog_test.go
-- `51f4d574` — 2026-11-28 14:26:34 +0330 — Pin published function source versions independently from editable drafts
-  Files: docs/functions-runtime.md,docs/unified-execution-architecture.md internal/admin/function_publication.go,internal/admin/functions.go tests/admin/function_publication_test.go
