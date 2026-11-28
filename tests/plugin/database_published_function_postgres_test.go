@@ -27,6 +27,21 @@ func (f publishedDatabaseExecutor) Execute(ctx context.Context, req execution.Re
 // Real PostgreSQL RLS and durable authorization with fixture worker replies.
 // The Synapse lease and native runtime boundaries have separate tests.
 func TestDatabasePublishedFunctionPostgres(t *testing.T) {
+	testDatabasePublishedFunction(t, false)
+}
+
+func TestDatabasePublishedFunctionRuntime(t *testing.T) {
+	if os.Getenv("BRAIN_TEST_DATABASE_RUNTIME") != "1" {
+		t.Skip("requires disposable PostgreSQL and native sandbox runtime")
+	}
+	if os.Getenv("BRAIN_TEST_POSTGRES_DSN") == "" {
+		t.Fatal("BRAIN_TEST_POSTGRES_DSN is required for native integration")
+	}
+	testDatabasePublishedFunction(t, true)
+}
+
+func testDatabasePublishedFunction(t *testing.T, native bool) {
+	t.Helper()
 	dsn := os.Getenv("BRAIN_TEST_POSTGRES_DSN")
 	if dsn == "" {
 		t.Skip("set BRAIN_TEST_POSTGRES_DSN to an isolated PostgreSQL integration database")
@@ -164,6 +179,11 @@ func TestDatabasePublishedFunctionPostgres(t *testing.T) {
 	createAccessRule(t, r, projectID, "owner-function", principal, functions, call, "sample", true)
 	if err := r.Configure(projectID, m.ID, m.Version, map[string]interface{}{"publishedReads": true, "publishedWrites": true, "functionWrites": true}); err != nil {
 		t.Fatal(err)
+	}
+
+	if native {
+		testPublishedDatabaseRuntime(t, ctx, r, projectID, m)
+		return
 	}
 
 	cwd, err := os.Getwd()
