@@ -3,6 +3,18 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `d5024d28` — 2026-11-29 01:56:53 +0330 — Merge pull request #75 from arashrasoulzadeh/fix/backend-release-verification
+  Files: 
+- `7670d21e` — 2026-11-29 01:48:35 +0330 — Exercise concurrent PostgreSQL leases and cross-host recovery
+  Files: tests/plugin/database_watch_postgres_test.go
+- `2c92a534` — 2026-11-29 01:48:07 +0330 — Check rendered documentation headings independently of permalink labels
+  Files: tests/browser/documentation.test.mjs
+- `2284ebb4` — 2026-11-29 01:44:07 +0330 — Trigger database CI for integration test changes and require native tests to execute
+  Files: .github/workflows/database.yml
+- `4a3fe8fd` — 2026-11-29 01:44:04 +0330 — Align browser smoke assertions with the current documentation homepage
+  Files: tests/browser/documentation.test.mjs
+- `bfdbfcf7` — 2026-11-28 22:10:20 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `ce75ca81` — 2026-11-29 01:40:09 +0330 — Prune verified roadmap subtasks and consolidate remaining gates
   Files: roadmap.md
 - `885c09df` — 2026-11-28 22:02:00 +0000 — docs: update changelog [skip ci]
@@ -91,15 +103,3 @@ Automatically generated from commits on main.
   Files: docs/developers.md
 - `a6d99b8f` — 2026-11-28 22:45:41 +0330 — Gate checkout plugin reload behind explicit managed loopback development mode
   Files: cmd/brain/dev_neurons.go,cmd/brain/main.go cmd/brain/production_neurons.go
-- `817e27f8` — 2026-11-28 22:45:27 +0330 — Keep shared checkout pins generation-local only in explicit development mode
-  Files: internal/plugin/artifact_pins.go
-- `86951be4` — 2026-11-28 22:45:16 +0330 — Test checkout-only artifact reload across generations without replacing durable pins
-  Files: tests/plugin/artifact_pins_test.go
-- `478e3d70` — 2026-11-28 22:42:46 +0330 — Record verified PR 70 integration results and live watch test acceptance gate
-  Files: roadmap_backend.md
-- `c2b3be30` — 2026-11-28 22:42:36 +0330 — Cover live watch read-policy revocation in the PostgreSQL fixture
-  Files: tests/plugin/database_watch_postgres_test.go
-- `0d25329d` — 2026-11-28 22:42:12 +0330 — Exercise live PostgreSQL watch handoff, owner isolation, retries and expiry
-  Files: tests/plugin/database_watch_postgres_test.go
-- `86e7f743` — 2026-11-28 19:11:12 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
