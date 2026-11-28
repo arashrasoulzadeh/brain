@@ -53,6 +53,7 @@ type NeuronSnapshot struct {
 }
 
 type Snapshot struct {
+	FunctionStages FunctionStageHistograms `json:"-"`
 	Neurons                            []NeuronSnapshot
 	Running, Queued                    int
 	Executions                         ExecutionTotals
@@ -411,7 +412,7 @@ func (s *Scheduler) Snapshot() Snapshot {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	s.expireLocked()
-	out := Snapshot{Running: len(s.active), Queued: len(s.queue), Executions: s.telemetry.totals, Recent: s.telemetry.recent(), HistoryPersistent: s.telemetry.store != nil, HistoryDegraded: s.telemetry.degraded}
+	out := Snapshot{FunctionStages: s.telemetry.functionStages, Running: len(s.active), Queued: len(s.queue), Executions: s.telemetry.totals, Recent: s.telemetry.recent(), HistoryPersistent: s.telemetry.store != nil, HistoryDegraded: s.telemetry.degraded}
 	for id := range s.operatorDrains {
 		out.OperatorPaused = append(out.OperatorPaused, id)
 	}
