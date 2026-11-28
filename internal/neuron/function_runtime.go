@@ -132,11 +132,7 @@ func (r *UserFunctionRuntime) Run(ctx context.Context, req execution.Request, fi
 	invocation := plugin.WorkerRequest{Protocol: 1, ProjectID: req.ProjectID, Project: &plugin.ProjectSnapshot{ID: req.ProjectID, Active: true}, PluginID: "functions", Version: req.Artifact.Version, Operation: operation, Payload: req.Input, HostContext: &plugin.InvocationContext{InvocationID: req.ID, ProjectVerified: true, Auth: plugin.InvocationAuth{Actor: actor, Caller: actor, Permissions: []plugin.InvocationPermission{{Capability: operation, Operation: operation, Resource: req.Auth.Resource}}}}}
 	var result plugin.WorkerResponse
 	invokeStarted := time.Now()
-	if operation == "functions.invoke" {
-		result = worker.HandleContextWithHostCalls(ctx, invocation, execution.CallHost)
-	} else {
-		result = worker.HandleContext(ctx, invocation)
-	}
+	result = worker.HandleContextWithHostCalls(ctx, invocation, execution.CallHost)
 	profile.SandboxInvocationNanos = time.Since(invokeStarted).Nanoseconds()
 	if err := ctx.Err(); err != nil {
 		return execution.Result{}, err
