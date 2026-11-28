@@ -117,6 +117,10 @@ func (r *Registry) AuthorizeHostOperation(projectID, principal, id, operation, r
 	defer r.readinessMu.RUnlock()
 	r.installationMu.RLock()
 	defer r.installationMu.RUnlock()
+	return r.authorizeHostOperationLocked(projectID, principal, id, operation, resource)
+}
+
+func (r *Registry) authorizeHostOperationLocked(projectID, principal, id, operation, resource string) error {
 	if !r.accessInstalledLocked(projectID) {
 		if strings.HasPrefix(principal, "user:") {
 			return ErrActorDenied
