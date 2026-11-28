@@ -55,6 +55,11 @@ func BuildMigrationPlan(namespace Namespace, table Table, definition MigrationDe
 	plan := make([]string, 0, len(definition.Steps))
 	for _, step := range definition.Steps {
 		switch step.Kind {
+		case "enable_scoped_capture":
+			if len(definition.Steps) != 1 || step.Name != "" || step.NewName != "" || step.Column != nil || step.Index != nil || step.Unique != nil {
+				return nil, ErrQuery
+			}
+			return scopedCaptureTablePlan(namespace, definition.Table)
 		case "add_column":
 			if step.Column == nil || step.Name != "" || step.NewName != "" || step.Index != nil || step.Unique != nil {
 				return nil, ErrQuery

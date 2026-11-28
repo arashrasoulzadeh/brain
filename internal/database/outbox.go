@@ -23,6 +23,11 @@ type ChangeLease struct {
 	Attempt       int
 	Token         string
 	LeaseUntil    time.Time
+	Scoped        bool
+	ScopeRevision int64
+	Fingerprint   string
+	OldScope      *ChangeScope
+	NewScope      *ChangeScope
 }
 
 type DeliveryOutcome struct {
@@ -86,15 +91,35 @@ ORDER BY sequence LIMIT $1 FOR UPDATE SKIP LOCKED)
 UPDATE `+outbox+` AS event SET delivery_state='leased', attempts=event.attempts+1,
 lease_token=$2::uuid,lease_until=pg_catalog.statement_timestamp()+($3::bigint*interval '1 millisecond')
 FROM due WHERE event.sequence=due.sequence
-RETURNING event.sequence,event.table_name,event.operation,event.record_id,event.record_version,event.occurred_at,event.attempts,event.lease_token,event.lease_until`, limit, token, lease.Milliseconds())
+RETURNING event.sequence,event.table_name,event.operation,event.record_id,event.record_version,event.occurred_at,event.attempts,event.lease_token,event.lease_until,event.scope_revision,event.scope_fingerprint,event.scope_old,event.scope_new`, limit, token, lease.Milliseconds())
 		if err != nil {
 			return err
 		}
 		defer rows.Close()
 		for rows.Next() {
 			var event ChangeLease
-			if err := rows.Scan(&event.Sequence, &event.Table, &event.Operation, &event.RecordID, &event.RecordVersion, &event.OccurredAt, &event.Attempt, &event.Token, &event.LeaseUntil); err != nil {
+			var revision sql.NullInt64
+			var fingerprint sql.NullString
+			var oldScope, newScope []byte
+			if err := rows.Scan(&event.Sequence, &event.Table, &event.Operation, &event.RecordID, &event.RecordVersion, &event.OccurredAt, &event.Attempt, &event.Token, &event.LeaseUntil, &revision, &fingerprint, &oldScope, &newScope); err != nil {
 				return err
+			}
+			if revision.Valid || fingerprint.Valid || oldScope != nil || newScope != nil {
+				if !revision.Valid || revision.Int64 < 0 || !fingerprint.Valid || !validFingerprint(fingerprint.String) {
+					return ErrSchemaDrift
+				}
+				event.OldScope, err = decodeChangeScope(ns, oldScope)
+				if err != nil {
+					return err
+				}
+				event.NewScope, err = decodeChangeScope(ns, newScope)
+				if err != nil {
+					return err
+				}
+				if (event.Operation != "INSERT") != (event.OldScope != nil) || (event.Operation != "DELETE") != (event.NewScope != nil) {
+					return ErrSchemaDrift
+				}
+				event.Scoped, event.ScopeRevision, event.Fingerprint = true, revision.Int64, fingerprint.String
 			}
 			claimed = append(claimed, event)
 		}

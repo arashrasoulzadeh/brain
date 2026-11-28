@@ -80,7 +80,7 @@ AND EXISTS (SELECT 1 FROM pg_catalog.pg_trigger tr JOIN pg_catalog.pg_proc fn ON
  AND fn.pronamespace=n.oid AND fn.proname='_brain_record_version')
 AND EXISTS (SELECT 1 FROM pg_catalog.pg_trigger tr JOIN pg_catalog.pg_proc fn ON fn.oid=tr.tgfoid
  WHERE tr.tgrelid=c.oid AND tr.tgname='_brain_capture' AND tr.tgenabled IN ('O','A')
- AND fn.pronamespace=n.oid AND fn.proname='_brain_capture')
+ AND fn.pronamespace=n.oid AND fn.proname IN ('_brain_capture','_brain_capture_scoped_v1'))
 ORDER BY a.attnum LIMIT 129`, namespace.Schema, name, namespace.Owner)
 	if err != nil {
 		return Table{}, err
