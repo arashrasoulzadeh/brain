@@ -163,6 +163,8 @@ func TestPostgresNativeRecords(t *testing.T) {
 		{"prefix", `[{"column":"name","operator":"starts_with","value":"up"}]`, 1},
 		{"suffix", `[{"column":"name","operator":"ends_with","value":"ted"}]`, 1},
 		{"combined filters", `[{"column":"name","operator":"in","value":["updated"]},{"column":"name","operator":"ends_with","value":"other"}]`, 0},
+		{"nested OR", `[{"or":[{"column":"name","operator":"eq","value":"missing"},{"and":[{"column":"name","operator":"eq","value":"updated"},{"column":"amount","operator":"gt","value":"100"}]}]}]`, 1},
+		{"nested AND", `[{"or":[{"column":"name","operator":"eq","value":"missing"},{"and":[{"column":"name","operator":"eq","value":"updated"},{"column":"amount","operator":"lt","value":"100"}]}]}]`, 0},
 	}
 	for _, entry := range filterCases {
 		payload := fmt.Sprintf(`{"table":"items","filters":%s}`, entry.filters)
@@ -176,6 +178,9 @@ func TestPostgresNativeRecords(t *testing.T) {
 		`[{"column":"amount","operator":"contains","value":"123"}]`,
 		`[{"column":"name","operator":"not_in","value":[null]}]`,
 		`[{"column":"missing","operator":"in","value":["updated"]}]`,
+		`[{"or":[{"column":"name","operator":"eq","value":"updated"},{"column":"hidden","operator":"eq","value":"x"}]}]`,
+		`[{"and":[]}]`,
+		`[{"or":[{"column":"name","operator":"eq","value":"updated","sql":"true"}]}]`,
 	} {
 		payload := fmt.Sprintf(`{"table":"items","filters":%s}`, filters)
 		if _, err := run(alpha, actor, "records.list", payload, allow); !errors.Is(err, database.ErrQuery) {
