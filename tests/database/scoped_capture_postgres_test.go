@@ -1,0 +1,157 @@
+package database_test
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"testing"
+	"time"
+
+	"brain/internal/database"
+	"brain/internal/project"
+)
+
+func verifyScopedCapture(t *testing.T, ctx context.Context, admin *sql.DB, store *database.Store, projectID, otherProject string, run func(string, string, string, string, func() error) (map[string]interface{}, error)) {
+	t.Helper()
+	allow := func() error { return nil }
+	actor := "operator:integration"
+	table := database.TableDefinition{Name: "scoped_items", Columns: []database.ColumnDefinition{{Name: "owner", Type: "string"}, {Name: "name", Type: "string"}}}
+	if err := database.ApplyTableDefinition(ctx, admin, projectID, table); err != nil {
+		t.Fatal(err)
+	}
+	policy := database.ReadExposure{Mode: "owner", OwnerColumn: "owner", ReadColumns: []string{"id", "name"}}
+	migrate := func(version int64, id string, policy *database.ReadExposure, steps []database.MigrationStep) {
+		t.Helper()
+		review, err := database.ReviewSchema(ctx, admin, projectID, table.Name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		def := database.MigrationDefinition{ID: id, Version: version, Table: table.Name, ExpectedFingerprint: review.Fingerprint, ReadExposure: policy, Steps: steps}
+		if _, err := database.ApplyMigration(ctx, admin, projectID, def, "apply"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	migrate(1, "scope-policy", &policy, nil)
+	migrate(2, "scope-capture", nil, []database.MigrationStep{{Kind: "enable_scoped_capture"}})
+	names, _ := database.Names(projectID)
+	schema, _ := database.QuoteIdentifier(names.Schema)
+	budget := schema + `."_brain_outbox_budget"`
+	// Beta has only historical events before this point. Activate delivery
+	// exclusively inside the disposable integration project.
+	if _, err := admin.ExecContext(ctx, "UPDATE "+budget+" SET enabled=true WHERE singleton"); err != nil {
+		t.Fatal(err)
+	}
+	defer admin.ExecContext(ctx, "UPDATE "+budget+" SET enabled=false WHERE singleton")
+	insert := fmt.Sprintf(`{"table":"scoped_items","fields":{"name":"first","owner":%q},"idempotency_key":"scoped-insert"}`, projectID+":alice")
+	created, err := run(projectID, actor, "records.insert", insert, allow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := created["record"].(map[string]interface{})["id"].(string)
+	transfer := fmt.Sprintf(`{"table":"scoped_items","id":%q,"version":"1","fields":{"owner":%q},"idempotency_key":"scoped-transfer"}`, id, projectID+":bob")
+	if _, err := run(projectID, actor, "records.update", transfer, allow); err != nil {
+		t.Fatal(err)
+	}
+	remove := fmt.Sprintf(`{"table":"scoped_items","id":%q,"version":"2","idempotency_key":"scoped-delete"}`, id)
+	if _, err := run(projectID, actor, "records.delete", remove, allow); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := run(projectID, actor, "records.insert", `{"table":"scoped_items","fields":{"name":"invalid owner","owner":"other:alice"},"idempotency_key":"scoped-invalid"}`, allow); err != nil {
+		t.Fatal(err)
+	}
+	denied := errors.New("rollback")
+	if _, err := run(projectID, actor, "records.insert", `{"table":"scoped_items","fields":{"name":"rolled back","owner":"other:alice"},"idempotency_key":"scoped-rollback"}`, func() error { return denied }); !errors.Is(err, denied) {
+		t.Fatalf("capture transaction did not roll back: %v", err)
+	}
+	if _, err := run(projectID, actor, "records.insert", `{"table":"items","fields":{"name":"unscoped","amount":"1"},"idempotency_key":"unscoped-event"}`, allow); err != nil {
+		t.Fatal(err)
+	}
+	delivery := project.WithCaller(ctx, projectID, database.DeliveryPrincipal)
+	leases, err := store.ClaimChanges(delivery, 10, time.Minute, allow)
+	if err != nil || len(leases) != 5 {
+		t.Fatalf("scoped capture count: %d %v", len(leases), err)
+	}
+	var moved, legacy database.ChangeLease
+	seen := map[string]bool{}
+	for _, event := range leases {
+		if event.Table == "items" {
+			if event.Scoped || event.OldScope != nil || event.NewScope != nil {
+				t.Fatal("legacy event received trusted scope")
+			}
+			legacy = event
+			continue
+		}
+		if !event.Scoped || event.ScopeRevision != 2 || len(event.Fingerprint) != 64 {
+			t.Fatalf("missing capture identity: %#v", event)
+		}
+		if event.RecordID != id {
+			if event.Operation != "INSERT" || event.OldScope != nil || event.NewScope == nil || event.NewScope.Mode != "private" {
+				t.Fatalf("invalid owner became public: %#v", event)
+			}
+			seen["private"] = true
+			continue
+		}
+		seen[event.Operation] = true
+		switch event.Operation {
+		case "INSERT":
+			if event.OldScope != nil || event.NewScope == nil || event.NewScope.Owner != projectID+":alice" {
+				t.Fatalf("insert scope: %#v", event)
+			}
+		case "UPDATE":
+			if event.OldScope == nil || event.NewScope == nil || event.OldScope.Owner != projectID+":alice" || event.NewScope.Owner != projectID+":bob" {
+				t.Fatalf("transfer scope: %#v", event)
+			}
+			moved = event
+		case "DELETE":
+			if event.NewScope != nil || event.OldScope == nil || event.OldScope.Owner != projectID+":bob" {
+				t.Fatalf("delete scope: %#v", event)
+			}
+		}
+	}
+	if len(seen) != 4 || moved.Sequence == 0 || legacy.Sequence == 0 {
+		t.Fatalf("missing scoped events: %#v", seen)
+	}
+	authorize := func(table string) error {
+		if table != "scoped_items" {
+			return denied
+		}
+		return nil
+	}
+	for _, user := range []string{"alice", "bob"} {
+		result, err := store.PrepareInvalidation(delivery, moved.Sequence, moved.Token, "user:"+projectID+":"+user, authorize)
+		if err != nil || result.Table != table.Name {
+			t.Fatalf("ownership invalidation: %#v %v", result, err)
+		}
+	}
+	for _, principal := range []string{"public", "user:" + projectID + ":charlie", "user:" + otherProject + ":alice"} {
+		if _, err := store.PrepareInvalidation(delivery, moved.Sequence, moved.Token, principal, authorize); !errors.Is(err, database.ErrScopeRequired) {
+			t.Fatalf("unrelated audience admitted: %v", err)
+		}
+	}
+	if _, err := store.PrepareInvalidation(delivery, legacy.Sequence, legacy.Token, "user:"+projectID+":alice", authorize); !errors.Is(err, database.ErrScopeRequired) {
+		t.Fatalf("legacy event admitted: %v", err)
+	}
+	if _, err := store.PrepareInvalidation(delivery, moved.Sequence, "00000000-0000-4000-8000-000000000001", "user:"+projectID+":alice", authorize); !errors.Is(err, database.ErrDeliveryLease) {
+		t.Fatalf("stale lease admitted: %v", err)
+	}
+	calls := 0
+	if result, err := store.PrepareInvalidation(delivery, moved.Sequence, moved.Token, "user:"+projectID+":alice", func(string) error {
+		calls++
+		if calls == 2 {
+			return denied
+		}
+		return nil
+	}); !errors.Is(err, denied) || result.Table != "" {
+		t.Fatalf("revoked audience received invalidation: %#v %v", result, err)
+	}
+	migrate(3, "scope-revoked", &database.ReadExposure{Mode: "private"}, nil)
+	if _, err := store.PrepareInvalidation(delivery, moved.Sequence, moved.Token, "user:"+projectID+":alice", authorize); !errors.Is(err, database.ErrSchemaDrift) {
+		t.Fatalf("stale publication admitted: %v", err)
+	}
+	for _, event := range leases {
+		if err := store.FinishChange(delivery, event.Sequence, event.Token, database.DeliveryOutcome{Status: "delivered"}, allow); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
