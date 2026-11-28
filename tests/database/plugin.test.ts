@@ -51,3 +51,22 @@ test("database aggregate intent uses existing read authorization and bounded inp
   assert.throws(() => prepare(aggregateContext, { table: "users", metrics: [{ function: "count" }], max_rows: 1000001 }), /aggregate limit/);
   assert.throws(() => prepare(aggregateContext, { table: "other", metrics: [{ function: "count" }] }), /resource mismatch/);
 });
+
+test("database bulk intent stays bound to its exact resource and operation", () => {
+  const bulkContext: PluginContext = {
+    ...context,
+    execution: { operation: "database.records.bulk_insert" },
+    auth: {
+      actor, caller: actor,
+      permissions: [{ operation: "database.records.bulk_insert", capability: "database.records.insert", resource: "users" }],
+      can: (capability, resource) => capability === "database.records.insert" && resource === "users",
+    },
+  };
+  assert.deepEqual(prepare(bulkContext, { table: "users", rows: [{ fields: { name: "Alice" } }] }), {
+    approved: true, operation: "database.records.bulk_insert", table: "users",
+  });
+  assert.throws(() => prepare(bulkContext, { table: "users", rows: [] }), /bulk size/);
+  assert.throws(() => prepare(bulkContext, { table: "users", rows: Array.from({ length: 101 }, () => ({ fields: {} })) }), /bulk size/);
+  assert.throws(() => prepare(bulkContext, { table: "other", rows: [{ fields: {} }] }), /resource mismatch/);
+  assert.throws(() => prepare({ ...bulkContext, execution: { operation: "database.records.bulk_delete" } }, { table: "users", rows: [{ fields: {} }] }), /operation mismatch/);
+});
