@@ -178,14 +178,17 @@ func (command Command) execute(ctx context.Context, tx *sql.Tx, namespace Namesp
 		if len(columns) == 0 {
 			columns = relation.ReadColumns
 		}
+		if len(command.Filters) > 32 {
+			return nil, ErrQuery
+		}
 		filters := make([]Predicate, 0, len(command.Filters)+1)
 		for _, filter := range command.Filters {
-			if filter.Operator != "is_null" && filter.Operator != "is_not_null" {
-				value, err := NormalizeValue(table.Column(filter.Column), filter.Value)
-				if err != nil {
-					return nil, err
-				}
-				filter.Value = value
+			if _, err := allowedIdentifier(filter.Column, relation.FilterColumns); err != nil {
+				return nil, err
+			}
+			filter, err := normalizePredicate(table.Column(filter.Column), filter)
+			if err != nil {
+				return nil, err
 			}
 			filters = append(filters, filter)
 		}
@@ -254,4 +257,45 @@ func pageResult(table string, rows []map[string]interface{}, limit int, key stri
 		result["rows"], result["next_cursor"] = rows[:limit], rows[limit-1][key]
 	}
 	return json.Marshal(result)
+}
+
+// normalizePredicate validates every operand against the trusted column type.
+func normalizePredicate(column Column, predicate Predicate) (Predicate, error) {
+	switch predicate.Operator {
+	case "is_null", "is_not_null":
+		if predicate.Value != nil {
+			return Predicate{}, ErrQuery
+		}
+	case "in", "not_in", "between":
+		values, err := filterOperands(predicate)
+		if err != nil {
+			return Predicate{}, err
+		}
+		normalized := make([]interface{}, len(values))
+		for i, value := range values {
+			if value == nil {
+				return Predicate{}, ErrQuery
+			}
+			normalized[i], err = NormalizeValue(column, value)
+			if err != nil {
+				return Predicate{}, err
+			}
+		}
+		predicate.Value = normalized
+	case "eq", "ne", "lt", "lte", "gt", "gte", "contains", "starts_with", "ends_with":
+		switch predicate.Operator {
+		case "contains", "starts_with", "ends_with":
+			if column.Type != "string" {
+				return Predicate{}, ErrQuery
+			}
+		}
+		value, err := NormalizeValue(column, predicate.Value)
+		if err != nil || value == nil {
+			return Predicate{}, ErrQuery
+		}
+		predicate.Value = value
+	default:
+		return Predicate{}, ErrQuery
+	}
+	return predicate, nil
 }
