@@ -3,7 +3,6 @@ package synapse
 import (
 	"context"
 	"encoding/json"
-	"strings"
 
 	"brain/internal/execution"
 )
@@ -21,20 +20,7 @@ func (s *Session) BeginHostCall(lease Lease, callID uint64, operation string, in
 		return nil, nil, ErrProtocol
 	}
 	req := p.assignment.Request
-	draft := req.Artifact.Entrypoint == "functions.invoke" && strings.HasPrefix(req.Auth.Caller, "operator:") && len(req.Auth.Caller) > len("operator:")
-	published := req.Artifact.Entrypoint == "functions.call" && (req.Auth.Caller == "public" || strings.HasPrefix(req.Auth.Caller, "user:"+req.ProjectID+":"))
-	if published {
-		switch operation {
-		case "database.records.get", "database.records.list":
-		case "database.records.insert", "database.records.update", "database.records.delete":
-			published = req.Auth.Caller != "public"
-		default:
-			published = false
-		}
-	}
-	if req.Runtime.Kind != execution.UserFunctionRuntimeKind || (!draft && !published) ||
-		req.Auth.Capability != req.Artifact.Entrypoint || req.Artifact.ProjectID != req.ProjectID || req.Auth.Resource == "" ||
-		req.ParentID != "" || req.Auth.OriginalCaller != req.Auth.Caller {
+	if !execution.FunctionHostCallAllowed(req, operation) {
 		return nil, nil, ErrProtocol
 	}
 	handler := execution.HostHandler(p.ctx)
