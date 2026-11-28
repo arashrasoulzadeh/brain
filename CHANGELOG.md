@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `a93140fb` — 2026-11-28 16:15:15 +0330 — Eliminate external uname and basename processes from macOS sandbox startup
+  Files: scripts/run-macos-typescript-worker.sh
+- `e2a4af57` — 2026-11-28 12:43:30 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `a9605805` — 2026-11-28 16:12:49 +0330 — Test profiling bounds, compatibility and user payload preservation
   Files: tests/execution/function_profile_test.go
 - `1467fe7e` — 2026-11-28 16:12:39 +0330 — Expose Node startup measurements in execution logs and Prometheus histograms
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: admin-nextjs/app/lib/neuron-dashboard.ts,admin-nextjs/app/workers/view.tsx cmd/brain/main.go,docs/unified-execution-architecture.md internal/cortex/history.go,internal/cortex/scheduler.go internal/cortex/telemetry.go,internal/plugin/execution_history.go tests/cortex/history_test.go
 - `f708a410` — 2026-11-28 15:03:10 +0330 — Test authenticated Neuron controls and managed process recovery
   Files: admin-nextjs/app/workers/view.tsx,tests/admin-ui/neuron-console.test.mjs tests/app/neuron_status_test.go,tests/cortex/management_test.go tests/development/test_dev_neurons.py
-- `87772afb` — 2026-11-28 15:01:35 +0330 — Add operator Neuron drain/resume and managed local process controls
-  Files: admin-nextjs/app/lib/neuron-dashboard.ts,admin-nextjs/app/workers/view.tsx cmd/brain/dev_neuron_management.go,cmd/brain/dev_neurons.go cmd/brain/main.go,docs/admins.md docs/http-api.md,docs/unified-execution-architecture.md internal/app/app.go,internal/app/neuron_control.go internal/app/neuron_status.go,internal/cortex/management.go internal/cortex/scheduler.go,tests/cortex/management_test.go
-- `3bb5d66a` — 2026-11-28 14:58:14 +0330 — Fence nested call responses and add same-session transport and runtime regressions
-  Files: docs/developers.md,docs/functions-runtime.md internal/cortex/scheduler.go,internal/synapse/grpc_client.go internal/synapse/grpc_host_client.go,internal/synapse/host_calls.go scripts/function-worker.mjs,scripts/test-runtime-api.mjs tests/admin/scheduled_function_test.go,tests/synapse/grpc_nested_test.go tests/synapse/host_calls_test.go
