@@ -41,6 +41,14 @@ routes:
     helper: sdk.context
     capability: database.schema.read
     resource_field: table
+  - operation: database.tables.history
+    method: POST
+    path: /tables/history
+    auth: operator
+    function: prepare
+    helper: sdk.context
+    capability: database.schema.read
+    resource_field: table
   - operation: database.records.get
     function_read: true
     method: POST
@@ -216,6 +224,17 @@ admin:
             - name: table
               type: string
               required: true
+        - title: Inspect migration history
+          operation: database.tables.history
+          read_only: true
+          fields:
+            - name: table
+              type: string
+              required: true
+            - name: after
+              type: string
+            - name: limit
+              type: number
         - title: Get record
           operation: database.records.get
           read_only: true

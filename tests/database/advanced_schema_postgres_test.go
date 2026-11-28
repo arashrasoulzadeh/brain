@@ -68,4 +68,19 @@ func verifyAdvancedSchema(t *testing.T, ctx context.Context, admin *sql.DB, proj
 	if err != nil || row["record"].(map[string]interface{})["state"] != "new" {
 		t.Fatalf("existing row default: %#v %v", row, err)
 	}
+	description, err := run(projectID, actor, "tables.describe", `{"table":"advanced_items"}`, allow)
+	if err != nil || description["schema_version"] != "1" || len(description["indexes"].([]interface{})) < 1 || len(description["constraints"].([]interface{})) < 3 {
+		t.Fatalf("native schema description: %#v %v", description, err)
+	}
+	history, err := run(projectID, actor, "tables.history", `{"table":"advanced_items","limit":1}`, allow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := history["rows"].([]interface{})
+	if len(rows) != 1 || rows[0].(map[string]interface{})["migration_id"] != "advanced-add" || len(rows[0].(map[string]interface{})) != 5 {
+		t.Fatalf("migration audit metadata: %#v", history)
+	}
+	if _, err := run(projectID, "user:"+projectID+":alice", "tables.history", `{"table":"advanced_items"}`, allow); err == nil {
+		t.Fatal("user received operator migration history")
+	}
 }

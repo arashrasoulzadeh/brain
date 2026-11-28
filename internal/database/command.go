@@ -35,6 +35,7 @@ type Command struct {
 var commandFields = map[string][]string{
 	"tables.list":         {"after", "limit"},
 	"tables.describe":     {"table"},
+	"tables.history":      {"table", "after", "limit"},
 	"records.get":         {"table", "id", "columns"},
 	"records.list":        {"table", "columns", "filters", "limit", "after", "descending", "order_by"},
 	"records.aggregate":   {"table", "filters", "metrics", "max_rows"},
@@ -102,6 +103,14 @@ func DecodeCommand(kind string, payload []byte) (Command, error) {
 	if kind != "tables.list" && kind != "records.transaction" {
 		if _, err := QuoteIdentifier(command.Table); err != nil {
 			return Command{}, ErrQuery
+		}
+	}
+	if kind == "tables.history" {
+		if _, err := schemaObjectName(command.Table); err != nil {
+			return Command{}, ErrQuery
+		}
+		if _, err := historyCursor(command.After); err != nil {
+			return Command{}, err
 		}
 	}
 	if kind == "records.transaction" {
@@ -205,7 +214,10 @@ func (command Command) execute(ctx context.Context, tx *sql.Tx, namespace Namesp
 		return nil, err
 	}
 	if command.Kind == "tables.describe" {
-		return json.Marshal(table)
+		return describeSchema(ctx, tx, namespace, table)
+	}
+	if command.Kind == "tables.history" {
+		return readSchemaHistory(ctx, tx, namespace, command)
 	}
 	if command.Kind == "changes.list" {
 		var after int64

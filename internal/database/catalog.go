@@ -16,6 +16,9 @@ type Column struct {
 	Readable   bool   `json:"readable"`
 	Insertable bool   `json:"insertable"`
 	Updatable  bool   `json:"updatable"`
+	HasDefault bool   `json:"has_default,omitempty"`
+	Generated  bool   `json:"generated,omitempty"`
+	Identity   bool   `json:"identity,omitempty"`
 }
 
 type Table struct {
@@ -63,7 +66,8 @@ func inspectCatalog(ctx context.Context, tx *sql.Tx, namespace Namespace, name s
 	rows, err := tx.QueryContext(ctx, `SELECT a.attname, typ.typname, tn.nspname, NOT a.attnotnull,
 pg_catalog.has_column_privilege(c.oid, a.attnum, 'SELECT'),
 pg_catalog.has_column_privilege(c.oid, a.attnum, 'INSERT') AND a.attgenerated='' AND a.attidentity='',
-pg_catalog.has_column_privilege(c.oid, a.attnum, 'UPDATE') AND a.attgenerated='' AND a.attidentity=''
+pg_catalog.has_column_privilege(c.oid, a.attnum, 'UPDATE') AND a.attgenerated='' AND a.attidentity='',
+a.atthasdef,a.attgenerated<>'',a.attidentity<>''
 FROM pg_catalog.pg_class c
 JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
 JOIN pg_catalog.pg_attribute a ON a.attrelid=c.oid
@@ -90,7 +94,7 @@ ORDER BY a.attnum LIMIT 129`, namespace.Schema, name, namespace.Owner)
 	for rows.Next() {
 		var column Column
 		var native, typeSchema string
-		if err := rows.Scan(&column.Name, &native, &typeSchema, &column.Nullable, &column.Readable, &column.Insertable, &column.Updatable); err != nil {
+		if err := rows.Scan(&column.Name, &native, &typeSchema, &column.Nullable, &column.Readable, &column.Insertable, &column.Updatable, &column.HasDefault, &column.Generated, &column.Identity); err != nil {
 			return Table{}, err
 		}
 		column.Type = catalogTypes[native]
