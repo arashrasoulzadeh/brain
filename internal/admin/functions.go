@@ -50,6 +50,7 @@ type FunctionLog struct {
 	Name       string            `json:"name"`
 	Status     string            `json:"status"`
 	DurationMs int64             `json:"duration_ms"`
+	DurationNanos int64 `json:"duration_ns,omitempty"`
 	Message    string            `json:"message,omitempty"`
 	CreatedAt  time.Time         `json:"created_at"`
 	Steps      []FunctionLogStep `json:"steps,omitempty"`
@@ -72,23 +73,6 @@ var functionDrafts = struct {
 }{items: make(map[string]FunctionDraft)}
 
 const functionDraftsPath = ".local/function-drafts.json"
-const functionLogsPath = ".local/function-logs.json"
-
-var functionLogs struct {
-	sync.RWMutex
-	items []FunctionLog
-}
-
-func appendFunctionLog(logEntry FunctionLog) {
-	functionLogs.Lock()
-	defer functionLogs.Unlock()
-	data, _ := os.ReadFile(functionLogsPath)
-	_ = json.Unmarshal(data, &functionLogs.items)
-	functionLogs.items = append(functionLogs.items, logEntry)
-	data, _ = json.MarshalIndent(functionLogs.items, "", "  ")
-	_ = os.MkdirAll(filepath.Dir(functionLogsPath), 0o750)
-	_ = os.WriteFile(functionLogsPath, data, 0o640)
-}
 func (s *LifecycleService) authorizeFunction(actor operator.Actor, projectID, operation, name string) error {
 	if s.registry == nil {
 		return nil
@@ -100,15 +84,11 @@ func (s *LifecycleService) ListFunctionLogs(actor operator.Actor, projectID, nam
 	if actor.Kind != operator.ActorOperator || strings.TrimSpace(projectID) == "" {
 		return nil, ErrFunctionDraftInvalid
 	}
-	functionLogs.Lock()
-	defer functionLogs.Unlock()
-	data, _ := os.ReadFile(functionLogsPath)
-	_ = json.Unmarshal(data, &functionLogs.items)
-	result := make([]FunctionLog, 0)
-	for _, item := range functionLogs.items {
-		if item.ProjectID == projectID && (name == "" || item.Name == name) && s.authorizeFunction(actor, projectID, "functions.logs", item.Name) == nil {
-			result = append(result, item)
-		}
+	items,err := readFunctionLogs(projectID,name)
+	if err != nil { return nil,err }
+	result := make([]FunctionLog,0,len(items))
+	for _,item := range items {
+		if s.authorizeFunction(actor,projectID,"functions.logs",item.Name) == nil { result = append(result,item) }
 	}
 	return result, nil
 }
@@ -467,7 +447,8 @@ func (s *LifecycleService) runFunctionDraft(ctx context.Context, actor operator.
 		steps = append(steps, step)
 	}
 	writeLog := func(status, message string) {
-		entry := FunctionLog{ProjectID: projectID, Name: name, Status: status, Message: message, DurationMs: time.Since(started).Milliseconds(), CreatedAt: time.Now().UTC(), Steps: steps, RequestID: requestID}
+		elapsedMs,elapsedNs := functionLogElapsed(started)
+		entry := FunctionLog{ProjectID: projectID, Name: name, Status: status, Message: message, DurationMs: elapsedMs, DurationNanos: elapsedNs, CreatedAt: time.Now().UTC(), Steps: steps, RequestID: requestID}
 		if status == "failed" {
 			entry.Error = message
 		}
