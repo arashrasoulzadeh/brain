@@ -63,6 +63,7 @@ func TestPostgresNativeRecords(t *testing.T) {
 		}
 		if err := database.ApplyTableDefinition(ctx, admin, id, database.TableDefinition{Name: "items", Columns: []database.ColumnDefinition{
 			{Name: "name", Type: "string"}, {Name: "amount", Type: "decimal"},
+			{Name: "rank", Type: "integer", Nullable: true},
 		}}); err != nil {
 			t.Fatalf("create table: %v", err)
 		}
@@ -190,6 +191,58 @@ func TestPostgresNativeRecords(t *testing.T) {
 	changes, err := run(alpha, actor, "changes.list", list, allow)
 	if err != nil || len(changes["rows"].([]interface{})) != 2 {
 		t.Fatalf("outbox not atomic: %#v %v", changes, err)
+	}
+	for _, payload := range []string{
+		`{"table":"items","fields":{"name":"a","amount":"10","rank":1},"idempotency_key":"sort-a"}`,
+		`{"table":"items","fields":{"name":"b","amount":"10","rank":1},"idempotency_key":"sort-b"}`,
+		`{"table":"items","fields":{"name":"c","amount":"20","rank":1},"idempotency_key":"sort-c"}`,
+		`{"table":"items","fields":{"name":"d","amount":"1"},"idempotency_key":"sort-d"}`,
+	} {
+		if _, err := run(alpha, actor, "records.insert", payload, allow); err != nil {
+			t.Fatal(err)
+		}
+	}
+	order := `[{"column":"rank","direction":"asc"},{"column":"amount","direction":"desc"}]`
+	var sortedNames, sortedIDs []string
+	var cursor, firstCursor string
+	for page := 0; page < 6; page++ {
+		payload := fmt.Sprintf(`{"table":"items","columns":["name"],"order_by":%s,"limit":1,"after":%q}`, order, cursor)
+		result, err := run(alpha, actor, "records.list", payload, allow)
+		if err != nil {
+			t.Fatal(err)
+		}
+		rows := result["rows"].([]interface{})
+		if len(rows) != 1 {
+			t.Fatalf("unexpected sorted page: %#v", result)
+		}
+		row := rows[0].(map[string]interface{})
+		if len(row) != 2 {
+			t.Fatalf("sort columns leaked into projection: %#v", row)
+		}
+		sortedNames = append(sortedNames, row["name"].(string))
+		sortedIDs = append(sortedIDs, row["id"].(string))
+		cursor, _ = result["next_cursor"].(string)
+		if page == 0 {
+			firstCursor = cursor
+		}
+		if cursor == "" {
+			break
+		}
+	}
+	if len(sortedNames) != 5 || sortedNames[0] != "c" || sortedNames[3] != "updated" || sortedNames[4] != "d" ||
+		!((sortedNames[1] == "a" && sortedNames[2] == "b") || (sortedNames[1] == "b" && sortedNames[2] == "a")) ||
+		sortedIDs[1] >= sortedIDs[2] {
+		t.Fatalf("unstable composite pagination: %v %v", sortedNames, sortedIDs)
+	}
+	for _, payload := range []string{
+		fmt.Sprintf(`{"table":"items","order_by":[{"column":"rank","direction":"desc"}],"after":%q}`, firstCursor),
+		fmt.Sprintf(`{"table":"items","order_by":%s,"filters":[{"column":"name","operator":"eq","value":"a"}],"after":%q}`, order, firstCursor),
+		`{"table":"items","order_by":[{"column":"rank","direction":"asc"}],"after":"bad-cursor"}`,
+		`{"table":"items","order_by":[{"column":"hidden","direction":"asc"}]}`,
+	} {
+		if _, err := run(alpha, actor, "records.list", payload, allow); !errors.Is(err, database.ErrQuery) {
+			t.Fatalf("invalid sort cursor or order accepted: %s: %v", payload, err)
+		}
 	}
 	var current string
 	if err := runtimePool.QueryRowContext(ctx, "SELECT current_user").Scan(&current); err != nil || current != login {
