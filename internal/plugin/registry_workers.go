@@ -401,6 +401,27 @@ func (r *Registry) authorizeInvocationLocked(request WorkerRequest, observer boo
 			return err
 		}
 	}
+	if request.publishedFunction != "" {
+		if observer || request.PluginID != "database" || request.httpRoute == nil || !r.accessInstalledLocked(request.ProjectID) {
+			return ErrActorDenied
+		}
+		kind, _, published := publishedDatabaseKind(request.Operation)
+		switch kind {
+		case "records.get", "records.list":
+		case "records.insert", "records.update", "records.delete":
+			if installation.Config["functionWrites"] != true {
+				return ErrActorDenied
+			}
+		default:
+			return ErrActorDenied
+		}
+		if !published {
+			return ErrActorDenied
+		}
+		if err := r.authorizeHostOperationLocked(request.ProjectID, request.accessPrincipal, "functions", "functions.call", request.publishedFunction); err != nil {
+			return err
+		}
+	}
 	if request.PluginID == "database" {
 		if _, _, published := publishedDatabaseKind(request.Operation); published {
 			if observer || scopeErr != nil {

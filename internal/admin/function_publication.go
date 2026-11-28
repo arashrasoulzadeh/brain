@@ -5,8 +5,10 @@ import (
 	"errors"
 	"maps"
 	"os"
+	"slices"
 	"strings"
 
+	"brain/internal/database"
 	"brain/internal/execution"
 )
 
@@ -17,10 +19,32 @@ const maxFunctionPublications = 128
 // FunctionPublication is an immutable source snapshot. Draft metadata and
 // visibility are independent from the selected exact execution version.
 type FunctionPublication struct {
-	Version int    `json:"version"`
-	Source  string `json:"source"`
-	Method  string `json:"method"`
-	Digest  string `json:"digest"`
+	Version        int    `json:"version"`
+	Source         string `json:"source"`
+	Method         string `json:"method"`
+	Digest         string `json:"digest"`
+	DatabaseGrants string `json:"database_grants,omitempty"`
+}
+
+// Only exact capability:table permissions are eligible for published database
+// access. General draft permissions never confer database publication rights.
+func publicationDatabaseGrants(permissions []string) string {
+	grants := make([]string, 0)
+	for _, permission := range permissions {
+		capability, table, ok := strings.Cut(permission, ":")
+		if !ok || strings.HasPrefix(table, "_brain_") {
+			continue
+		}
+		if _, err := database.QuoteIdentifier(table); err != nil {
+			continue
+		}
+		switch capability {
+		case "database.published.read", "database.published.insert", "database.published.update", "database.published.delete":
+			grants = append(grants, permission)
+		}
+	}
+	slices.Sort(grants)
+	return strings.Join(slices.Compact(grants), "\n")
 }
 
 func pinFunctionPublication(draft FunctionDraft) (FunctionDraft, error) {
@@ -31,7 +55,7 @@ func pinFunctionPublication(draft FunctionDraft) (FunctionDraft, error) {
 	if draft.Version < 1 || len(draft.Source) > maxFunctionSourceBytes || !functionExportPattern.MatchString(draft.Source) || functionUnsafePattern.MatchString(draft.Source) {
 		return draft, ErrFunctionSourceInvalid
 	}
-	pin := FunctionPublication{Version: draft.Version, Source: draft.Source, Method: method, Digest: execution.ArtifactDigest([]byte(draft.Source))}
+	pin := FunctionPublication{Version: draft.Version, Source: draft.Source, Method: method, Digest: execution.ArtifactDigest([]byte(draft.Source)), DatabaseGrants: publicationDatabaseGrants(draft.Permissions)}
 	if existing, ok := draft.PublishedVersions[draft.Version]; ok {
 		if existing != pin {
 			return draft, ErrFunctionVersionConflict
@@ -88,10 +112,15 @@ func adoptLegacyPublication(draft FunctionDraft) FunctionDraft {
 	if draft.Version == 0 {
 		draft.Version = 1
 	}
+	// Legacy snapshots never implicitly acquire permissions from editable drafts.
+	permissions := draft.Permissions
+	draft.Permissions = nil
 	pinned, err := pinFunctionPublication(draft)
 	if err != nil {
+		draft.Permissions = permissions
 		return draft
 	}
+	pinned.Permissions = permissions
 	return pinned
 }
 
@@ -100,6 +129,12 @@ func adoptLegacyPublication(draft FunctionDraft) FunctionDraft {
 func loadPublicFunctionPublication(projectID, name string) (FunctionDraft, FunctionPublication, error) {
 	functionDrafts.Lock()
 	defer functionDrafts.Unlock()
+	return loadPublicFunctionPublicationLocked(projectID, name)
+}
+
+// Caller holds the publication lock through authorization and the database
+// operation, so a local draft permission edit or republish cannot race commit.
+func loadPublicFunctionPublicationLocked(projectID, name string) (FunctionDraft, FunctionPublication, error) {
 	raw, err := os.ReadFile(functionDraftsPath)
 	if err != nil {
 		return FunctionDraft{}, FunctionPublication{}, ErrFunctionDraftInvalid

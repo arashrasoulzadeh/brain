@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"strings"
 )
 
 const MaxHostCalls = 16
@@ -64,4 +65,30 @@ func WithParent(ctx context.Context, req Request) context.Context {
 func ParentFromContext(ctx context.Context) (ParentScope, bool) {
 	scope, ok := ctx.Value(parentKey{}).(ParentScope)
 	return scope, ok
+}
+
+// FunctionHostCallAllowed is the transport-level shape check, not a grant.
+// The trusted handler must still enforce publication and resource policy.
+func FunctionHostCallAllowed(req Request, operation string) bool {
+	if req.Runtime.Kind != UserFunctionRuntimeKind || req.Auth.Capability != req.Artifact.Entrypoint ||
+		req.Artifact.ProjectID != req.ProjectID || req.Auth.Resource == "" || req.ParentID != "" ||
+		req.Auth.OriginalCaller != req.Auth.Caller {
+		return false
+	}
+	if req.Artifact.Entrypoint == "functions.invoke" {
+		return strings.HasPrefix(req.Auth.Caller, "operator:") && len(req.Auth.Caller) > len("operator:")
+	}
+	prefix := "user:" + req.ProjectID + ":"
+	user := strings.HasPrefix(req.Auth.Caller, prefix) && len(req.Auth.Caller) > len(prefix)
+	if req.Artifact.Entrypoint != "functions.call" || (req.Auth.Caller != "public" && !user) {
+		return false
+	}
+	switch operation {
+	case "database.records.get", "database.records.list":
+		return true
+	case "database.records.insert", "database.records.update", "database.records.delete":
+		return user
+	default:
+		return false
+	}
 }

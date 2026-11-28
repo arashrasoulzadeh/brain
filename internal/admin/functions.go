@@ -350,7 +350,7 @@ func (s *LifecycleService) PublicInvokeFunction(projectID, name, method string, 
 }
 
 func (s *LifecycleService) PublicInvokeFunctionContext(ctx context.Context, projectID, name, method string, input json.RawMessage) (map[string]any, error) {
-	return s.publicInvokeFunction(ctx, projectID, name, method, input, plugin.InvocationActor{Kind: "public", Level: "anonymous"}, "public")
+	return s.publicInvokeFunction(ctx, projectID, name, method, input, plugin.InvocationActor{Kind: "public", Level: "anonymous"}, "public", "")
 }
 
 // PublicInvokeFunctionWithSession authenticates the existing published function
@@ -367,10 +367,10 @@ func (s *LifecycleService) PublicInvokeFunctionWithSessionContext(ctx context.Co
 	if err != nil {
 		return nil, err
 	}
-	return s.publicInvokeFunction(ctx, projectID, name, method, input, actor, "user:"+actor.ID)
+	return s.publicInvokeFunction(ctx, projectID, name, method, input, actor, "user:"+actor.ID, token)
 }
 
-func (s *LifecycleService) publicInvokeFunction(ctx context.Context, projectID, name, method string, input json.RawMessage, authActor plugin.InvocationActor, principal string) (map[string]any, error) {
+func (s *LifecycleService) publicInvokeFunction(ctx context.Context, projectID, name, method string, input json.RawMessage, authActor plugin.InvocationActor, principal, sessionToken string) (map[string]any, error) {
 	edgeStarted := time.Now()
 	draft, publication, err := loadPublicFunctionPublication(projectID, name)
 	if err != nil {
@@ -394,10 +394,11 @@ func (s *LifecycleService) publicInvokeFunction(ctx context.Context, projectID, 
 		}
 		return nil
 	}
+	access := &publishedDatabaseInvocation{projectID: projectID, name: draft.Name, principal: principal, sessionToken: sessionToken, publication: publication}
 	result, err := s.runFunctionDraft(ctx, operator.Actor{Kind: operator.ActorOperator}, projectID, draft.Name, publication.Source, input, authActor, principal, "functions.call", []FunctionLogStep{
 		{Name: "edge router", Status: "success", Reason: "public route resolved and function version selected", DurationMs: time.Since(edgeStarted).Milliseconds()},
 		{Name: "method authorization", Status: "success", Reason: "request method matched function source config", DurationMs: 0},
-	}, guard)
+	}, guard, access)
 	return result, err
 }
 
@@ -439,7 +440,7 @@ func (s *LifecycleService) RunFunctionDraftContext(ctx context.Context, actor op
 	})
 }
 
-func (s *LifecycleService) runFunctionDraft(ctx context.Context, actor operator.Actor, projectID, name, source string, input json.RawMessage, authActor plugin.InvocationActor, principal, operation string, initialSteps []FunctionLogStep, guard func() error) (map[string]any, error) {
+func (s *LifecycleService) runFunctionDraft(ctx context.Context, actor operator.Actor, projectID, name, source string, input json.RawMessage, authActor plugin.InvocationActor, principal, operation string, initialSteps []FunctionLogStep, guard func() error, published ...*publishedDatabaseInvocation) (map[string]any, error) {
 	started := time.Now()
 	requestID := createFunctionRequestID()
 	steps := append([]FunctionLogStep{}, initialSteps...)
@@ -560,6 +561,10 @@ process.stdout.write(JSON.stringify({result:result??null,timings:{compile_ms:com
 	executionStarted := time.Now()
 	var output []byte
 	var databaseIntent functionDatabaseIntent
+	var publishedAccess *publishedDatabaseInvocation
+	if len(published) == 1 {
+		publishedAccess = published[0]
+	}
 	if s.functionExecution != nil {
 		if operation == "functions.invoke" {
 			commandContext = execution.WithHostHandler(commandContext, func(callCtx context.Context, target string, payload json.RawMessage) (json.RawMessage, error) {
@@ -575,11 +580,19 @@ process.stdout.write(JSON.stringify({result:result??null,timings:{compile_ms:com
 				return response.Result, nil
 			})
 		}
+		if operation == "functions.call" && publishedAccess != nil {
+			commandContext = execution.WithHostHandler(commandContext, func(callCtx context.Context, target string, payload json.RawMessage) (json.RawMessage, error) {
+				return publishedAccess.call(callCtx, s.registry, target, payload)
+			})
+		}
 		output, err = s.functionExecution.run(commandContext, projectID, name, source, requestID, principal, operation, input)
 	} else {
 		command := exec.CommandContext(commandContext, "node", "--no-warnings", "--experimental-vm-modules", "--input-type=module", "-e", runner)
 		command.Env = []string{"PATH=" + os.Getenv("PATH"), "BRAIN_FUNCTION_SOURCE=" + source, "BRAIN_FUNCTION_INPUT=" + string(input), "BRAIN_FUNCTION_PROJECT=" + string(projectJSON), "BRAIN_FUNCTION_AUTH=" + string(authJSON), "BRAIN_FUNCTION_OPERATION=" + operation, "BRAIN_INVOCATION_ID=" + requestID, "BRAIN_PURE_HELPERS=" + pluginsdk.PureHelperSource}
 		output, err = s.runFunctionCommand(commandContext, command, projectID, name, principal, operation)
+	}
+	if publishedAccess != nil {
+		steps = append(steps, publishedAccess.diagnosticSteps()...)
 	}
 	if err != nil {
 		var exitError *exec.ExitError
@@ -710,6 +723,18 @@ process.stdout.write(JSON.stringify({result:result??null,timings:{compile_ms:com
 			return nil, ErrFunctionExecutionFailed
 		}
 		addStep("database transaction", "success", "staged transaction committed", commitStarted, nil)
+	}
+	if publishedAccess != nil && s.functionExecution != nil {
+		commitStarted := time.Now()
+		databaseReceipt, err = publishedAccess.finish(commandContext, s.registry)
+		if err != nil {
+			addStep("published database authorization", "failed", publishedDatabaseDenialReason(err), commitStarted, ErrFunctionExecutionFailed)
+			writeLog("failed", "published database authorization or commit failed")
+			return nil, ErrFunctionExecutionFailed
+		}
+		if databaseReceipt != nil {
+			addStep("database transaction", "success", "published owner mutation committed", commitStarted, nil)
+		}
 	}
 	writeLog("success", "function completed successfully")
 	if s.registry != nil {

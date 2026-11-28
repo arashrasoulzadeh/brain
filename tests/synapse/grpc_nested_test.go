@@ -69,6 +69,10 @@ func TestGRPCNestedReadOnSameTwoSlotNeuron(t *testing.T) {
 	go server.Serve(listener)
 	defer server.Stop()
 	parentRuntime := wireRuntime(func(ctx context.Context, req execution.Request, _ []execution.BundleFile) (execution.Result, error) {
+		if req.ID == "published-database" {
+			output, err := execution.CallHost(ctx, "database.records.list", json.RawMessage(`{"table":"test"}`))
+			return execution.Result{Status: execution.Succeeded, Output: output}, err
+		}
 		output, err := execution.CallHost(ctx, "read", json.RawMessage(`{"key":"one"}`))
 		if req.Artifact.Entrypoint == "functions.call" {
 			if !errors.Is(err, execution.ErrHostCallDenied) {
@@ -82,6 +86,12 @@ func TestGRPCNestedReadOnSameTwoSlotNeuron(t *testing.T) {
 		return execution.Result{Status: execution.Succeeded, Output: output}, nil
 	})
 	childRuntime := wireRuntime(func(_ context.Context, req execution.Request, _ []execution.BundleFile) (execution.Result, error) {
+		if req.ParentID == "published-database" {
+			if req.ProjectID != "alpha" || req.TraceID != "published-database" || req.Auth.OriginalCaller != "public" || req.Auth.Caller != "public" {
+				t.Error("wrong published child scope", req)
+			}
+			return execution.Result{Status: execution.Succeeded, Output: json.RawMessage(`{"rows":[{"name":"visible"}]}`)}, nil
+		}
 		if req.ProjectID != "alpha" || req.ParentID != "root" || req.TraceID != "root" || req.Auth.Caller != "operator:root" {
 			t.Error("wrong child scope", req)
 		}
@@ -135,6 +145,25 @@ func TestGRPCNestedReadOnSameTwoSlotNeuron(t *testing.T) {
 	result, err = scheduler.Execute(host, public)
 	if err != nil || string(result.Output) != `{"denied":true}` {
 		t.Fatal("public call", result, err)
+	}
+	public.ID, public.TraceID = "published-database", "published-database"
+	public.Deadline = time.Now().Add(10 * time.Second)
+	publishedHost := execution.WithHostHandler(ctx, func(ctx context.Context, operation string, input json.RawMessage) (json.RawMessage, error) {
+		parent, ok := execution.ParentFromContext(ctx)
+		if !ok || parent != execution.ScopeOf(public) || operation != "database.records.list" {
+			return nil, execution.ErrHostCallDenied
+		}
+		child := req("published-child")
+		child.Artifact, child.Runtime, child.Input = childArtifact, childRT, input
+		child.ParentID, child.TraceID = parent.ID, parent.TraceID
+		child.Auth.OriginalCaller, child.Auth.Caller = parent.OriginalCaller, parent.Caller
+		child.Deadline, _ = ctx.Deadline()
+		result, err := scheduler.Execute(ctx, child)
+		return result.Output, err
+	})
+	result, err = scheduler.Execute(publishedHost, public)
+	if err != nil || string(result.Output) != `{"rows":[{"name":"visible"}]}` {
+		t.Fatal("published database nested call", result, err)
 	}
 	cancel()
 	select {

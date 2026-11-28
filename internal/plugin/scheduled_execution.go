@@ -236,7 +236,7 @@ func (w *ScheduledWorker) HandleExecution(request WorkerRequest) (WorkerResponse
 		Auth:     execution.Authorization{ProjectID: w.project, OriginalCaller: original, Caller: caller, Capability: permission.Capability, Resource: permission.Resource},
 	}
 	if parent, ok := execution.ParentFromContext(ctx); ok {
-		if !request.functionRead || parent.ProjectID != assigned.ProjectID || parent.OriginalCaller != original || parent.Caller != caller {
+		if (!request.functionRead && request.publishedFunction == "") || parent.ProjectID != assigned.ProjectID || parent.OriginalCaller != original || parent.Caller != caller {
 			return WorkerResponse{}, ErrInvalidWorkerRequest
 		}
 		assigned.ParentID, assigned.TraceID = parent.ID, parent.TraceID

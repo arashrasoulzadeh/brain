@@ -133,7 +133,7 @@ class DevNeuronProcessesTest(unittest.TestCase):
                             self.fail(log_path.read_text())
                         try:
                             with urllib.request.urlopen(origin + "/_system/livez", timeout=1) as response:
-                                self.assertEqual(response.read(), b"ok\\n")
+                                self.assertEqual(response.read(), b"ok\n")
                             break
                         except OSError:
                             time.sleep(.25)

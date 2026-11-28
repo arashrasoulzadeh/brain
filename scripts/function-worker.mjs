@@ -40,15 +40,17 @@ if (!first.done) {
     // Keep the host callback in a private VM-realm closure. Only primitive
     // JSON strings cross the realm boundary; no outer errors or objects do.
     const draft = p.operation === "functions.invoke" && p.hostContext.auth.actor.kind === "operator";
+    const published = p.operation === "functions.call" && ["public", "user"].includes(p.hostContext.auth.actor.kind);
     let tail = Promise.resolve();
     let callID = 0;
     let bridgeOpen = true;
     const hostCall = raw => {
-      if (!draft || !bridgeOpen) return Promise.resolve('{"error":"Plugin calls require an active operator sandbox test"}');
+      if ((!draft && !published) || !bridgeOpen) return Promise.resolve('{"error":"Plugin bridge unavailable"}');
       if (typeof raw !== "string" || Buffer.byteLength(raw) > 262144 || callID >= 16) return Promise.resolve('{"error":"Plugin call limit exceeded"}');
       let operation, input;
       try { ({operation,input} = JSON.parse(raw)); } catch { return Promise.resolve('{"error":"Invalid plugin operation"}'); }
       if (typeof operation !== "string" || !operation || operation.length > 128) return Promise.resolve('{"error":"Invalid plugin operation"}');
+      if (published && !["database.records.get", "database.records.list", ...(p.hostContext.auth.actor.kind === "user" ? ["database.records.insert", "database.records.update", "database.records.delete"] : [])].includes(operation)) return Promise.resolve('{"error":"Published function database operation denied"}');
       const id = ++callID;
       const job = tail.then(async () => {
         process.stdout.write(JSON.stringify({hostCall:{id,operation,input:input??null}}) + "\n");
@@ -77,7 +79,7 @@ if (!first.done) {
     const invokeStart = clock();
     let timer;
     try {
-      sandbox.__result = await Promise.race([Promise.resolve(run("__handler(__input,__context)")), new Promise((_, reject) => {timer = setTimeout(() => reject(new Error("function execution timed out")), draft ? 10000 : 400);})]);
+      sandbox.__result = await Promise.race([Promise.resolve(run("__handler(__input,__context)")), new Promise((_, reject) => {timer = setTimeout(() => { if (published && callID > 0) timer = setTimeout(() => reject(new Error("function execution timed out")), 9600); else reject(new Error("function execution timed out")); }, draft ? 10000 : 400);})]);
       bridgeOpen = false;
       await tail;
       const result = JSON.parse(run("JSON.stringify(__result??null)"));

@@ -127,3 +127,40 @@ func TestOperatorDraftUsesScheduledArtifactAndHostHandler(t *testing.T) {
 		t.Fatal("draft artifact retained", err)
 	}
 }
+
+func TestPublishedDatabasePermissionsRequireRepublish(t *testing.T) {
+	cwd, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chdir(cwd); err != nil {
+			t.Error(err)
+		}
+	})
+	service := admin.NewLifecycleService(nil, nil)
+	actor := operator.Actor{Kind: operator.ActorOperator, ID: "root"}
+	const source = "export const config = { method: 'GET' }; export default () => []"
+	draft, err := service.CreateFunctionDraftWithSettings(actor, "project", "sample", source, 1, false, []string{"database.published.read:test"}, "GET")
+	if err != nil {
+		t.Fatal(err)
+	}
+	first, err := service.PublishFunction(actor, draft.ProjectID, draft.Name, "GET")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := service.UpdateFunctionPermissions(actor, draft.ProjectID, draft.Name, []string{"database.published.read:other"}, true); err != nil {
+		t.Fatal(err)
+	}
+	second, err := service.PublishFunction(actor, draft.ProjectID, draft.Name, "GET")
+	if err != nil || second.ActivePublication != first.ActivePublication+1 {
+		t.Fatalf("changed database grants did not create an immutable publication: %+v %v", second, err)
+	}
+	if second.PublishedVersions[first.ActivePublication].DatabaseGrants != "database.published.read:test" ||
+		second.PublishedVersions[second.ActivePublication].DatabaseGrants != "database.published.read:other" {
+		t.Fatal("publication grants were not independently pinned")
+	}
+}
