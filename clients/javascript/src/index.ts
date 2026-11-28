@@ -7,3 +7,5 @@ export {
 export { adminAction, adminLogin, type AdminAction, type AdminSessionResponse } from "./admin.js";
 
 export { projectHTTPURL } from "./client.js";
+
+export { DatabaseClient, DatabaseQuery, DatabaseTable, type DatabaseValue, type DatabaseFields, type DatabaseRecord, type DatabaseFilter, type DatabaseSort, type DatabasePage, type DatabaseMutation, type DatabaseTransactionOperation } from "./database.js";

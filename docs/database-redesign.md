@@ -125,3 +125,8 @@ The implementation is a release candidate, not an automatic migration. Existing 
 ### Function bridge and concurrency
 
 The reviewed get/list/aggregate operator routes opt into the existing function read bridge. Operator draft functions can request those operations only with the originating function's capability and the actual operator's table permission. The native storage planner enforces a read-only PostgreSQL transaction and rejects mutations, observations and delegated identity. Public function calls, transactional function writes and change/scheduled triggers remain unavailable. Native database commands bypass the legacy snapshot serialization stripe; PostgreSQL row locks, optimistic versions, durable retry receipts, schema locks and admission/commit authorization remain authoritative. Throughput and contention require real PostgreSQL measurements.
+
+
+### JavaScript/TypeScript client (operator transport)
+
+The existing `JavaScriptClient` exposes `client.database.table("users").select("id","name","score").where("active","eq",true).orderBy("score","desc").limit(25).execute()`. Queries return new builders; use `.after(page.next_cursor)` to continue a cursor. The table exposes get/insert/update/delete/upsert and bulk methods. The database client exposes `transaction(operations, retryKey)`. Supply versions and exact bigint/decimal values as strings and keep retry keys stable across retries. The injected transport must use an authenticated operator session and the authoritative operation routing; application-user/public access is not enabled. Flutter/Android parity, typed subscription and standardized transport errors remain pending.
