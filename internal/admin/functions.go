@@ -591,6 +591,9 @@ process.stdout.write(JSON.stringify({result:result??null,timings:{compile_ms:com
 		command.Env = []string{"PATH=" + os.Getenv("PATH"), "BRAIN_FUNCTION_SOURCE=" + source, "BRAIN_FUNCTION_INPUT=" + string(input), "BRAIN_FUNCTION_PROJECT=" + string(projectJSON), "BRAIN_FUNCTION_AUTH=" + string(authJSON), "BRAIN_FUNCTION_OPERATION=" + operation, "BRAIN_INVOCATION_ID=" + requestID, "BRAIN_PURE_HELPERS=" + pluginsdk.PureHelperSource}
 		output, err = s.runFunctionCommand(commandContext, command, projectID, name, principal, operation)
 	}
+	if publishedAccess != nil {
+		steps = append(steps, publishedAccess.diagnosticSteps()...)
+	}
 	if err != nil {
 		var exitError *exec.ExitError
 		detail := ""
@@ -725,8 +728,8 @@ process.stdout.write(JSON.stringify({result:result??null,timings:{compile_ms:com
 		commitStarted := time.Now()
 		databaseReceipt, err = publishedAccess.finish(commandContext, s.registry)
 		if err != nil {
-			addStep("database transaction", "failed", "published database mutation denied or rolled back", commitStarted, ErrFunctionExecutionFailed)
-			writeLog("failed", "published database mutation failed")
+			addStep("published database authorization", "failed", publishedDatabaseDenialReason(err), commitStarted, ErrFunctionExecutionFailed)
+			writeLog("failed", "published database authorization or commit failed")
 			return nil, ErrFunctionExecutionFailed
 		}
 		if databaseReceipt != nil {

@@ -178,6 +178,8 @@ func testDatabasePublishedFunction(t *testing.T, native bool) {
 	publish, _ := functions.Route("functions.publish")
 	call, _ := functions.Route("functions.call")
 	createAccessRule(t, r, projectID, "function-publish", "operator:root", functions, publish, "sample", true)
+	logs, _ := functions.Route("functions.logs")
+	createAccessRule(t, r, projectID, "function-logs", "operator:root", functions, logs, "sample", true)
 	createAccessRule(t, r, projectID, "public-function", "public", functions, call, "sample", true)
 	createAccessRule(t, r, projectID, "owner-function", principal, functions, call, "sample", true)
 	if err := r.Configure(projectID, m.ID, m.Version, map[string]interface{}{"publishedReads": true, "publishedWrites": true, "functionWrites": true}); err != nil {
@@ -411,5 +413,20 @@ func testDatabasePublishedFunction(t *testing.T, native bool) {
 	}
 	if _, err := user(); err == nil {
 		t.Fatal("expired session admitted")
+	}
+	records, err := service.ListFunctionLogs(actor, projectID, "sample")
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, entry := range records {
+		for _, step := range entry.Steps {
+			if step.Name == "published database bridge" && step.Status == "failed" && step.Reason != "" && step.Error == execution.ErrHostCallDenied.Error() {
+				found = true
+			}
+		}
+	}
+	if !found {
+		t.Fatal("missing sanitized operator database denial diagnostic")
 	}
 }
