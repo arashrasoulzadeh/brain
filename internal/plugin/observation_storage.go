@@ -22,10 +22,15 @@ CREATE INDEX IF NOT EXISTS plugin_observation_receipts_time ON plugin_observatio
 CREATE TABLE IF NOT EXISTS plugin_observation_handoffs (
   project_id TEXT NOT NULL, publisher TEXT NOT NULL, observation_id TEXT NOT NULL,
   digest TEXT NOT NULL, created_at INTEGER NOT NULL,
+  source_sequence INTEGER NOT NULL DEFAULT 0 CHECK (source_sequence>=0),
+  reclaim_after INTEGER NOT NULL DEFAULT 0 CHECK (reclaim_after>=0),
   PRIMARY KEY(project_id, publisher, observation_id)
 );
 `)
-	return err
+	if err != nil {
+		return err
+	}
+	return s.initializeObservationHandoffMetadata()
 }
 
 func (s *SQLiteStorage) enqueueObservation(delivery observationDelivery, now time.Time) error {

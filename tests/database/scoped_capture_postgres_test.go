@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -165,9 +166,27 @@ func verifyScopedCapture(t *testing.T, ctx context.Context, admin *sql.DB, store
 	if _, err := store.PrepareInvalidation(delivery, moved.Sequence, moved.Token, "user:"+projectID+":alice", authorize); !errors.Is(err, database.ErrSchemaDrift) {
 		t.Fatalf("stale publication admitted: %v", err)
 	}
+	stableID, err := database.StableChangeID(projectID, moved)
+	if err != nil {
+		t.Fatal(err)
+	}
+	releases := 0
+	release := func(context.Context) error { releases++; return nil }
+	if err := store.WithTerminalChange(delivery, moved.Sequence, stableID, allow, release); !errors.Is(err, database.ErrDeliveryLease) || releases != 0 {
+		t.Fatalf("active lease authorized receipt cleanup: %d %v", releases, err)
+	}
 	for _, event := range leases {
 		if err := store.FinishChange(delivery, event.Sequence, event.Token, database.DeliveryOutcome{Status: "delivered"}, allow); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if err := store.WithTerminalChange(delivery, moved.Sequence, strings.Repeat("a", 64), allow, release); !errors.Is(err, database.ErrSchemaDrift) || releases != 0 {
+		t.Fatalf("reused identity authorized receipt cleanup: %d %v", releases, err)
+	}
+	if err := store.WithTerminalChange(delivery, moved.Sequence, stableID, allow, release); err != nil || releases != 1 {
+		t.Fatalf("terminal identity could not release receipt: %d %v", releases, err)
+	}
+	if err := store.WithTerminalChange(delivery, moved.Sequence, stableID, func() error { return denied }, release); !errors.Is(err, denied) || releases != 1 {
+		t.Fatalf("revoked cleanup was admitted: %d %v", releases, err)
 	}
 }

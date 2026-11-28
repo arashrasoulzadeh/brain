@@ -73,7 +73,7 @@ func (r *Registry) DrainDatabaseObservations(ctx context.Context, projectID, ver
 	guard := func() error {
 		return r.authorizeDatabaseObservationSourceLocked(projectID, version)
 	}
-	return database.DrainChangeBatch(ctx, planner.relational, databaseObservationBatch, time.Minute, guard, func(eventCtx context.Context, event database.DeliveryEvent) database.DeliveryOutcome {
+	finished, err := database.DrainChangeBatch(ctx, planner.relational, databaseObservationBatch, time.Minute, guard, func(eventCtx context.Context, event database.DeliveryEvent) database.DeliveryOutcome {
 		if !event.Lease.Scoped {
 			return database.DeliveryOutcome{Status: "dead", Code: "invalid"}
 		}
@@ -81,7 +81,7 @@ func (r *Registry) DrainDatabaseObservations(ctx context.Context, projectID, ver
 		authorize := func() error { return r.authorizeDatabaseObservationLocked(projectID, version, table) }
 		err := planner.relational.WithLeasedChange(eventCtx, event.Lease, authorize, func(handoffCtx context.Context) error {
 			payload, _ := json.Marshal(database.TableInvalidation{Table: table})
-			return r.publishDurableHostObservationLocked(handoffCtx, queue, projectID, "database", version, databaseObservationEvent, event.ID, payload)
+			return r.publishDurableHostObservationLocked(handoffCtx, queue, projectID, "database", version, databaseObservationEvent, event.ID, event.Lease.Sequence, payload)
 		})
 		switch {
 		case err == nil:
@@ -96,6 +96,10 @@ func (r *Registry) DrainDatabaseObservations(ctx context.Context, projectID, ver
 			return database.DeliveryOutcome{Status: "retry", Code: "unavailable"}
 		}
 	})
+	if err != nil {
+		return finished, err
+	}
+	return finished, reclaimDatabaseHandoffs(ctx, planner.relational, queue, projectID, guard)
 }
 
 // Fair, single-project batches reuse the existing observation scheduler rather

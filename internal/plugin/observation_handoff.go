@@ -35,10 +35,13 @@ func (r *Registry) PublishDurableHostObservation(projectID, pluginID, version, e
 	defer r.readinessMu.RUnlock()
 	r.installationMu.RLock()
 	defer r.installationMu.RUnlock()
-	return r.publishDurableHostObservationLocked(context.Background(), store, projectID, pluginID, version, event, id, payload)
+	return r.publishDurableHostObservationLocked(context.Background(), store, projectID, pluginID, version, event, id, 0, payload)
 }
 
-func (r *Registry) publishDurableHostObservationLocked(ctx context.Context, store *SQLiteStorage, projectID, pluginID, version, event, id string, payload json.RawMessage) error {
+func (r *Registry) publishDurableHostObservationLocked(ctx context.Context, store *SQLiteStorage, projectID, pluginID, version, event, id string, sourceSequence int64, payload json.RawMessage) error {
+	if (pluginID == "database" && event == databaseObservationEvent) != (sourceSequence > 0) || sourceSequence < 0 {
+		return ErrInvalidWorkerRequest
+	}
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -84,7 +87,7 @@ func (r *Registry) publishDurableHostObservationLocked(ctx context.Context, stor
 		}
 		deliveries = append(deliveries, observationDelivery{ID: id, Publisher: publisher, Target: target, Source: "host", Principal: "host", RequireAccessPolicy: publisher.requireAccessPolicy, DurableHost: true})
 	}
-	return store.enqueueObservationHandoff(ctx, projectID, pluginID, id, hex.EncodeToString(digest[:]), deliveries, time.Now())
+	return store.enqueueObservationHandoff(ctx, projectID, pluginID, id, hex.EncodeToString(digest[:]), sourceSequence, deliveries, time.Now())
 }
 
 // Callers hold lifecycle, readiness and installation locks. Source and target
@@ -161,17 +164,16 @@ func (r *Registry) authorizeDurableHostObservationLocked(request WorkerRequest, 
 }
 
 // The receipt outlives queue execution, including non-persisted observers.
-// It is deliberately never time-expired: upstream may retry after a long
-// outage. Bounded capacity fails closed until an upstream-aware cleanup
-// protocol is installed; do not silently forget acknowledged identities.
-func (s *SQLiteStorage) enqueueObservationHandoff(ctx context.Context, projectID, publisher, id, digest string, deliveries []observationDelivery, now time.Time) error {
+// It is never time-expired. Database receipts can be reclaimed only after
+// PostgreSQL proves the matching event terminal; other sources retain them.
+func (s *SQLiteStorage) enqueueObservationHandoff(ctx context.Context, projectID, publisher, id, digest string, sourceSequence int64, deliveries []observationDelivery, now time.Time) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	result, err := tx.ExecContext(ctx, `INSERT INTO plugin_observation_handoffs(project_id,publisher,observation_id,digest,created_at)
-VALUES(?,?,?,?,?) ON CONFLICT(project_id,publisher,observation_id) DO NOTHING`, projectID, publisher, id, digest, now.UnixMilli())
+	result, err := tx.ExecContext(ctx, `INSERT INTO plugin_observation_handoffs(project_id,publisher,observation_id,digest,created_at,source_sequence)
+VALUES(?,?,?,?,?,?) ON CONFLICT(project_id,publisher,observation_id) DO NOTHING`, projectID, publisher, id, digest, now.UnixMilli(), sourceSequence)
 	if err != nil {
 		return err
 	}
@@ -181,11 +183,17 @@ VALUES(?,?,?,?,?) ON CONFLICT(project_id,publisher,observation_id) DO NOTHING`, 
 	}
 	if count == 0 {
 		var previous string
-		if err := tx.QueryRowContext(ctx, `SELECT digest FROM plugin_observation_handoffs WHERE project_id=? AND publisher=? AND observation_id=?`, projectID, publisher, id).Scan(&previous); err != nil {
+		var previousSequence int64
+		if err := tx.QueryRowContext(ctx, `SELECT digest,source_sequence FROM plugin_observation_handoffs WHERE project_id=? AND publisher=? AND observation_id=?`, projectID, publisher, id).Scan(&previous, &previousSequence); err != nil {
 			return err
 		}
-		if previous != digest {
+		if previous != digest || (previousSequence != 0 && previousSequence != sourceSequence) {
 			return ErrModelConflict
+		}
+		if previousSequence == 0 && sourceSequence > 0 {
+			if _, err := tx.ExecContext(ctx, `UPDATE plugin_observation_handoffs SET source_sequence=? WHERE project_id=? AND publisher=? AND observation_id=? AND source_sequence=0`, sourceSequence, projectID, publisher, id); err != nil {
+				return err
+			}
 		}
 		return tx.Commit()
 	}

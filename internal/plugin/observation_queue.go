@@ -103,6 +103,17 @@ func (r *Registry) DrainObservations(now time.Time, limit int) (int, error) {
 			}
 		}
 		detail := delivery.Publisher.PluginID + "." + event.Event
+		if err == nil && delivery.DurableHost {
+			authorizationErr, storageErr := r.finishAuthorizedDurableObservation(store, delivery, persist, now)
+			if storageErr != nil {
+				return i, storageErr
+			}
+			if authorizationErr == nil {
+				r.recordObservation("observation_delivered", delivery.Target, detail)
+				continue
+			}
+			err = authorizationErr
+		}
 		if err == nil {
 			if err := store.finishObservation(delivery, persist, now); err != nil {
 				return i, err
@@ -184,4 +195,19 @@ func (r *Registry) validateQueuedObservation(delivery observationDelivery) (Obse
 		}
 	}
 	return event, false, ErrGrantDenied
+}
+
+// Recheck source and recipient authorization while committing a durable
+// receipt, so concurrent revocation cannot authorize a success receipt.
+func (r *Registry) finishAuthorizedDurableObservation(store *SQLiteStorage, delivery observationDelivery, persist bool, now time.Time) (error, error) {
+	r.lifecycleMu.RLock()
+	defer r.lifecycleMu.RUnlock()
+	r.readinessMu.RLock()
+	defer r.readinessMu.RUnlock()
+	r.installationMu.RLock()
+	defer r.installationMu.RUnlock()
+	if err := r.authorizeInvocationLocked(delivery.Target, true); err != nil {
+		return err, nil
+	}
+	return nil, store.finishObservation(delivery, persist, now)
 }
