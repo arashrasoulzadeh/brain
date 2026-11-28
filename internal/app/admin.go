@@ -1,9 +1,9 @@
 package app
 
 import (
-	"errors"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 
 	"brain/internal/admin"
@@ -270,7 +270,9 @@ func AdminHandler(service *admin.LifecycleService) http.Handler {
 			response, invokeErr := invoke(actor, command.PageID, admin.PluginInvocation{ProjectID: command.ProjectID, PluginID: command.PluginID, Version: command.Version, Operation: command.TargetOperation, Payload: command.Payload})
 			if invokeErr != nil {
 				status := http.StatusForbidden
-				if errors.Is(invokeErr, plugin.ErrTableRevision) || errors.Is(invokeErr, plugin.ErrModelConflict) { status = http.StatusConflict }
+				if errors.Is(invokeErr, plugin.ErrTableRevision) || errors.Is(invokeErr, plugin.ErrModelConflict) {
+					status = http.StatusConflict
+				}
 				http.Error(w, invokeErr.Error(), status)
 				return
 			}
@@ -281,7 +283,9 @@ func AdminHandler(service *admin.LifecycleService) http.Handler {
 			response, invokeErr := service.InvokePlugin(actor, admin.PluginInvocation{ProjectID: command.ProjectID, PluginID: command.PluginID, Version: command.Version, Operation: command.TargetOperation, Payload: command.Payload})
 			if invokeErr != nil {
 				status := http.StatusForbidden
-				if errors.Is(invokeErr, plugin.ErrTableRevision) || errors.Is(invokeErr, plugin.ErrModelConflict) { status = http.StatusConflict }
+				if errors.Is(invokeErr, plugin.ErrTableRevision) || errors.Is(invokeErr, plugin.ErrModelConflict) {
+					status = http.StatusConflict
+				}
 				http.Error(w, invokeErr.Error(), status)
 				return
 			}

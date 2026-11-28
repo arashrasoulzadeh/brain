@@ -258,7 +258,9 @@ func PluginHTTPHandler(service *admin.LifecycleService, sessions *operator.Store
 		response, err := service.InvokeHTTPRouteContext(r.Context(), p.ID, route, payload, credential)
 		if err != nil {
 			status := http.StatusForbidden
-			if errors.Is(err, plugin.ErrTableRevision) || errors.Is(err, plugin.ErrModelConflict) { status = http.StatusConflict }
+			if errors.Is(err, plugin.ErrTableRevision) || errors.Is(err, plugin.ErrModelConflict) {
+				status = http.StatusConflict
+			}
 			if errors.Is(err, plugin.ErrNotInstalled) || errors.Is(err, plugin.ErrDisabled) || errors.Is(err, plugin.ErrNotReady) || errors.Is(err, plugin.ErrNotRegistered) || errors.Is(err, plugin.ErrProjectInvalid) {
 				status = http.StatusNotFound
 			}
