@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"regexp"
+	"strings"
 	"time"
 
 	"brain/internal/database"
@@ -31,7 +32,10 @@ func decodeDatabaseWatch(operation string, payload []byte) (databaseWatchCommand
 		json.Unmarshal(fields["table"], &command.Table) != nil {
 		return command, ErrInvalidWorkerRequest
 	}
-	// Reuse the native command validator, including reserved table names.
+	// Reject internal relations and reuse native identifier validation.
+	if strings.HasPrefix(command.Table, "_brain_") {
+		return command, ErrInvalidWorkerRequest
+	}
 	tablePayload, _ := json.Marshal(map[string]string{"table": command.Table})
 	if _, err := database.DecodeCommand("records.list", tablePayload); err != nil {
 		return command, ErrInvalidWorkerRequest
@@ -70,6 +74,7 @@ type databaseWatch struct {
 }
 
 type databaseWatchResponse struct {
+	Table     string `json:"table"`
 	Ticket    string `json:"ticket,omitempty"`
 	Revision  string `json:"revision,omitempty"`
 	Changed   *bool  `json:"changed,omitempty"`

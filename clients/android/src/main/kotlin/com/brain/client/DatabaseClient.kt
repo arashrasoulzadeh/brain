@@ -32,6 +32,15 @@ open class PublishedDatabaseTable internal constructor(
 
 class UserDatabaseTable internal constructor(projectId: String, name: String, transport: AndroidDatabaseTransport) :
     PublishedDatabaseTable(projectId, name, transport, "user") {
+    // Acknowledge a revision only after the caller refreshes its snapshot.
+    suspend fun openWatch(): Map<String, Any?> = send("watch.open", emptyMap())
+
+    suspend fun pollWatch(ticket: String, after: String): Map<String, Any?> =
+        send("watch.poll", mapOf("ticket" to ticket, "after" to after))
+
+    suspend fun closeWatch(ticket: String): Map<String, Any?> =
+        send("watch.close", mapOf("ticket" to ticket))
+
     suspend fun insert(fields: Map<String, Any?>, idempotencyKey: String): Map<String, Any?> =
         send("insert", mapOf("fields" to fields, "idempotency_key" to idempotencyKey))
 

@@ -60,6 +60,16 @@ class UserDatabaseTable extends PublishedDatabaseTable {
   UserDatabaseTable._(String table, DatabaseRequest transport)
       : super._(table, 'user', transport);
 
+  /// Open before fetching the initial snapshot. Pass the last successfully
+  /// refreshed revision on each poll, including retries of lost responses.
+  Future<Map<String, Object?>> openWatch() => _send('watch.open', {});
+
+  Future<Map<String, Object?>> pollWatch(String ticket, String after) =>
+      _send('watch.poll', {'ticket': ticket, 'after': after});
+
+  Future<Map<String, Object?>> closeWatch(String ticket) =>
+      _send('watch.close', {'ticket': ticket});
+
   Future<Map<String, Object?>> insert(Map<String, Object?> fields, String idempotencyKey) =>
       _send('insert', {'fields': fields, 'idempotency_key': idempotencyKey});
 

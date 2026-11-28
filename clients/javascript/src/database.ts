@@ -12,6 +12,9 @@ export type DatabaseFilter =
   | Readonly<{ or: readonly DatabaseFilter[] }>;
 export type DatabaseSort = Readonly<{ column: string; direction: "asc" | "desc" }>;
 export type DatabasePage = { table: string; rows: DatabaseRecord[]; next_cursor?: string };
+export type DatabaseWatchOpen = Readonly<{ table: string; ticket: string; revision: string; expires_at: number }>;
+export type DatabaseWatchPoll = Readonly<{ table: string; revision: string; changed: boolean; expires_at: number }>;
+export type DatabaseWatchClose = Readonly<{ table: string; closed: true }>;
 export type DatabaseMutation = { table: string; record: DatabaseRecord };
 export type DatabaseTransactionOperation = Readonly<{
   operation: "records.get" | "records.list" | "records.insert" | "records.update" | "records.delete" | "records.upsert" | "records.bulk_insert" | "records.bulk_update" | "records.bulk_delete";
@@ -69,6 +72,14 @@ export class UserDatabaseTable extends PublishedDatabaseTable {
   insert(fields: DatabaseFields, idempotency_key: string): Promise<DatabaseMutation> { return this.write("insert", { fields, idempotency_key }); }
   update(id: string, version: string, fields: DatabaseFields, idempotency_key: string): Promise<DatabaseMutation> { return this.write("update", { id, version, fields, idempotency_key }); }
   delete(id: string, version: string, idempotency_key: string): Promise<DatabaseMutation> { return this.write("delete", { id, version, idempotency_key }); }
+  // Open before fetching the initial snapshot. Poll with the last revision
+  // whose refresh completed; the caller explicitly acknowledges it.
+  openWatch(): Promise<DatabaseWatchOpen> { return this.watch("open", {}); }
+  pollWatch(ticket: string, after: string): Promise<DatabaseWatchPoll> { return this.watch("poll", { ticket, after }); }
+  closeWatch(ticket: string): Promise<DatabaseWatchClose> { return this.watch("close", { ticket }); }
+  private watch<Response>(operation: "open" | "poll" | "close", payload: object): Promise<Response> {
+    return this.userRequest(`database.published.user.watch.${operation}`, this.userProject, { table: this.userTable, ...payload });
+  }
   private write(operation: "insert" | "update" | "delete", payload: object): Promise<DatabaseMutation> {
     return this.userRequest(`database.published.user.${operation}`, this.userProject, { table: this.userTable, ...payload });
   }

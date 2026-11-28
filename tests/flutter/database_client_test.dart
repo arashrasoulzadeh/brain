@@ -44,4 +44,34 @@ void main() {
     final client = FlutterDatabaseClient(transport.send);
     await expectLater(client.publicTable('notes').get('record', columns: ['id']), throwsStateError);
   });
+
+  test('watch retries preserve the explicitly acknowledged revision', () async {
+    final operations = <String>[];
+    final payloads = <Object?>[];
+    final ticket = List.filled(32, 'a').join();
+    final revision = List.filled(32, 'b').join();
+    final client = FlutterDatabaseClient((operation, payload) async {
+      operations.add(operation);
+      payloads.add(payload);
+      return <String, Object?>{'table': 'notes', 'ticket': ticket, 'revision': revision};
+    });
+    final table = client.userTable('notes');
+    await table.openWatch();
+    await table.pollWatch(ticket, revision);
+    await table.pollWatch(ticket, revision);
+    await table.closeWatch(ticket);
+    expect(operations, [
+      'database.published.user.watch.open',
+      'database.published.user.watch.poll',
+      'database.published.user.watch.poll',
+      'database.published.user.watch.close',
+    ]);
+    expect(payloads, [
+      {'table': 'notes'},
+      {'table': 'notes', 'ticket': ticket, 'after': revision},
+      {'table': 'notes', 'ticket': ticket, 'after': revision},
+      {'table': 'notes', 'ticket': ticket},
+    ]);
+  });
+
 }

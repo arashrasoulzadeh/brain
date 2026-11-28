@@ -87,6 +87,7 @@ func (p relationalStoragePlanner) prepareDatabaseWatch(request WorkerRequest) (W
 		if err != nil {
 			return relationalError(err)
 		}
+		result.Table = command.Table
 		response.Payload, err = json.Marshal(result)
 		return err
 	}, nil
