@@ -36,9 +36,11 @@ Backend infrastructure, release, deployment, backup, capacity, and security work
 - [ ] Implement and verify SQLite snapshot import, integrity validation and rollback.
 - [ ] Implement and verify dedicated admin workspace, browser/Flutter/Android SDK contracts, performance and deployment gates.
 - [ ] Verify bounded membership, range and literal text filters (unit and real PostgreSQL CI; implementation on follow-up branch).
-- [ ] Implement and verify nested AND/OR filters, multi-column sorting, stable composite cursors, counts and bounded aggregations.
-- [ ] Implement and verify upsert, bounded bulk operations and broker-authorized atomic transaction batches.
-- [ ] Verify role memberships, session identity, permission revocation, idempotency races, and connection reuse.
+- [ ] Verify nested AND/OR filters, multi-column sorting, stable composite cursors, counts and bounded aggregations in full CI and real PostgreSQL (implemented; focused unit tests pass).
+- [ ] Verify bounded homogeneous bulk operations in full CI and real PostgreSQL (implemented; focused unit tests pass).
+- [ ] Implement and verify upsert and broker-authorized mixed-operation/cross-table transactions.
+- [ ] Verify PostgreSQL 16 role memberships, session identity, permission revocation, idempotency races, and connection reuse (role admission/commit checks implemented; integration pending).
+- [ ] Verify creation-time native indexes, unique constraints and same-project foreign keys (implemented; focused plan tests pass).
 - [ ] Implement durable outbox claims, leases, retries, dead letters, retention and backpressure without sequence-watermark loss.
 - [ ] Integrate authorized typed database calls, transactional writes and change/scheduled triggers with existing Cortex, Neuron, Synapse and subscriptions infrastructure.
 - [ ] Implement resumable SQLite inventory, mapping, checkpoints, checksums and safe cutover/rollback with original snapshots retained.
