@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `2505d647` — 2026-11-28 16:30:35 +0330 — Test SQLite migration and concurrent logs; correct nested timing precision
+  Files: admin-nextjs/app/functions/[name]/view.tsx,admin-nextjs/app/lib/function-inspection.ts docs/functions-runtime.md,internal/admin/function_logs_test.go internal/admin/functions.go,internal/cortex/scheduler.go
+- `72a8ab87` — 2026-11-28 13:00:13 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `33bfd122` — 2026-11-28 16:30:02 +0330 — Bound shared warm startup contention and expose exact Cortex assignment and wait timings
   Files: cmd/brain/dev_neurons.go,internal/admin/functions.go internal/cortex/function_histograms.go,internal/cortex/scheduler.go internal/cortex/telemetry.go,internal/execution/function_profile.go internal/neuron/function_runtime.go,internal/neuron/function_warm_pool.go internal/neuron/warm_start_gate_darwin.go,internal/neuron/warm_start_gate_other.go
 - `6044ab8e` — 2026-11-28 12:59:31 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `714c4281` — 2026-11-28 15:21:16 +0330 — Classify Core placement and reject host-only manifest operations before Neuron dispatch
   Files: docs/unified-execution-architecture.md,internal/plugin/execution_boundary.go internal/plugin/manifest.go,internal/plugin/scheduled_execution.go tests/plugin/execution_boundary_test.go
-- `a4701f3d` — 2026-11-28 11:50:56 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `93bfcf4b` — 2026-11-28 15:20:08 +0330 — Persist operator Neuron placement pauses across Brain restarts
-  Files: admin-nextjs/app/lib/neuron-dashboard.ts,admin-nextjs/app/workers/view.tsx cmd/brain/dev_neuron_management.go,cmd/brain/main.go docs/admins.md,docs/unified-execution-architecture.md internal/app/neuron_control.go,internal/cortex/drain_store.go internal/cortex/management.go,internal/cortex/scheduler.go internal/plugin/operator_drains.go,tests/cortex/drain_store_test.go
