@@ -102,6 +102,13 @@ func TestPostgresNativeRecords(t *testing.T) {
 		return decoded, err
 	}
 	allow := func() error { return nil }
+	// Delivery is intentionally dormant until an authorized host consumer
+	// exists. Enable it directly only in this isolated integration database.
+	deliveryNames, _ := database.Names(alpha)
+	deliverySchema, _ := database.QuoteIdentifier(deliveryNames.Schema)
+	if _, err := admin.ExecContext(ctx, "UPDATE "+deliverySchema+`."_brain_outbox_budget" SET enabled=true WHERE singleton`); err != nil {
+		t.Fatal(err)
+	}
 	payload := `{"table":"items","fields":{"name":"first","amount":"12345678901234567890.123456"},"idempotency_key":"create-1"}`
 	first, err := run(alpha, actor, "records.insert", payload, allow)
 	if err != nil {
@@ -488,12 +495,39 @@ func TestPostgresNativeRecords(t *testing.T) {
 	if count, err := store.PurgeDelivered(deliveryCtx, 7, 100, allow); err != nil || count != 1 {
 		t.Fatalf("retention removed incorrect rows: %d %v", count, err)
 	}
+	// Capacity pressure must reject the entire originating write, not just
+	// the capture event. Use a disposable budget override rather than 10k writes.
+	budgetTable := schemaForDrift + `."_brain_outbox_budget"`
+	var originalOutstanding int
+	if err := admin.QueryRowContext(ctx, "SELECT outstanding FROM "+budgetTable+" WHERE singleton").Scan(&originalOutstanding); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := admin.ExecContext(ctx, "UPDATE "+budgetTable+" SET outstanding=10000 WHERE singleton"); err != nil {
+		t.Fatal(err)
+	}
+	_, pressureErr := run(alpha, actor, "records.insert", `{"table":"items","fields":{"name":"queue-full","amount":"1"},"idempotency_key":"queue-full"}`, allow)
+	if _, err := admin.ExecContext(ctx, "UPDATE "+budgetTable+" SET outstanding=$1 WHERE singleton", originalOutstanding); err != nil {
+		t.Fatal(err)
+	}
+	if pressureErr == nil {
+		t.Fatal("queue capacity did not reject mutation")
+	}
+	if filtered, err := run(alpha, actor, "records.list", `{"table":"items","filters":[{"column":"name","operator":"eq","value":"queue-full"}]}`, allow); err != nil || len(filtered["rows"].([]interface{})) != 0 {
+		t.Fatalf("capacity rejection leaked a record: %#v %v", filtered, err)
+	}
 	var outstanding, pending int
 	if err := admin.QueryRowContext(ctx, "SELECT outstanding FROM "+schemaForDrift+`."_brain_outbox_budget" WHERE singleton`).Scan(&outstanding); err != nil {
 		t.Fatal(err)
 	}
 	if err := admin.QueryRowContext(ctx, "SELECT count(*) FROM "+outbox+" WHERE delivery_state IN ('pending','leased')").Scan(&pending); err != nil || pending != outstanding {
 		t.Fatalf("delivery budget mismatch: pending=%d outstanding=%d err=%v", pending, outstanding, err)
+	}
+	// With delivery dormant, beta keeps history without reserving queue slots.
+	if _, err := run(beta, actor, "records.insert", `{"table":"items","fields":{"name":"historical-only","amount":"1"},"idempotency_key":"history-only"}`, allow); err != nil {
+		t.Fatalf("disabled delivery blocked normal writes: %v", err)
+	}
+	if leases, err := store.ClaimChanges(project.WithCaller(ctx, beta, database.DeliveryPrincipal), 1, time.Minute, allow); err != nil || len(leases) != 0 {
+		t.Fatalf("dormant delivery emitted historical events: %#v %v", leases, err)
 	}
 	var current string
 	if err := runtimePool.QueryRowContext(ctx, "SELECT current_user").Scan(&current); err != nil || current != login {

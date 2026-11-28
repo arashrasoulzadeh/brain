@@ -12,12 +12,14 @@ import (
 var ErrMigrationConflict = errors.New("migration ID, version, or fingerprint conflict")
 
 type MigrationResult struct {
-	Table       string   `json:"table"`
-	Version     int64    `json:"version"`
-	Fingerprint string   `json:"fingerprint"`
-	Statements  []string `json:"statements,omitempty"`
-	Replayed    bool     `json:"replayed,omitempty"`
-	DryRun      bool     `json:"dry_run,omitempty"`
+	Table                 string   `json:"table"`
+	Version               int64    `json:"version"`
+	Fingerprint           string   `json:"fingerprint"`
+	RegisteredFingerprint string   `json:"registered_fingerprint,omitempty"`
+	Drifted               bool     `json:"drifted,omitempty"`
+	Statements            []string `json:"statements,omitempty"`
+	Replayed              bool     `json:"replayed,omitempty"`
+	DryRun                bool     `json:"dry_run,omitempty"`
 }
 
 func beginSchemaWork(ctx context.Context, pool *sql.DB, projectID string) (*sql.Tx, Namespace, error) {
@@ -68,13 +70,14 @@ func ReviewSchema(ctx context.Context, pool *sql.DB, projectID, table string) (M
 	}
 	registry, _ := qualifiedRelation(ns, "_brain_schema_registry")
 	var version int64
-	err = tx.QueryRowContext(ctx, "SELECT version FROM "+registry+" WHERE table_name=$1", table).Scan(&version)
+	var registered string
+	err = tx.QueryRowContext(ctx, "SELECT version,fingerprint FROM "+registry+" WHERE table_name=$1", table).Scan(&version, &registered)
 	if errors.Is(err, sql.ErrNoRows) {
 		version = -1
 	} else if err != nil {
 		return MigrationResult{}, err
 	}
-	return MigrationResult{Table: table, Version: version, Fingerprint: actual}, nil
+	return MigrationResult{Table: table, Version: version, Fingerprint: actual, RegisteredFingerprint: registered, Drifted: version >= 0 && registered != actual}, nil
 }
 
 // RegisterExistingSchema permits initial enrollment only, after the operator
