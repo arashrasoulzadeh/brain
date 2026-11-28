@@ -21,6 +21,7 @@ type publishedDatabaseInvocation struct {
 	publication                              FunctionPublication
 	mu                                       sync.Mutex
 	staged                                   *functionPluginRequest
+	reads                                    []functionPluginRequest
 	rejected, closed                         bool
 }
 
@@ -32,14 +33,12 @@ func (p *publishedDatabaseInvocation) allowLocked(capability, table string) bool
 		slices.Contains(draft.Permissions, permission)
 }
 
-func (p *publishedDatabaseInvocation) invoke(ctx context.Context, registry *plugin.Registry, operation string, payload json.RawMessage) (json.RawMessage, error) {
+func (p *publishedDatabaseInvocation) invokeLocked(ctx context.Context, registry *plugin.Registry, operation string, payload json.RawMessage) (json.RawMessage, error) {
 	if registry == nil || ctx.Err() != nil {
 		return nil, execution.ErrHostCallDenied
 	}
 	// Retain the publication lock through worker admission and PostgreSQL
 	// commit; the registry separately rechecks the caller, route and grants.
-	functionDrafts.Lock()
-	defer functionDrafts.Unlock()
 	response, err := registry.InvokePublishedFunctionDatabase(ctx, p.projectID, p.name, p.principal, p.sessionToken, operation, payload, p.allowLocked)
 	if err != nil || len(response.Payload) > execution.MaxHostCallBytes {
 		return nil, execution.ErrHostCallDenied
@@ -48,16 +47,25 @@ func (p *publishedDatabaseInvocation) invoke(ctx context.Context, registry *plug
 }
 
 func (p *publishedDatabaseInvocation) call(ctx context.Context, registry *plugin.Registry, operation string, payload json.RawMessage) (json.RawMessage, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.closed || p.rejected || len(p.reads) >= execution.MaxHostCalls || registry == nil || ctx.Err() != nil {
+		return nil, execution.ErrHostCallDenied
+	}
+	functionDrafts.RLock()
+	defer functionDrafts.RUnlock()
 	switch operation {
 	case "database.records.get", "database.records.list":
-		return p.invoke(ctx, registry, operation, payload)
+		result, err := p.invokeLocked(ctx, registry, operation, payload)
+		if err == nil {
+			p.reads = append(p.reads, functionPluginRequest{Operation: operation, Payload: append(json.RawMessage(nil), payload...)})
+		}
+		return result, err
 	case "database.records.insert", "database.records.update", "database.records.delete":
 	default:
 		return nil, execution.ErrHostCallDenied
 	}
-	p.mu.Lock()
-	defer p.mu.Unlock()
-	if p.closed || p.rejected || p.staged != nil || p.principal == "public" || ctx.Err() != nil || registry == nil {
+	if p.staged != nil || p.principal == "public" || p.publication.Method == "GET" {
 		p.rejected = true
 		return nil, execution.ErrHostCallDenied
 	}
@@ -68,9 +76,7 @@ func (p *publishedDatabaseInvocation) call(ctx context.Context, registry *plugin
 		p.rejected = true
 		return nil, execution.ErrHostCallDenied
 	}
-	functionDrafts.Lock()
 	allowed := p.allowLocked("database.published."+strings.TrimPrefix(kind, "records."), command.Table)
-	functionDrafts.Unlock()
 	if !allowed {
 		p.rejected = true
 		return nil, execution.ErrHostCallDenied
@@ -95,8 +101,21 @@ func (p *publishedDatabaseInvocation) finish(ctx context.Context, registry *plug
 	if p.rejected {
 		return nil, execution.ErrHostCallDenied
 	}
+	if len(p.reads) == 0 && p.staged == nil {
+		return nil, nil
+	}
+	if registry == nil || ctx.Err() != nil {
+		return nil, execution.ErrHostCallDenied
+	}
+	functionDrafts.RLock()
+	defer functionDrafts.RUnlock()
+	for _, read := range p.reads {
+		if err := registry.CheckPublishedFunctionDatabase(ctx, p.projectID, p.name, p.principal, p.sessionToken, read.Operation, read.Payload, p.allowLocked); err != nil {
+			return nil, execution.ErrHostCallDenied
+		}
+	}
 	if p.staged == nil {
 		return nil, nil
 	}
-	return p.invoke(ctx, registry, p.staged.Operation, p.staged.Payload)
+	return p.invokeLocked(ctx, registry, p.staged.Operation, p.staged.Payload)
 }
