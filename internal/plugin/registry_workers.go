@@ -197,8 +197,9 @@ func (r *Registry) invokeUsingWorker(request WorkerRequest, observer bool, overr
 	var atomicCommit func(*WorkerResponse, []observationDelivery) error
 	if planner != nil {
 		var err error
-		if request.functionRead {
-			// Function reads cannot use response-dependent writes or commit effects.
+		_, relationalRead := planner.(relationalStoragePlanner)
+		if request.functionRead && !(relationalRead && request.PluginID == "database") {
+			// Other function reads cannot use response-dependent writes or commit effects.
 			prepared, commit, err = planner.Prepare(request)
 			if commit != nil {
 				return WorkerResponse{}, ErrGrantDenied

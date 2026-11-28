@@ -36,6 +36,7 @@ routes:
     capability: database.schema.read
     resource_field: table
   - operation: database.records.get
+    function_read: true
     method: POST
     path: /records/get
     auth: operator
@@ -44,6 +45,7 @@ routes:
     capability: database.records.read
     resource_field: table
   - operation: database.records.list
+    function_read: true
     method: POST
     path: /records/list
     auth: operator
@@ -52,6 +54,7 @@ routes:
     capability: database.records.read
     resource_field: table
   - operation: database.records.aggregate
+    function_read: true
     method: POST
     path: /records/aggregate
     auth: operator

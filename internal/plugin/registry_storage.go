@@ -186,6 +186,12 @@ func (r *Registry) lockStorageInvocation(request WorkerRequest) (InvocationStora
 	if planner == nil || !planner.Supports(request.PluginID) {
 		return nil, func() {}
 	}
+	// Native PostgreSQL commands use row locks, transactional version checks,
+	// and durable idempotency; do not serialize unrelated queries or writes
+	// behind the legacy read/modify/write snapshot stripe.
+	if _, relational := planner.(relationalStoragePlanner); relational && request.PluginID == "database" {
+		return planner, func() {}
+	}
 	hash := fnv.New32a()
 	_, _ = hash.Write([]byte(request.ProjectID + ":" + request.PluginID))
 	lock := &r.storageInvocations[hash.Sum32()%uint32(len(r.storageInvocations))]

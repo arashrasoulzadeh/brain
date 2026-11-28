@@ -9,10 +9,21 @@ import (
 // A function-callable read is an explicit manifest opt-in, not a generic
 // capability proxy. Require a static operator route with a declared read-only
 // payload contract; do not admit model, delegated, admin, or socket operations.
+func relationalFunctionReadRoute(m Manifest, route Route) bool {
+	if m.ID != "database" || route.Helper != "sdk.context" || route.ResourceField != "table" || route.Capability != "database.records.read" {
+		return false
+	}
+	switch route.Operation {
+	case "database.records.get", "database.records.list", "database.records.aggregate":
+		return true
+	}
+	return false
+}
+
 func validFunctionReadRoute(m Manifest, route Route) bool {
 	if m.ID == "functions" || m.ID == accessPluginID || route.Auth != "operator" || route.Method == "" ||
-		route.Path == "" || strings.ContainsAny(route.Path, "{}") || route.WebSocketAdmission != "" ||
-		route.Helper != "sdk.dispatch" || route.ResourceField == "" || m.Admin == nil {
+		route.Path == "" || strings.ContainsAny(route.Path, "{}") || route.WebSocketAdmission != "" || route.Model != nil || route.Call != nil ||
+		(route.Helper != "sdk.dispatch" && !relationalFunctionReadRoute(m, route)) || route.ResourceField == "" || m.Admin == nil {
 		return false
 	}
 	for _, page := range m.Admin.Pages {
