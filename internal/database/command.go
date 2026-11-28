@@ -19,6 +19,8 @@ type Command struct {
 	After          string                 `json:"after,omitempty"`
 	Descending     bool                   `json:"descending,omitempty"`
 	OrderBy        []Sort                 `json:"order_by,omitempty"`
+	Metrics        []Metric               `json:"metrics,omitempty"`
+	MaxRows        *int                   `json:"max_rows,omitempty"`
 	ID             string                 `json:"id,omitempty"`
 	Version        string                 `json:"version,omitempty"`
 	Fields         map[string]interface{} `json:"fields,omitempty"`
@@ -27,14 +29,15 @@ type Command struct {
 }
 
 var commandFields = map[string][]string{
-	"tables.list":     {"after", "limit"},
-	"tables.describe": {"table"},
-	"records.get":     {"table", "id", "columns"},
-	"records.list":    {"table", "columns", "filters", "limit", "after", "descending", "order_by"},
-	"records.insert":  {"table", "fields", "idempotency_key"},
-	"records.update":  {"table", "id", "version", "fields", "idempotency_key"},
-	"records.delete":  {"table", "id", "version", "idempotency_key"},
-	"changes.list":    {"table", "after", "limit"},
+	"tables.list":       {"after", "limit"},
+	"tables.describe":   {"table"},
+	"records.get":       {"table", "id", "columns"},
+	"records.list":      {"table", "columns", "filters", "limit", "after", "descending", "order_by"},
+	"records.aggregate": {"table", "filters", "metrics", "max_rows"},
+	"records.insert":    {"table", "fields", "idempotency_key"},
+	"records.update":    {"table", "id", "version", "fields", "idempotency_key"},
+	"records.delete":    {"table", "id", "version", "idempotency_key"},
+	"changes.list":      {"table", "after", "limit"},
 }
 
 func DecodeCommand(kind string, payload []byte) (Command, error) {
@@ -78,6 +81,14 @@ func DecodeCommand(kind string, payload []byte) (Command, error) {
 	}
 	if _, present := raw["order_by"]; present && (len(command.OrderBy) == 0 || len(command.OrderBy) > 4 || command.Descending) {
 		return Command{}, ErrQuery
+	}
+	if kind == "records.aggregate" {
+		if len(command.Metrics) < 1 || len(command.Metrics) > 8 {
+			return Command{}, ErrQuery
+		}
+		if _, present := raw["max_rows"]; present && (command.MaxRows == nil || *command.MaxRows < 1 || *command.MaxRows > 1000000) {
+			return Command{}, ErrQuery
+		}
 	}
 	if kind != "tables.list" {
 		if _, err := QuoteIdentifier(command.Table); err != nil {
@@ -177,6 +188,31 @@ func (command Command) execute(ctx context.Context, tx *sql.Tx, namespace Namesp
 	}
 	relation := table.Relation()
 	switch command.Kind {
+	case "records.aggregate":
+		if err := validateFilterTree(command.Filters); err != nil {
+			return nil, err
+		}
+		filters, err := normalizeFilters(table, relation.Relation, command.Filters)
+		if err != nil {
+			return nil, err
+		}
+		if err := validateMetrics(table, command.Metrics); err != nil {
+			return nil, err
+		}
+		maxRows := 10000
+		if command.MaxRows != nil {
+			maxRows = *command.MaxRows
+		}
+		query := Aggregate{Metrics: command.Metrics, Filters: filters, MaxRows: maxRows}
+		statement, err := BuildAggregate(namespace, relation.Relation, query)
+		if err != nil {
+			return nil, err
+		}
+		rows, err := ExecuteRows(ctx, tx, statement, 1)
+		if err != nil {
+			return nil, err
+		}
+		return aggregateResult(command.Table, query, rows)
 	case "records.get", "records.list":
 		columns := command.Columns
 		if len(columns) == 0 {
