@@ -79,3 +79,22 @@ export function adminWorkspaceFallbacks(projectID: string, catalog: AdminCatalog
     return [{ href: item.PluginID === "dashboard" ? projectUIURL(projectID, "dashboard") : projectUIURL(projectID, "plugins", item.PluginID + "@" + item.Version), label: manifest.Title || item.PluginID, icon: "resource" as const, detail: item.PluginID + "@" + item.Version }];
   }).filter((item, index, list) => list.findIndex(candidate => candidate.href === item.href) === index);
 }
+
+/** The declared inventory policy route is also the default select action. */
+export function inventorySelectionOperation(page: AdminPage): string | undefined {
+  const field = page.inventory?.select_field;
+  if (!field) return undefined;
+  const actions = page.actions.filter(action => action.fields?.some(candidate => candidate.name === field && candidate.type === "string"));
+  if (page.inventory?.operation) return actions.find(action => action.read_only && action.operation === page.inventory?.operation)?.operation;
+  return (actions.find(action => action.read_only) ?? actions[0])?.operation;
+}
+
+/** Carry only the selected resource across actions in the same open dialog.
+ * This is a form convenience, never an authorization or payload override.
+ */
+export function inventoryActionValues(page: AdminPage, next: string, previous: Record<string, string>, dialogOpen: boolean, selectedKey?: string, carry = true): Record<string, string> {
+  const field = page.inventory?.select_field;
+  if (!field || !page.actions.find(action => action.operation === next)?.fields?.some(candidate => candidate.name === field && candidate.type === "string")) return {};
+  if (selectedKey !== undefined) return { [field]: selectedKey };
+  return dialogOpen && carry && previous[field] ? { [field]: previous[field] } : {};
+}
