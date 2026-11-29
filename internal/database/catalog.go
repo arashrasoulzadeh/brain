@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"errors"
 	"strings"
+
+	"github.com/lib/pq"
 )
 
 var ErrSchemaDrift = errors.New("database table is unavailable or requires validation")
@@ -148,10 +150,28 @@ func (table Table) Relation() WritableRelation {
 	return relation
 }
 
+// TableInventoryScope is a trusted host policy snapshot. It is never
+// decoded from a database command or a plugin request.
+type TableInventoryScope struct {
+	AllowAll, DenyAll, Restricted bool
+	Allowed, Denied, GrantKeys    []string
+}
+
 // ListTables is a bounded operator inventory, never a list of other schemas.
 func ListTables(ctx context.Context, tx *sql.Tx, namespace Namespace, after string, limit int) ([]string, error) {
-	if limit < 1 || limit > 100 {
+	return ListTablesFiltered(ctx, tx, namespace, after, "", limit, TableInventoryScope{AllowAll: true})
+}
+
+// ListTablesFiltered applies the host's exact table grants, explicit denies,
+// and literal search before limiting rows. Only visible names become cursors.
+func ListTablesFiltered(ctx context.Context, tx *sql.Tx, namespace Namespace, after, search string, limit int, scope TableInventoryScope) ([]string, error) {
+	if limit < 1 || limit > 100 || len(search) > 256 || strings.ContainsRune(search, 0) ||
+		len(scope.Allowed) > 4096 || len(scope.Denied) > 4096 || len(scope.GrantKeys) > 4096 {
 		return nil, ErrQuery
+	}
+	names := []string{}
+	if scope.DenyAll || (!scope.AllowAll && len(scope.Allowed) == 0) || (scope.Restricted && len(scope.GrantKeys) == 0) {
+		return names, nil
 	}
 	rows, err := tx.QueryContext(ctx, `SELECT c.relname FROM pg_catalog.pg_class c
 JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
@@ -160,12 +180,18 @@ AND c.relkind='r' AND c.relrowsecurity AND c.relforcerowsecurity
 AND c.relname::text !~ '^_brain_'
 AND pg_catalog.has_any_column_privilege(c.oid,'SELECT')
 AND c.relname::text COLLATE "C" > $3::text COLLATE "C"
-ORDER BY c.relname::text COLLATE "C" LIMIT $4`, namespace.Schema, namespace.Owner, after, limit+1)
+AND ($4::boolean OR c.relname::text COLLATE "C" = ANY($5::text[]))
+AND NOT (c.relname::text COLLATE "C" = ANY($6::text[]))
+AND ($7::boolean OR c.relname::text COLLATE "C" = ANY($8::text[]))
+AND ($9::text='' OR pg_catalog.strpos(pg_catalog.lower(c.relname::text COLLATE "C"),pg_catalog.lower($9::text COLLATE "C"))>0)
+ORDER BY c.relname::text COLLATE "C" LIMIT $10`, namespace.Schema, namespace.Owner, after,
+		scope.AllowAll, pq.Array(append([]string{}, scope.Allowed...)),
+		pq.Array(append([]string{}, scope.Denied...)), !scope.Restricted,
+		pq.Array(append([]string{}, scope.GrantKeys...)), search, limit+1)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	names := []string{}
 	for rows.Next() {
 		var name string
 		if err := rows.Scan(&name); err != nil {

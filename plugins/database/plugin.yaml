@@ -241,6 +241,13 @@ admin:
   pages:
     - id: records
       title: Relational Database
+      legacy_route: relational-database
+      inventory:
+        kind: table_names
+        capability: database.schema.read
+        operation: database.tables.describe
+        title: Native tables
+        select_field: table
       actions:
         - title: List native tables
           operation: database.tables.list
@@ -253,6 +260,28 @@ admin:
         - title: Inspect table schema
           operation: database.tables.describe
           read_only: true
+          result:
+            type: tabs
+            children:
+              - type: table
+                title: Columns
+                path: columns
+                columns: [name, type, nullable, readable, insertable, updatable, has_default, generated, identity]
+                page_size: 25
+              - type: table
+                title: Indexes
+                path: indexes
+                page_size: 25
+              - type: table
+                title: Constraints and relationships
+                path: constraints
+                page_size: 25
+              - type: detail
+                title: Schema version
+                path: schema_version
+              - type: detail
+                title: Fingerprint
+                path: fingerprint
           fields:
             - name: table
               type: string
@@ -271,6 +300,9 @@ admin:
         - title: Get record
           operation: database.records.get
           read_only: true
+          result:
+            type: detail
+            path: record
           fields:
             - name: table
               type: string

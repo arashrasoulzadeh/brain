@@ -137,6 +137,65 @@ func TestDatabaseWatchPostgresHandoff(t *testing.T) {
 		payload, _ := json.Marshal(map[string]any{"approved": true, "operation": req.Operation, "table": "items"})
 		return plugin.WorkerResponse{Protocol: req.Protocol, Success: true, Payload: payload}
 	}})
+	t.Run("native_admin_inventory", func(t *testing.T) {
+		for _, name := range []string{"items_hidden", "items_next", "items_ungranted"} {
+			if err := database.ApplyTableDefinition(ctx, admin, projectID, database.TableDefinition{Name: name, Columns: []database.ColumnDefinition{{Name: "label", Type: "string"}}}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		route, _ := m.Route("database.tables.describe")
+		revision := createAccessRule(t, r, projectID, "native-inventory-allow", "operator:root", m, route, "*", true)
+		createAccessRule(t, r, projectID, "native-inventory-deny", "operator:root", m, route, "items_hidden", false)
+		for _, name := range []string{"items", "items_hidden", "items_next"} {
+			if err := r.GrantResource(projectID, m.ID, m.Version, route.Capability, name); err != nil {
+				t.Fatal(err)
+			}
+		}
+		read := func(actor, after, search string) plugin.AdminInventoryPage {
+			t.Helper()
+			page, err := r.AdminInventorySearchAsOperator(actor, projectID, m.ID, m.Version, "records", after, search, 1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return page
+		}
+		first := read("root", "", "ITEMS")
+		if len(first.Rows) != 1 || first.Rows[0].Key != "items" || first.Next != "items" {
+			t.Fatalf("unexpected first inventory page: %+v", first)
+		}
+		second := read("root", first.Next, "ITEMS")
+		if len(second.Rows) != 1 || second.Rows[0].Key != "items_next" || second.Next != "" {
+			t.Fatalf("denied or ungranted table leaked: %+v", second)
+		}
+		if page := read("root", "", "%"); len(page.Rows) != 0 || page.Next != "" {
+			t.Fatalf("search wildcard expanded: %+v", page)
+		}
+		if page := read("other", "", ""); len(page.Rows) != 0 || page.Next != "" {
+			t.Fatalf("other operator saw table names: %+v", page)
+		}
+		revokeAccessRule(t, r, projectID, "native-inventory-allow", revision)
+		if page := read("root", "", ""); len(page.Rows) != 0 || page.Next != "" {
+			t.Fatalf("revoked operator saw table names: %+v", page)
+		}
+
+		// Local projects without Access Management still intersect inventory
+		// with exact installation grants, never enumerate via the compatibility API.
+		unmanaged, _ := accessRegistry(t, m)
+		installAccessTestPlugin(t, unmanaged, projectID, m, &contractWorker{ready: true})
+		if err := unmanaged.BindRelationalStorage(store); err != nil {
+			t.Fatal(err)
+		}
+		if err := unmanaged.GrantResource(projectID, m.ID, m.Version, route.Capability, "items_next"); err != nil {
+			t.Fatal(err)
+		}
+		page, err := unmanaged.AdminInventoryAsOperator("root", projectID, m.ID, m.Version, "records", "", 10)
+		if err != nil || len(page.Rows) != 1 || page.Rows[0].Key != "items_next" || page.Next != "" {
+			t.Fatalf("unmanaged restricted inventory: %+v %v", page, err)
+		}
+		if _, err := unmanaged.AdminInventory(projectID, m.ID, m.Version, "records", "", 10); !errors.Is(err, plugin.ErrActorDenied) {
+			t.Fatalf("compatibility inventory admitted: %v", err)
+		}
+	})
 	if err := r.Configure(projectID, m.ID, m.Version, map[string]interface{}{
 		"publishedReads": true, "publishedSubscriptions": true, "observationDelivery": true,
 	}); err != nil {

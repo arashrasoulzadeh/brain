@@ -157,6 +157,21 @@ Managed macOS Neurons limit concurrent speculative warm starts to four per local
 The benchmark also reads the local SQLite function log database after taking a sequence watermark following warm-up. It reports per-mode function-log percentiles and scheduler/sandbox stage percentiles even without a metrics token. Run from Brain's working directory, with the exact project ID and function name; avoid unrelated traffic to the same function. The log timings exclude the final log write and response overhead, so compare them with HTTP timings, not as interchangeable measurements.
 
 
+## Reading both database stores in operator draft tests
+
+Save the function with the permissions `functions.invoke`, `tables.read` and `database.records.read`. Both installed plugins must be ready and have the relevant operation, resource and operator grants. These permissions are independent; identical table names do not identify the same storage.
+
+```typescript
+export const config = { method: "GET" };
+export default async function handler(input, context) {
+  const legacy = await context.plugins.call("tables.read", { table: "test", limit: 25 });
+  const relational = await context.plugins.call("database.records.list", { table: "test", limit: 25 });
+  return { legacy: legacy.rows.map(entry => entry.row), relational: relational.rows };
+}
+```
+
+Legacy table reads require an explicit limit of 1–100 and return indexed rows, a revision, total_rows and optionally next_offset. Supply next_offset unchanged as offset to continue. Relational lists use next_cursor as after. Legacy reads use the durable SQLite page adapter, never a caller-provided row snapshot. Both reads recheck the actual operator and saved function permission, and respect bridge call, deadline and response-size limits. This is operator draft access, not an anonymous/public legacy database bridge. Published native reads still use the separate caller-scoped permissions below.
+
 ## Published function database access
 
 For scheduled Cortex/Neuron functions, configure the exact saved permission `database.published.read:test` and explicitly publish the function. For example:

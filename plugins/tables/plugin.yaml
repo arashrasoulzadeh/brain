@@ -39,6 +39,7 @@ events:
     fields: {written: boolean}
 routes:
   - operation: tables.read
+    function_read: true
     method: GET
     path: /read
     auth: operator

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { adminContributions, adminPageExtensions, adminLegacyContributions, adminEmbeddedExtensions, adminLegacyRootPages, adminAliasMatches } from "../../admin-nextjs/app/lib/admin-registry.js";
+import { adminContributions, adminPageExtensions, adminLegacyContributions, adminEmbeddedExtensions, adminLegacyRootPages, adminAliasMatches, inventorySelectionOperation, inventoryActionValues } from "../../admin-nextjs/app/lib/admin-registry.js";
 import type { AdminCatalog } from "../../admin-nextjs/app/lib/admin-registry.js";
 
 test("admin contributions require exact project, version, readiness and grants", () => {
@@ -43,4 +43,24 @@ test("the old live sessions link is a compatibility alias only for room and matc
   assert.equal(adminAliasMatches({ ...contribution, pluginID: "matchmaking", page: { ...contribution.page, legacy_route: "matchmaking" } }, "live-sessions"), true);
   assert.equal(adminAliasMatches({ ...contribution, pluginID: "unrelated" }, "live-sessions"), false);
   assert.equal(adminAliasMatches(contribution, "matchmaking"), false);
+});
+
+test("inventory selects its reviewed action and retains the resource only inside matching actions", () => {
+  const page = {
+    id: "records", title: "Relational Database",
+    inventory: { kind: "table_names" as const, capability: "database.schema.read", title: "Tables", select_field: "table", operation: "database.tables.describe" },
+    actions: [
+      { title: "Browse", operation: "database.records.list", read_only: true, fields: [{ name: "table", type: "string" as const, required: true }] },
+      { title: "Inspect", operation: "database.tables.describe", read_only: true, fields: [{ name: "table", type: "string" as const, required: true }] },
+      { title: "Insert", operation: "database.records.insert", fields: [{ name: "table", type: "string" as const, required: true }] },
+      { title: "List", operation: "database.tables.list", read_only: true },
+    ],
+  };
+  assert.equal(inventorySelectionOperation(page), "database.tables.describe");
+  assert.deepEqual(inventoryActionValues(page, "database.tables.describe", {}, false, "test"), { table: "test" });
+  assert.deepEqual(inventoryActionValues(page, "database.records.insert", { table: "test", filters: "[]" }, true), { table: "test" });
+  assert.deepEqual(inventoryActionValues(page, "database.tables.list", { table: "test" }, true), {});
+  assert.deepEqual(inventoryActionValues(page, "database.records.list", { table: "test" }, false), {});
+  assert.equal(inventorySelectionOperation({ ...page, actions: page.actions.filter(action => action.operation !== "database.tables.describe") }), undefined);
+  assert.deepEqual(inventoryActionValues(page, "database.records.insert", { table: "test" }, true, undefined, false), {});
 });
