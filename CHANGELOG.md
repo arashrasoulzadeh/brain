@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `84e6ecdb` — 2026-11-30 02:47:00 +0330 — feat(games): persist authenticated matched-room tic-tac-toe gameplay
+  Files: docs/http-api.md,docs/plugin-guides/games.md internal/plugin/legacy_matched_game_storage.go,internal/plugin/legacy_storage_adapter.go internal/plugin/legacy_table_admin.go,internal/plugin/registry_workers.go internal/plugin/user_session.go,plugins/games/index.ts plugins/games/matched-game.ts,plugins/games/plugin.yaml plugins/sdk-typescript/src/manifest-operations.generated.d.ts,tests/games/matched-tic-tac-toe.test.ts tests/plugin/matched_game_test.go,todo.md
+- `db5c1dd6` — 2026-11-29 22:52:23 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `48e75e84` — 2026-11-30 02:22:11 +0330 — feat(arena): expose authorized player snapshots and sequence recovery
   Files: docs/http-api.md,docs/plugin-guides/arena.md internal/plugin/legacy_arena_storage.go,internal/plugin/legacy_matched_arena_storage.go internal/plugin/legacy_storage_adapter.go,internal/plugin/legacy_table_admin.go internal/plugin/user_session.go,plugins/arena/index.ts plugins/arena/plugin.yaml,plugins/arena/state-machine.ts plugins/sdk-typescript/src/manifest-operations.generated.d.ts,tests/arena/arena-routes.test.ts tests/plugin/matchmaking_pair_test.go,todo.md
 - `e697a64a` — 2026-11-29 22:49:19 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: internal/database/observation_claims.go
 - `47a8624f` — 2026-11-29 16:03:34 +0330 — feat(database): add observation lease state and durable delivery receipts
   Files: internal/database/observation_queue_schema.go
-- `d54e3810` — 2026-11-29 16:03:19 +0330 — test(database): run observation claims in PostgreSQL fixture
-  Files: tests/database/scoped_capture_postgres_test.go
-- `e2558c67` — 2026-11-29 16:03:11 +0330 — test(database): specify fenced observation claims and crash recovery
-  Files: tests/database/observation_claims_postgres_test.go
