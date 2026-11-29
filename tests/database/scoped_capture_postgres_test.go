@@ -80,6 +80,15 @@ func verifyScopedCapture(t *testing.T, ctx context.Context, admin *sql.DB, store
 		t.Fatal(err)
 	}
 	delivery := project.WithCaller(ctx, projectID, database.DeliveryPrincipal)
+	// Authorization may outlast the entire claim lease. A failed claim must
+	// roll back every row and attempt, not return already-expired authority.
+	expired, err := store.ClaimChanges(delivery, 10, time.Second, func() error {
+		_, err := admin.ExecContext(ctx, "SELECT pg_catalog.pg_sleep(1.1)")
+		return err
+	})
+	if !errors.Is(err, database.ErrDeliveryLease) || len(expired) != 0 {
+		t.Fatalf("expired claim escaped commit fencing: %d %v", len(expired), err)
+	}
 	leases, err := store.ClaimChanges(delivery, 10, time.Minute, allow)
 	if err != nil || len(leases) != 5 {
 		t.Fatalf("scoped capture count: %d %v", len(leases), err)
@@ -87,6 +96,9 @@ func verifyScopedCapture(t *testing.T, ctx context.Context, admin *sql.DB, store
 	var moved, legacy database.ChangeLease
 	seen := map[string]bool{}
 	for _, event := range leases {
+		if event.Attempt != 1 {
+			t.Fatalf("failed claim consumed an attempt: %#v", event)
+		}
 		if event.Table == "items" {
 			if event.Scoped || event.OldScope != nil || event.NewScope != nil {
 				t.Fatal("legacy event received trusted scope")

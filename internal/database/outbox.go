@@ -92,6 +92,7 @@ func (s *Store) ClaimChanges(ctx context.Context, limit int, lease time.Duration
 		return nil, err
 	}
 	claimed := []ChangeLease{}
+	var verifyLease func() error
 	err = s.WithinProject(ctx, false, func(ctx context.Context, tx *sql.Tx, ns Namespace) error {
 		outbox, err := qualifiedRelation(ns, "_brain_outbox")
 		if err != nil {
@@ -145,8 +146,33 @@ RETURNING event.sequence,event.table_name,event.operation,event.record_id,event.
 			}
 			claimed = append(claimed, event)
 		}
-		return rows.Err()
-	}, authorizeCommit)
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		if err := rows.Close(); err != nil {
+			return err
+		}
+		if len(claimed) > 0 {
+			// All rows in this batch share the same token and lease deadline
+			// from one UPDATE statement. Their row locks survive until commit.
+			verifyLease = func() error {
+				_, err := liveChangeLeaseDeadline(ctx, tx, outbox, claimed[0].Sequence, token)
+				return err
+			}
+		}
+		return nil
+	}, func() error {
+		if authorizeCommit == nil {
+			return ErrUnavailable
+		}
+		if err := authorizeCommit(); err != nil {
+			return err
+		}
+		if verifyLease != nil {
+			return verifyLease()
+		}
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
