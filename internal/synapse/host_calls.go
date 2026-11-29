@@ -27,8 +27,9 @@ func (s *Session) BeginHostCall(lease Lease, callID uint64, operation string, in
 	if handler == nil {
 		return nil, nil, ErrProtocol
 	}
-	p.hostCalls, p.hostBusy = callID, true
-	return execution.WithParent(p.ctx, req), handler, nil
+	callCtx, cancel := context.WithCancel(execution.WithParent(p.ctx, req))
+	p.hostCalls, p.hostBusy, p.hostCancel = callID, true, cancel
+	return callCtx, handler, nil
 }
 
 // FinishHostCall fences late responses against the original lease. A child
@@ -41,5 +42,15 @@ func (s *Session) FinishHostCall(lease Lease, callID uint64) bool {
 		return false
 	}
 	p.hostBusy = false
+	p.cancelHostCall()
 	return !p.cancelling && p.ctx.Err() == nil
+}
+
+// cancelHostCall is called under the session lock before releasing a lease
+// or completing a host call. Retained contexts cannot outlive that authority.
+func (p *pending) cancelHostCall() {
+	if p.hostCancel != nil {
+		p.hostCancel()
+		p.hostCancel = nil
+	}
 }
