@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import {
   InitialFetchWriter,
   InitialFetchCompleter,
@@ -51,6 +52,19 @@ try {
 } catch (error) {
   if (!(error instanceof Error) || error.message !== "invalid subscription ticket") throw error;
 }
+// Nonfinite expiry and rounding must not produce indefinitely valid tickets.
+for (const ttl of [NaN, Infinity, -Infinity, 0, -1]) {
+  assert.throws(() => ticketIssuer.issue("dev", "records.users", "subscriptions.open", 1000, ttl), /invalid subscription ticket/);
+}
+assert.throws(() => ticketIssuer.issue("dev", "records.users", "subscriptions.open", Number.MAX_VALUE, Number.MAX_VALUE), /invalid subscription ticket/);
+assert.throws(() => ticketIssuer.issue("dev", "records.users", "subscriptions.open", Number.MAX_VALUE, 1), /invalid subscription ticket/);
+for (const expiresAt of [NaN, Infinity, -Infinity]) {
+  ticketMap.set(ticket.ticket, { ...ticket, expiresAt });
+  assert.throws(() => ticketValidator.validate(ticket.ticket, "dev", "records.users", "subscriptions.open", 2000), /invalid subscription ticket/);
+}
+ticketMap.set(ticket.ticket, { ...ticket, ticket: "wrong-key" });
+assert.throws(() => ticketConsumer.consume(ticket.ticket, "dev", "records.users", "subscriptions.open", 2000), /invalid subscription ticket/);
+ticketMap.set(ticket.ticket, ticket);
 const oneUse = ticketIssuer.issue("dev", "records.orders", "subscriptions.open", 1000);
 ticketConsumer.consume(oneUse.ticket, "dev", "records.orders", "subscriptions.open", 2000);
 try {
