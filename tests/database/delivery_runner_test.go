@@ -15,11 +15,23 @@ type deliveryStore struct {
 	outcomes []database.DeliveryOutcome
 	fail     error
 	claims   int
+	renewed  []int64
+	renew    func(int64, string, time.Duration) (time.Time, error)
 }
 
 func (s *deliveryStore) ClaimChanges(_ context.Context, _ int, _ time.Duration, guard func() error) ([]database.ChangeLease, error) {
 	s.claims++
 	return s.events, guard()
+}
+func (s *deliveryStore) RenewChangeLease(_ context.Context, sequence int64, token string, lease time.Duration, guard func() error) (time.Time, error) {
+	if err := guard(); err != nil {
+		return time.Time{}, err
+	}
+	s.renewed = append(s.renewed, sequence)
+	if s.renew != nil {
+		return s.renew(sequence, token, lease)
+	}
+	return time.Now().Add(lease), nil
 }
 func (s *deliveryStore) FinishChange(_ context.Context, _ int64, _ string, outcome database.DeliveryOutcome, guard func() error) error {
 	if err := guard(); err != nil {
@@ -99,5 +111,54 @@ func TestDrainChangeBatchRevocation(t *testing.T) {
 	})
 	if !errors.Is(err, database.ErrScopeRequired) || s.claims != 1 {
 		t.Fatal("untrusted claim admitted")
+	}
+}
+
+func TestDrainChangeBatchRenewsBeforeDispatch(t *testing.T) {
+	ctx := project.WithCaller(context.Background(), "alpha", database.DeliveryPrincipal)
+	first, second := deliveryEvent(), deliveryEvent()
+	second.Sequence = 2
+	// A database timestamp may appear expired to a fast host clock.
+	second.LeaseUntil = time.Now().Add(-time.Hour)
+	databaseUntil := time.Now().Add(-time.Minute)
+	s := &deliveryStore{events: []database.ChangeLease{first, second}}
+	s.renew = func(sequence int64, token string, lease time.Duration) (time.Time, error) {
+		if token != first.Token || lease != time.Minute {
+			t.Fatal("renewal changed claim identity or duration")
+		}
+		if sequence == first.Sequence {
+			return time.Time{}, database.ErrDeliveryLease
+		}
+		return databaseUntil, nil
+	}
+	calls := 0
+	n, err := database.DrainChangeBatch(ctx, s, 2, time.Minute, func() error { return nil }, func(ctx context.Context, event database.DeliveryEvent) database.DeliveryOutcome {
+		calls++
+		if event.Lease.Sequence != second.Sequence || !event.Lease.LeaseUntil.Equal(databaseUntil) || len(s.renewed) != 2 {
+			t.Fatal("unrenewed or replaced claim dispatched")
+		}
+		deadline, ok := ctx.Deadline()
+		if !ok || ctx.Err() != nil || time.Until(deadline) <= 0 || time.Until(deadline) > time.Minute {
+			t.Fatal("consumer did not receive a bounded host-local deadline")
+		}
+		return database.DeliveryOutcome{Status: "delivered"}
+	})
+	if err != nil || n != 1 || calls != 1 || len(s.outcomes) != 1 {
+		t.Fatalf("unexpected dispatch result: %d %d %v", n, calls, err)
+	}
+}
+
+func TestDrainChangeBatchRenewalFailureStopsDispatch(t *testing.T) {
+	ctx := project.WithCaller(context.Background(), "alpha", database.DeliveryPrincipal)
+	failure := errors.New("renewal unavailable")
+	s := &deliveryStore{events: []database.ChangeLease{deliveryEvent()}, renew: func(int64, string, time.Duration) (time.Time, error) {
+		return time.Time{}, failure
+	}}
+	n, err := database.DrainChangeBatch(ctx, s, 1, time.Minute, func() error { return nil }, func(context.Context, database.DeliveryEvent) database.DeliveryOutcome {
+		t.Fatal("consumer executed without a renewed lease")
+		return database.DeliveryOutcome{}
+	})
+	if n != 0 || !errors.Is(err, failure) || len(s.outcomes) != 0 {
+		t.Fatalf("renewal failure was not propagated: %d %v", n, err)
 	}
 }

@@ -11,10 +11,11 @@ import (
 	"brain/internal/project"
 )
 
-// ChangeDeliveryStore is implemented by Store. Claims and finishes are fenced
+// ChangeDeliveryStore is implemented by Store. Claims, renewals and finishes are fenced
 // by the PostgreSQL lease; a consumer is never given a database connection.
 type ChangeDeliveryStore interface {
 	ClaimChanges(context.Context, int, time.Duration, func() error) ([]ChangeLease, error)
+	RenewChangeLease(context.Context, int64, string, time.Duration, func() error) (time.Time, error)
 	FinishChange(context.Context, int64, string, DeliveryOutcome, func() error) error
 }
 
@@ -87,13 +88,32 @@ func DrainChangeBatch(ctx context.Context, store ChangeDeliveryStore, limit int,
 		if err := guard(); err != nil {
 			return finished, err
 		}
-		if !time.Now().Before(event.LeaseUntil) {
+		// Renew immediately before dispatch, rather than spending the
+		// original batch lease waiting for earlier consumers. The database
+		// fences stale claims and supplies the authoritative lease expiry.
+		started := time.Now()
+		until, err := store.RenewChangeLease(ctx, event.Sequence, event.Token, lease, guard)
+		if errors.Is(err, ErrDeliveryLease) {
+			continue
+		}
+		if err != nil {
+			return finished, err
+		}
+		event.LeaseUntil = until
+		// Use a conservative monotonic local budget, not the database's
+		// wall-clock timestamp. Renewal guarantees at least this duration
+		// from its database update, which occurred after started.
+		deadline := started.Add(time.Duration(lease.Milliseconds()) * time.Millisecond)
+		if err := guard(); err != nil {
+			return finished, err
+		}
+		if !time.Now().Before(deadline) {
 			continue
 		}
 		id, err := StableChangeID(caller.ProjectID, event)
 		outcome := DeliveryOutcome{Status: "dead", Code: "invalid"}
 		if err == nil {
-			eventCtx, cancel := context.WithDeadline(ctx, event.LeaseUntil)
+			eventCtx, cancel := context.WithDeadline(ctx, deadline)
 			outcome = consume(eventCtx, DeliveryEvent{ID: id, ProjectID: caller.ProjectID, Lease: event})
 			cancel()
 			if validateDeliveryOutcome(outcome) != nil {
