@@ -26,7 +26,7 @@ test("documentation homepage, navigation, search and responsive dark/light layou
     await page.screenshot({ path: resolve(artifacts, "documentation-desktop-dark.png"), fullPage: true });
     await page.locator(".brain-hero").getByRole("link", { name: "Get started", exact: true }).click();
     await page.waitForURL("**/developers.html");
-    const developerHeading = page.locator(".md-content__inner h1");
+    const developerHeading = page.locator(".md-content__inner h1#developer-guide");
     await visible(developerHeading);
     assert.match(await developerHeading.innerText(), /^Developer guide\s*(?:¶\s*)?$/);
     await visible(page.locator(".md-content__inner h2#quickstart"));
