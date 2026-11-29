@@ -15,6 +15,9 @@ import (
 
 func verifyScopedCapture(t *testing.T, ctx context.Context, admin *sql.DB, store *database.Store, projectID, otherProject string, run func(string, string, string, string, func() error) (map[string]interface{}, error)) {
 	t.Helper()
+	t.Run("observation_handoff_storage", func(t *testing.T) {
+		verifyObservationHandoffStorage(t, ctx, admin, store, projectID, otherProject)
+	})
 	allow := func() error { return nil }
 	actor := "operator:integration"
 	table := database.TableDefinition{Name: "scoped_items", Columns: []database.ColumnDefinition{{Name: "owner", Type: "string"}, {Name: "name", Type: "string"}}}
