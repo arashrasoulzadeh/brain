@@ -605,6 +605,7 @@ func TestPostgresNativeRecords(t *testing.T) {
 	if duplicate, err := database.ImportLegacyResumable(ctx, legacySource, store, alpha, "duplicates", "duplicate_import", mapping, nil); err == nil || duplicate.Verified || duplicate.NextIndex != 0 {
 		t.Fatalf("duplicate source identity accepted: %#v %v", duplicate, err)
 	}
+	verifyBoundedLegacySnapshot(t, ctx, admin, store, legacySource, beta, alpha)
 	mixed := `{"idempotency_key":"mixed-atomic","operations":[{"operation":"records.insert","payload":{"table":"items","fields":{"id":"00000000-0000-4000-8000-000000001001","name":"mixed","amount":"2"}}},{"operation":"records.get","payload":{"table":"items","id":"00000000-0000-4000-8000-000000001001"}}]}`
 	mixedResult, err := run(alpha, actor, "records.transaction", mixed, allow)
 	if err != nil || len(mixedResult["results"].([]interface{})) != 2 {

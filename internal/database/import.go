@@ -1,7 +1,6 @@
 package database
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -23,7 +22,7 @@ type Snapshot struct {
 // ReadLegacySnapshot only reads the old SQLite table. Callers must stop legacy
 // writers during import; two independent databases cannot share one commit.
 func ReadLegacySnapshot(ctx context.Context, source *sql.DB, projectID, table string) (Snapshot, error) {
-	if source == nil || table == "" || len(table) > 1024 || strings.ContainsRune(table, 0) {
+	if source == nil || !validLegacyName(table) {
 		return Snapshot{}, ErrQuery
 	}
 	if _, err := Names(projectID); err != nil {
@@ -57,7 +56,7 @@ func LegacyRecordID(projectID, sourceTable string, index int) string {
 // native fields are populated using their catalog types. The entire import is
 // one transaction; conflicting reruns or unrelated target rows abort it.
 func ImportSnapshot(ctx context.Context, tx *sql.Tx, namespace Namespace, projectID, sourceName, targetName string, snapshot Snapshot) error {
-	if len(snapshot.Rows) > 1000 || len(snapshot.Digest) != 64 {
+	if len(snapshot.Rows) > 1000 || !validFingerprint(snapshot.Digest) || !validLegacyName(sourceName) {
 		return ErrQuery
 	}
 	names, err := Names(projectID)
@@ -79,11 +78,8 @@ func ImportSnapshot(ctx context.Context, tx *sql.Tx, namespace Namespace, projec
 	if resumable {
 		return ErrSnapshotConflict
 	}
-	for name, typ := range map[string]string{"legacy_index": "bigint", "legacy_payload": "string", "legacy_sha256": "string"} {
-		column := table.Column(name)
-		if column.Type != typ || column.Nullable || !column.Insertable || !column.Readable {
-			return ErrSchemaDrift
-		}
+	if err := validateImportTarget(table, ImportMapping{}); err != nil {
+		return err
 	}
 	target, err := qualifiedRelation(namespace, targetName)
 	if err != nil {
@@ -97,11 +93,11 @@ func ImportSnapshot(ctx context.Context, tx *sql.Tx, namespace Namespace, projec
 		if len(raw) > 64*1024 || !json.Valid(raw) {
 			return ErrQuery
 		}
-		var legacy map[string]interface{}
-		decoder := json.NewDecoder(bytes.NewReader(raw))
-		decoder.UseNumber()
-		if decoder.Decode(&legacy) != nil || legacy == nil {
-			return ErrQuery
+		// Share the resumable importer's exact object decoder: duplicate
+		// top-level keys must not silently overwrite an earlier value.
+		legacy, err := decodeLegacyObject(raw)
+		if err != nil {
+			return err
 		}
 		id := LegacyRecordID(projectID, sourceName, index)
 		digest := sha256.Sum256(raw)
