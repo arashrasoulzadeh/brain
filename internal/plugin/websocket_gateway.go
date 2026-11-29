@@ -117,7 +117,7 @@ func (g *webSocketGateway) issue(w http.ResponseWriter, r *http.Request, project
 		http.Error(w, "invalid socket route", http.StatusBadRequest)
 		return
 	}
-	actor, err := g.registry.ResolveUserSession(projectID, token)
+	actor, err := g.registry.ResolveUserSessionContext(r.Context(), projectID, token)
 	match, found := g.registry.MatchHTTPRoute(projectID, http.MethodPost, input.Path)
 	if err != nil || !found || match.Auth != "user" || match.WebSocketAdmission == "" {
 		http.Error(w, "connection denied", http.StatusForbidden)
@@ -144,7 +144,7 @@ func (g *webSocketGateway) issue(w http.ResponseWriter, r *http.Request, project
 func (g *webSocketGateway) admit(ctx context.Context, binding webSocketTicketBinding) (HTTPRouteMatch, error) {
 	r := g.registry
 	call := binding.call
-	actor, err := r.ResolveUserSession(call.ProjectID, binding.session)
+	actor, err := r.ResolveUserSessionContext(ctx, call.ProjectID, binding.session)
 	if err != nil || actor.ID != call.ActorID {
 		return HTTPRouteMatch{}, ErrActorDenied
 	}

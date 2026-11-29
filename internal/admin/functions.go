@@ -363,7 +363,7 @@ func (s *LifecycleService) PublicInvokeFunctionWithSessionContext(ctx context.Co
 	if s.registry == nil {
 		return nil, plugin.ErrActorDenied
 	}
-	actor, err := s.registry.ResolveUserSession(projectID, token)
+	actor, err := s.registry.ResolveUserSessionContext(ctx, projectID, token)
 	if err != nil {
 		return nil, err
 	}
