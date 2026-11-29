@@ -1,6 +1,6 @@
 import { createResourceRequest, createOperationRoutes, requiredString, trimmedString, requireProjectInput, requireOperator, type PluginContext } from "../sdk-typescript/src/index.js";
 
-export const roomRequest = createResourceRequest<"rooms.create" | "rooms.join" | "rooms.reconnect" | "rooms.result">("rooms", "id");
+export const roomRequest = createResourceRequest<"rooms.create" | "rooms.join" | "rooms.reconnect" | "rooms.result" | "rooms.player.provision">("rooms", "id");
 
 type Room = { id: string; members: string[]; result?: unknown };
 export class RoomRouteStore {
@@ -73,4 +73,30 @@ export function manageRoom(context: PluginContext, input: unknown) {
     context.plugins.observe.fire("membership.changed", { roomId: id });
   } else throw new Error("unknown room management operation");
   return room;
+}
+
+/** Provision only the admitted, host-owned match membership. */
+export function provisionMatchedRoom(context: PluginContext, input: unknown) {
+  const payload = requireProjectInput(context, input);
+  const id = requiredString(payload.id, "room id is required");
+  const caller = context.auth?.caller;
+  if (payload.id !== id || !/^match-[a-zA-Z0-9_-]+$/.test(id) || id.length > 128 ||
+      context.execution.operation !== "rooms.player.provision" || !caller?.authenticated ||
+      caller.kind !== "user" || !context.auth?.can("rooms.player.provision", id))
+    throw new Error("player room authorization required");
+  const room = payload.room as { id?: unknown; matchId?: unknown; members?: unknown; maxPlayers?: unknown; closed?: unknown } | undefined;
+  if (!room || room.id !== id || room.matchId !== id || room.closed !== false ||
+      !Array.isArray(room.members) || room.members.length < 2 ||
+      typeof room.maxPlayers !== "number" || !Number.isSafeInteger(room.maxPlayers) ||
+      room.maxPlayers > 64 || room.members.length > room.maxPlayers ||
+      room.members.some(member => typeof member !== "string" || !member.startsWith(context.project.id + ":") ||
+        member.length <= context.project.id.length + 1) ||
+      new Set(room.members).size !== room.members.length || !room.members.includes(caller.id) ||
+      typeof payload.created !== "boolean")
+    throw new Error("host room membership required");
+  if (payload.created) {
+    context.plugins.observe.fire("created", { roomId: id });
+    context.plugins.observe.fire("membership.changed", { roomId: id });
+  }
+  return { roomId: id, memberCount: room.members.length, created: payload.created };
 }

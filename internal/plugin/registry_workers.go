@@ -199,7 +199,7 @@ func (r *Registry) invokeUsingWorker(request WorkerRequest, observer bool, overr
 	}
 	// The durable player ticket planner needs the host-validated installation
 	// configuration to pin the expiry at creation. Never read a caller's context.
-	if request.PluginID == "matchmaking" && (request.Operation == "matchmaking.player.queue" || isMatchmakingPair(request)) {
+	if isMatchedRoomProvision(request) || request.PluginID == "matchmaking" && (request.Operation == "matchmaking.player.queue" || isMatchmakingPair(request)) {
 		context, err := r.invocationContext(request, observer)
 		if err != nil {
 			return WorkerResponse{}, err
@@ -457,6 +457,29 @@ func (r *Registry) authorizeInvocationLocked(request WorkerRequest, observer boo
 			}
 			if err := r.authorizePublishedDatabaseLocked(request, route, installation, resource); err != nil {
 				return err
+			}
+		}
+	}
+	if isMatchedRoomProvision(request) && request.httpRoute != nil {
+		if !r.matchedRoomDependencyAvailableLocked(request.ProjectID, registered.Manifest) {
+			return ErrDependencyMissing
+		}
+		if request.HostContext != nil {
+			planned, err := matchedRoomCapacity(request.HostContext)
+			if err != nil {
+				return err
+			}
+			current, err := matchedRoomCapacity(&InvocationContext{Config: installation.Config})
+			if err != nil {
+				return err
+			}
+			if planned != current {
+				return ErrModelConflict
+			}
+			for _, dependency := range request.HostContext.Available {
+				if strings.HasPrefix(dependency, "matchmaking@") && !r.invocationDependencyAvailableLocked(request.ProjectID, dependency) {
+					return ErrDependencyMissing
+				}
 			}
 		}
 	}

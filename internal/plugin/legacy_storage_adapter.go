@@ -25,7 +25,7 @@ func (p legacyStoragePlanner) Supports(pluginID string) bool {
 }
 
 func (p legacyStoragePlanner) Prepare(request WorkerRequest) (WorkerRequest, func() error, error) {
-	if request.PluginID == "auth" || isMatchmakingPair(request) {
+	if request.PluginID == "auth" || isMatchmakingPair(request) || isMatchedRoomProvision(request) {
 		return request, nil, ErrInvalidWorkerRequest // requires response-aware commit
 	}
 	prepared, effect, err := prepareLegacyStorageEffect(p.storage, request)
@@ -108,6 +108,9 @@ func prepareLegacyStorageEffect(storage *SQLiteStorage, request WorkerRequest) (
 			return request, nil, ErrStoredResourceMissing
 		}
 		return request, nil, nil
+	}
+	if isMatchedRoomProvision(request) {
+		return prepareMatchedRoomProvision(storage, request)
 	}
 	if request.PluginID == "arena" {
 		return prepareArenaStorageEffect(storage, request)
@@ -305,6 +308,9 @@ func prepareLegacyStorageEffect(storage *SQLiteStorage, request WorkerRequest) (
 			if state != nil && state["closed"] == true {
 				return request, nil, ErrRoomClosed
 			}
+			if state != nil && state["matchId"] != nil {
+				return request, nil, ErrModelConflict
+			}
 			state = map[string]any{"id": key, "members": []any{}}
 			changed = true
 		}
@@ -358,6 +364,9 @@ func prepareLegacyStorageEffect(storage *SQLiteStorage, request WorkerRequest) (
 				}
 			}
 			if !found {
+				if state["matchId"] != nil {
+					return request, nil, ErrActorDenied
+				}
 				members = append(members, member)
 			}
 			state["members"] = members

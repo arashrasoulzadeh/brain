@@ -18,13 +18,17 @@ imports:
   - ./access.js
   - ./index.js
 plugin_imports:
+  - matchmaking@0.1.0
 dependencies: []
+optional_dependencies:
+  - matchmaking@0.1.0
 capabilities:
   - rooms.create
   - rooms.join
   - rooms.reconnect
   - rooms.result
   - rooms.admin.manage
+  - rooms.player.provision
 extension_points:
   - rooms.runtime
 config_schema:
@@ -93,6 +97,14 @@ routes:
     function: manageRoom
     helper: sdk.context
     capability: rooms.admin.manage
+    resource_field: id
+  - operation: rooms.player.provision
+    method: POST
+    path: /player/provision
+    auth: user
+    function: provisionMatchedRoom
+    helper: sdk.context
+    capability: rooms.player.provision
     resource_field: id
 admin:
   version: 1

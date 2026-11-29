@@ -21,7 +21,7 @@ func (r *Registry) InvokeWithUserSession(request WorkerRequest, token string) (W
 	request.accessPrincipal = "user:" + actor.ID
 	request.originPrincipal = ""
 	request.requireAccessPolicy = true
-	if isMatchmakingPair(request) {
+	if isMatchmakingPair(request) || isMatchedRoomProvision(request) {
 		request.userSessionDigest = authTokenDigest(token)
 	}
 	if request.PluginID == "database" {

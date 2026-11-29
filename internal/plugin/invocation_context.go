@@ -126,29 +126,31 @@ func (r *Registry) invocationContext(request WorkerRequest, observer bool) (*Inv
 	}
 	dependencies := append(append([]string{}, manifest.Dependencies...), manifest.OptionalDependencies...)
 	for _, dependency := range dependencies {
-		pluginID, version, ok := strings.Cut(dependency, "@")
-		if !ok {
-			continue
-		}
-		candidate, installed := r.installations[request.ProjectID+":"+dependency]
-		registered, exists := r.registered[dependency]
-		if !installed || !exists || !candidate.Enabled || candidate.Draining || !r.readiness[dependency] {
-			continue
-		}
-		if active, promoted := r.active[request.ProjectID+":"+pluginID]; promoted && active != version {
-			continue
-		}
-		granted := true
-		for _, capability := range registered.Manifest.Capabilities {
-			if !candidate.Grants[capability] {
-				granted = false
-				break
-			}
-		}
-		if granted {
+		if r.invocationDependencyAvailableLocked(request.ProjectID, dependency) {
 			context.Available = append(context.Available, dependency)
 		}
 	}
 	sort.Strings(context.Available)
 	return context, nil
+}
+
+func (r *Registry) invocationDependencyAvailableLocked(project, dependency string) bool {
+	pluginID, version, ok := strings.Cut(dependency, "@")
+	if !ok {
+		return false
+	}
+	candidate, installed := r.installations[project+":"+dependency]
+	registered, exists := r.registered[dependency]
+	if !installed || !exists || !candidate.Enabled || candidate.Draining || !r.readiness[dependency] {
+		return false
+	}
+	if active, promoted := r.active[project+":"+pluginID]; promoted && active != version {
+		return false
+	}
+	for _, capability := range registered.Manifest.Capabilities {
+		if !candidate.Grants[capability] {
+			return false
+		}
+	}
+	return true
 }

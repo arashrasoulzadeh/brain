@@ -12,7 +12,7 @@ export interface ManifestOperations {
   "invites": "invites.accept" | "invites.cancel" | "invites.create" | "invites.inspect";
   "matchmaking": "matchmaking.assign" | "matchmaking.cancel" | "matchmaking.player.cancel" | "matchmaking.player.match" | "matchmaking.player.queue" | "matchmaking.player.status" | "matchmaking.queue" | "matchmaking.status";
   "pvp": "pvp.describe";
-  "rooms": "rooms.admin.close" | "rooms.admin.remove-member" | "rooms.create" | "rooms.join" | "rooms.reconnect" | "rooms.result";
+  "rooms": "rooms.admin.close" | "rooms.admin.remove-member" | "rooms.create" | "rooms.join" | "rooms.player.provision" | "rooms.reconnect" | "rooms.result";
   "subscriptions": "subscriptions.close" | "subscriptions.inspect" | "subscriptions.open" | "subscriptions.receive" | "subscriptions.resync" | "subscriptions.revoke";
   "tables": "tables.admin.add-column" | "tables.admin.create" | "tables.admin.drop-column" | "tables.admin.rename-column" | "tables.delete" | "tables.read" | "tables.schema" | "tables.schema.profile" | "tables.update" | "tables.write";
 }

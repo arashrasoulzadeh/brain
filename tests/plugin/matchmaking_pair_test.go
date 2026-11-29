@@ -21,8 +21,12 @@ func TestDurablePlayerPairingFIFOAndAtomicCommit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	rooms, err := plugin.LoadManifest("../../plugins/rooms/plugin.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
 	const project = "alpha"
-	r, storage := accessRegistry(t, auth, matchmaking)
+	r, storage := accessRegistry(t, auth, matchmaking, rooms)
 	seedVerifiedSession(t, storage, project)
 	authWorker := &storageCommitWorker{handle: func(req plugin.WorkerRequest) plugin.WorkerResponse {
 		return plugin.WorkerResponse{Protocol: req.Protocol, Success: true, Payload: []byte(`{"userId":"alpha:alice"}`)}
@@ -204,5 +208,80 @@ func TestDurablePlayerPairingFIFOAndAtomicCommit(t *testing.T) {
 	view, err = invoke("alice")
 	if err != nil || view["matchId"] != matchID || len(candidates) != 0 {
 		t.Fatalf("assigned ticket retry: %+v %v", view, err)
+	}
+
+	roomCalls := 0
+	workerRoom := &storageCommitWorker{handle: func(req plugin.WorkerRequest) plugin.WorkerResponse {
+		roomCalls++
+		var plan struct {
+			ID      string
+			Created bool
+			Room    struct {
+				ID      string
+				MatchID string
+				Members []string
+			}
+		}
+		if err := json.Unmarshal(req.Payload, &plan); err != nil {
+			t.Fatal(err)
+		}
+		if plan.ID != matchID || plan.Room.ID != matchID || plan.Room.MatchID != matchID ||
+			!slices.Equal(plan.Room.Members, []string{"alpha:alice", "alpha:charlie"}) {
+			t.Fatalf("untrusted room plan: %s", req.Payload)
+		}
+		if plan.Created {
+			return plugin.WorkerResponse{Protocol: req.Protocol, Success: true, Payload: []byte(`{"created":true}`)}
+		}
+		return plugin.WorkerResponse{Protocol: req.Protocol, Success: true, Payload: []byte(`{"created":false}`)}
+	}}
+	installAccessTestPlugin(t, r, project, rooms, workerRoom)
+	roomRoute, ok := rooms.Route("rooms.player.provision")
+	if !ok || roomRoute.Auth != "user" {
+		t.Fatal("missing player room provision route")
+	}
+	createAccessRule(t, r, project, "alice-room", "user:alpha:alice", rooms, roomRoute, matchID, true)
+	provision := func() error {
+		t.Helper()
+		route, ok := r.MatchHTTPRoute(project, "POST", "/rooms/player/provision")
+		if !ok {
+			t.Fatal("missing room provision HTTP route")
+		}
+		body, _ := json.Marshal(map[string]any{"id": matchID, "members": []string{"alpha:intruder"}})
+		result, err := r.InvokeHTTPRoute(project, route, body, "valid-session")
+		if err == nil && !result.Success {
+			t.Fatalf("worker failed: %+v", result)
+		}
+		return err
+	}
+	if err := provision(); !errors.Is(err, plugin.ErrActorDenied) {
+		t.Fatalf("room created without peer grant: %v", err)
+	}
+	if got, err := storage.State(project, "rooms", matchID); err != nil || got != nil {
+		t.Fatalf("room committed without consent: %+v %v", got, err)
+	}
+	createAccessRule(t, r, project, "charlie-room", "user:alpha:charlie", rooms, roomRoute, matchID, true)
+	if err := provision(); err != nil {
+		t.Fatal(err)
+	}
+	room, err := storage.State(project, "rooms", matchID)
+	if err != nil || room["matchId"] != matchID || !slices.Equal(room["members"].([]any), []any{"alpha:alice", "alpha:charlie"}) {
+		t.Fatalf("invalid room membership: %+v %v", room, err)
+	}
+	if err := provision(); err != nil {
+		t.Fatalf("idempotent room retry: %v", err)
+	}
+	roomAfterRetry, err := storage.State(project, "rooms", matchID)
+	if err != nil || roomAfterRetry["matchId"] != matchID || !slices.Equal(roomAfterRetry["members"].([]any), []any{"alpha:alice", "alpha:charlie"}) {
+		t.Fatalf("retry changed room: %+v %v", roomAfterRetry, err)
+	}
+	if roomCalls < 2 {
+		t.Fatalf("room worker calls: %d", roomCalls)
+	}
+	room["closed"] = true
+	if err := storage.PutState(project, "rooms", matchID, room); err != nil {
+		t.Fatal(err)
+	}
+	if err := provision(); !errors.Is(err, plugin.ErrRoomClosed) {
+		t.Fatalf("closed room reopened: %v", err)
 	}
 }
