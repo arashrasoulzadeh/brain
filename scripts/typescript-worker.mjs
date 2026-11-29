@@ -39,12 +39,13 @@ if (process.env.BRAIN_WORKER_READY === "1") process.stdout.write('{"ready":true}
 
 const input = readline.createInterface({ input: process.stdin, crlfDelay: Infinity });
 for await (const line of input) {
-  if (!line.trim()) continue;
   let request;
   let acceptingObservations = true;
   try {
+    // Limit the original UTF-8 frame before parsing, including whitespace.
+    if (Buffer.byteLength(line, "utf8") > 1_048_576) throw new Error("request too large");
+    if (!line.trim()) continue;
     request = JSON.parse(line);
-    if (JSON.stringify(request).length > 1_048_576) throw new Error("request too large");
     const params = request.params ?? {};
     if (params.pluginId !== descriptor.pluginId || params.version !== descriptor.version || params.projectId !== descriptor.projectId) {
       throw new Error("execution context mismatch");
