@@ -2,7 +2,6 @@ package plugin
 
 import (
 	"bytes"
-	"database/sql"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -216,20 +215,12 @@ func prepareLegacyStorageEffect(storage *SQLiteStorage, request WorkerRequest) (
 	case "rooms":
 		// Freeze the stored bytes. Even a second host process must not be able
 		// to overwrite a closure with a previously planned join or result.
-		var previous string
-		err := storage.db.QueryRow(`SELECT value_json FROM plugin_state WHERE project_id=? AND namespace='rooms' AND state_key=?`, request.ProjectID, key).Scan(&previous)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		state, previous, exists, err := storage.stateSnapshot(request.ProjectID, "rooms", key)
+		if err != nil {
 			return request, nil, err
 		}
-		exists := err == nil
-		var state map[string]any
-		if exists {
-			if err := json.Unmarshal([]byte(previous), &state); err != nil {
-				return request, nil, err
-			}
-			if state == nil {
-				return request, nil, ErrModelSchema
-			}
+		if exists && state == nil {
+			return request, nil, ErrModelSchema
 		}
 		changed := false
 		if request.Operation == "rooms.create" {
@@ -326,7 +317,7 @@ func prepareLegacyStorageEffect(storage *SQLiteStorage, request WorkerRequest) (
 			event = map[string]any{"projectId": request.ProjectID, "name": input["name"], "fields": input["fields"]}
 			payload = event
 		}
-		state, err := storage.State(request.ProjectID, "analytics", "events")
+		state, previous, exists, err := storage.stateSnapshot(request.ProjectID, "analytics", "events")
 		if err != nil {
 			return request, nil, err
 		}
@@ -343,8 +334,15 @@ func prepareLegacyStorageEffect(storage *SQLiteStorage, request WorkerRequest) (
 		}
 		event["occurred_at"] = time.Now().UTC().Format(time.RFC3339Nano)
 		state["events"] = append(events, event)
+		next, err := json.Marshal(state)
+		if err != nil {
+			return request, nil, err
+		}
+		// A second host may have appended an event while the worker was
+		// running. Reject the stale effect; the surrounding transaction
+		// also rolls back its observation enqueue.
 		commit = func(db sqliteExecutor) error {
-			return putSQLiteState(db, request.ProjectID, "analytics", "events", state)
+			return compareAndSwapPluginState(db, request.ProjectID, "analytics", "events", previous, exists, string(next))
 		}
 	case "tables":
 		if request.Operation == "tables.write" {
