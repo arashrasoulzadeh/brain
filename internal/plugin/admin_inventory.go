@@ -165,9 +165,35 @@ func (r *Registry) adminInventory(principal, projectID, pluginID, version, pageI
 	}
 	resources := installation.Resources[page.Inventory.Capability]
 	if !managed {
-		// Preserve the existing fail-closed behavior for unscoped providers.
+		// An explicit policy route opts into authenticated, resource-filtered
+		// enumeration. Keep the compatibility entrypoint and older manifests
+		// fail-closed when exact grants restrict their inventory.
+		if page.Inventory.Operation != "" && principal == "" {
+			return AdminInventoryPage{}, ErrActorDenied
+		}
 		if len(resources) > 0 {
-			return AdminInventoryPage{}, ErrGrantDenied
+			if page.Inventory.Operation == "" {
+				return AdminInventoryPage{}, ErrGrantDenied
+			}
+			scoped, ok := provider.(AdminScopedInventoryProvider)
+			if !ok {
+				return AdminInventoryPage{}, ErrAdminInventoryUnavailable
+			}
+			filter := AdminInventoryFilter{AllowAll: true, Restricted: true}
+			for key, granted := range resources {
+				if granted {
+					filter.GrantKeys = append(filter.GrantKeys, key)
+				}
+			}
+			sort.Strings(filter.GrantKeys)
+			if search != "" {
+				searcher, ok := provider.(AdminSearchInventoryProvider)
+				if !ok {
+					return AdminInventoryPage{}, ErrAdminInventoryUnavailable
+				}
+				return searcher.AdminInventorySearch(projectID, pluginID, page.Inventory.Kind, page.Inventory.Capability, after, search, limit, &filter)
+			}
+			return scoped.AdminInventoryScoped(projectID, pluginID, page.Inventory.Kind, page.Inventory.Capability, after, limit, filter)
 		}
 		if search != "" {
 			searcher, ok := provider.(AdminSearchInventoryProvider)
@@ -220,6 +246,17 @@ func inventoryReadRoute(m Manifest, page AdminPage) (Route, bool) {
 		route, ok := m.Route(action.Operation)
 		if !ok || !action.ReadOnly || route.Capability != page.Inventory.Capability || route.ResourceField != page.Inventory.SelectField || route.Model != nil || route.Call != nil || route.Helper == "host.admin" {
 			continue
+		}
+		if page.Inventory.Operation != "" {
+			required := false
+			for _, field := range action.Fields {
+				if field.Name == page.Inventory.SelectField && field.Required && field.Type == "string" {
+					required = true
+				}
+			}
+			if !required || route.Auth != "operator" {
+				return Route{}, false
+			}
 		}
 		if selected.Operation != "" {
 			return Route{}, false
