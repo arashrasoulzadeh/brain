@@ -464,6 +464,43 @@ func TestPostgresNativeRecords(t *testing.T) {
 	if leases, err := store.ClaimChanges(project.WithCaller(ctx, beta, database.DeliveryPrincipal), 1, time.Minute, allow); err != nil || len(leases) != 0 {
 		t.Fatalf("cross-project delivery: %#v %v", leases, err)
 	}
+	// Use a separate connection pool to model a second delivery host.
+	secondHostPool, err := database.OpenPool(ctx, runtimeURL.String(), config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer secondHostPool.Close()
+	secondHost, err := database.NewStore(secondHostPool, 5*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	lease := firstLease[0]
+	if _, err := secondHost.RenewChangeLease(project.WithCaller(ctx, alpha, actor), lease.Sequence, lease.Token, 2*time.Minute, allow); !errors.Is(err, database.ErrScopeRequired) {
+		t.Fatalf("operator reached lease renewal: %v", err)
+	}
+	if _, err := secondHost.RenewChangeLease(project.WithCaller(ctx, beta, database.DeliveryPrincipal), lease.Sequence, lease.Token, 2*time.Minute, allow); !errors.Is(err, database.ErrDeliveryLease) {
+		t.Fatalf("cross-project lease renewal: %v", err)
+	}
+	deniedRenewal := errors.New("renewal revoked")
+	if _, err := secondHost.RenewChangeLease(deliveryCtx, lease.Sequence, lease.Token, 3*time.Minute, func() error { return deniedRenewal }); !errors.Is(err, deniedRenewal) {
+		t.Fatalf("revoked renewal: %v", err)
+	}
+	var unchanged time.Time
+	if err := admin.QueryRowContext(ctx, "SELECT lease_until FROM "+schemaForDrift+".\"_brain_outbox\" WHERE sequence=$1", lease.Sequence).Scan(&unchanged); err != nil || !unchanged.Equal(lease.LeaseUntil) {
+		t.Fatalf("denied renewal changed lease: %v %v", unchanged, err)
+	}
+	renewed, err := secondHost.RenewChangeLease(deliveryCtx, lease.Sequence, lease.Token, 2*time.Minute, allow)
+	if err != nil || !renewed.After(lease.LeaseUntil) {
+		t.Fatalf("renewal did not extend lease: %v %v", renewed, err)
+	}
+	var attemptsAfterRenewal int
+	if err := admin.QueryRowContext(ctx, "SELECT attempts FROM "+schemaForDrift+".\"_brain_outbox\" WHERE sequence=$1", lease.Sequence).Scan(&attemptsAfterRenewal); err != nil || attemptsAfterRenewal != lease.Attempt {
+		t.Fatalf("renewal consumed an attempt: %d %v", attemptsAfterRenewal, err)
+	}
+	unchanged, err = secondHost.RenewChangeLease(deliveryCtx, lease.Sequence, lease.Token, time.Second, allow)
+	if err != nil || !unchanged.Equal(renewed) {
+		t.Fatalf("renewal shortened lease: %v %v", unchanged, err)
+	}
 	delivered := database.DeliveryOutcome{Status: "delivered"}
 	if err := store.FinishChange(deliveryCtx, secondLease[0].Sequence, secondLease[0].Token, delivered, allow); err != nil {
 		t.Fatalf("finish lease: %v", err)
@@ -475,9 +512,15 @@ func TestPostgresNativeRecords(t *testing.T) {
 	if _, err := admin.ExecContext(ctx, "UPDATE "+outbox+" SET lease_until=pg_catalog.clock_timestamp()-interval '1 second' WHERE sequence=$1", firstLease[0].Sequence); err != nil {
 		t.Fatal(err)
 	}
-	recovered, err := store.ClaimChanges(deliveryCtx, 1, time.Minute, allow)
+	if _, err := secondHost.RenewChangeLease(deliveryCtx, lease.Sequence, lease.Token, time.Minute, allow); !errors.Is(err, database.ErrDeliveryLease) {
+		t.Fatalf("expired lease was revived: %v", err)
+	}
+	recovered, err := secondHost.ClaimChanges(deliveryCtx, 1, time.Minute, allow)
 	if err != nil || len(recovered) != 1 || recovered[0].Sequence != firstLease[0].Sequence || recovered[0].Attempt != 2 || recovered[0].Token == firstLease[0].Token {
 		t.Fatalf("expired lease recovery: %#v %v", recovered, err)
+	}
+	if _, err := store.RenewChangeLease(deliveryCtx, lease.Sequence, lease.Token, time.Minute, allow); !errors.Is(err, database.ErrDeliveryLease) {
+		t.Fatalf("stale worker renewed replacement lease: %v", err)
 	}
 	if err := store.FinishChange(deliveryCtx, firstLease[0].Sequence, firstLease[0].Token, delivered, allow); !errors.Is(err, database.ErrDeliveryLease) {
 		t.Fatalf("stale worker completed a replacement lease: %v", err)
