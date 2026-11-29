@@ -108,6 +108,20 @@ func testDatabasePublishedFunction(t *testing.T, native bool) {
 		if _, err := admin.ExecContext(ctx, "INSERT INTO "+schema+"."+quoted+" (owner,name) VALUES ($1,$2)", projectID+":bob", "fixture"); err != nil {
 			t.Fatal(err)
 		}
+		if native && name == "items" {
+			review, err := database.ReviewSchema(ctx, admin, projectID, name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := database.ApplyMigration(ctx, admin, projectID, database.MigrationDefinition{ID: "items-capture", Version: 2, Table: name, ExpectedFingerprint: review.Fingerprint, Steps: []database.MigrationStep{{Kind: "enable_scoped_capture"}}}, "apply"); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if native {
+		if _, err := admin.ExecContext(ctx, "UPDATE "+schema+`."_brain_outbox_budget" SET enabled=true WHERE singleton`); err != nil {
+			t.Fatal(err)
+		}
 	}
 	runtimeURL, err := url.Parse(dsn)
 	if err != nil || runtimeURL.Host == "" {
@@ -158,6 +172,7 @@ func testDatabasePublishedFunction(t *testing.T, native bool) {
 	}})
 	installAccessTestPlugin(t, r, projectID, functions, &contractWorker{ready: true})
 	principal := "user:" + projectID + ":alice"
+	var ownerReadRevision string
 	for _, scope := range []struct{ operation, actor, table, rule string }{
 		{"database.published.public.list", "public", "public_items", "public-read"},
 		{"database.published.user.list", principal, "items", "owner-read"},
@@ -173,7 +188,10 @@ func testDatabasePublishedFunction(t *testing.T, native bool) {
 		if err := r.GrantResource(projectID, m.ID, m.Version, route.Capability, scope.table); err != nil {
 			t.Fatal(err)
 		}
-		createAccessRule(t, r, projectID, scope.rule, scope.actor, m, route, scope.table, true)
+		revision := createAccessRule(t, r, projectID, scope.rule, scope.actor, m, route, scope.table, true)
+		if scope.rule == "owner-read" {
+			ownerReadRevision = revision
+		}
 	}
 	publish, _ := functions.Route("functions.publish")
 	call, _ := functions.Route("functions.call")
@@ -182,12 +200,32 @@ func testDatabasePublishedFunction(t *testing.T, native bool) {
 	createAccessRule(t, r, projectID, "function-logs", "operator:root", functions, logs, "sample", true)
 	createAccessRule(t, r, projectID, "public-function", "public", functions, call, "sample", true)
 	createAccessRule(t, r, projectID, "owner-function", principal, functions, call, "sample", true)
-	if err := r.Configure(projectID, m.ID, m.Version, map[string]interface{}{"publishedReads": true, "publishedWrites": true, "functionWrites": true}); err != nil {
+	config := map[string]interface{}{"publishedReads": true, "publishedWrites": true, "functionWrites": true}
+	if native {
+		config["publishedSubscriptions"] = true
+		config["observationDelivery"] = true
+		for _, scope := range []struct{ operation, actor, rule string }{
+			{"database.published.user.watch.open", principal, "watch-open"},
+			{"database.published.user.watch.poll", principal, "watch-poll"},
+			{"database.published.user.watch.close", principal, "watch-close"},
+			{"database.changes.list", "host", "watch-capture"},
+		} {
+			route, exists := m.Route(scope.operation)
+			if !exists {
+				t.Fatal("missing route", scope.operation)
+			}
+			if err := r.GrantResource(projectID, m.ID, m.Version, route.Capability, "items"); err != nil {
+				t.Fatal(err)
+			}
+			createAccessRule(t, r, projectID, scope.rule, scope.actor, m, route, "items", true)
+		}
+	}
+	if err := r.Configure(projectID, m.ID, m.Version, config); err != nil {
 		t.Fatal(err)
 	}
 
 	if native {
-		testPublishedDatabaseRuntime(t, ctx, r, projectID, m)
+		testPublishedDatabaseRuntime(t, ctx, r, storage, projectID, m, ownerReadRevision)
 		return
 	}
 

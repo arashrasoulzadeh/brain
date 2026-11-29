@@ -6,9 +6,11 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
 	"crypto/x509/pkix"
+	"encoding/hex"
 	"encoding/json"
 	"math/big"
 	"net"
@@ -18,6 +20,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -89,7 +92,7 @@ func publishedDatabaseLeaf(t *testing.T, a publishedDatabaseCA, server bool, ide
 // The same HTTP handler, scheduler, gRPC leases, OS-isolated function and
 // database plugin runtimes, and PostgreSQL store as the deployed host.
 // Access rules and user session state are seeded by the surrounding fixture.
-func testPublishedDatabaseRuntime(t *testing.T, ctx context.Context, registry *plugin.Registry, projectID string, manifest plugin.Manifest) {
+func testPublishedDatabaseRuntime(t *testing.T, ctx context.Context, registry *plugin.Registry, storage *plugin.SQLiteStorage, projectID string, manifest plugin.Manifest, ownerReadRevision string) {
 	t.Helper()
 	projects := project.NewStore(project.Project{ID: projectID, Active: true})
 	registry.BindProjectResolver(func(id string) (plugin.ProjectSnapshot, error) {
@@ -218,17 +221,16 @@ export default async function handler(input, context) {
 	if _, err := service.PublishFunction(actor, projectID, "sample", "GET"); err != nil {
 		t.Fatal(err)
 	}
-	mux := http.NewServeMux()
-	mux.Handle("/{project_id}/functions/{function_name}", app.PublicFunctionHandler(service))
-	httpServer := httptest.NewServer(mux)
+	serverApp := app.NewServerWithOperatorAdmin(service, &operator.Store{}, func(value string) string { return value })
+	httpServer := httptest.NewServer(serverApp.Handler())
 	defer httpServer.Close()
-	request := func(method, token string, input any, want int) map[string]json.RawMessage {
+	requestAt := func(method, path, token string, input any, want int) map[string]json.RawMessage {
 		t.Helper()
 		var body []byte
 		if input != nil {
 			body, _ = json.Marshal(input)
 		}
-		req, err := http.NewRequestWithContext(ctx, method, httpServer.URL+"/"+projectID+"/functions/sample", bytes.NewReader(body))
+		req, err := http.NewRequestWithContext(ctx, method, httpServer.URL+"/"+projectID+path, bytes.NewReader(body))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -242,7 +244,10 @@ export default async function handler(input, context) {
 		}
 		defer resp.Body.Close()
 		if resp.StatusCode != want {
-			t.Fatalf("published HTTP %s status=%d want=%d", method, resp.StatusCode, want)
+			t.Fatalf("published HTTP %s %s status=%d want=%d", method, path, resp.StatusCode, want)
+		}
+		if strings.Contains(path, "/watch/") && token != "" && resp.Header.Get("Cache-Control") != "no-store" {
+			t.Fatal("watch response must not be cached")
 		}
 		if want != http.StatusOK {
 			return nil
@@ -252,6 +257,28 @@ export default async function handler(input, context) {
 			t.Fatal(err)
 		}
 		return result
+	}
+	request := func(method, token string, input any, want int) map[string]json.RawMessage {
+		t.Helper()
+		return requestAt(method, "/functions/sample", token, input, want)
+	}
+	watchRequest := func(operation, token string, input map[string]string, want int) map[string]json.RawMessage {
+		t.Helper()
+		return requestAt(http.MethodPost, "/database/published/user/watch/"+operation, token, input, want)
+	}
+	opaque := func(result map[string]json.RawMessage, field string) string {
+		t.Helper()
+		var value string
+		if err := json.Unmarshal(result[field], &value); err != nil || len(value) != 32 {
+			t.Fatalf("missing opaque watch %s", field)
+		}
+		return value
+	}
+	drain := func(want int) {
+		t.Helper()
+		if count, err := registry.DrainDatabaseObservations(ctx, projectID, manifest.Version); err != nil || count != want {
+			t.Fatalf("native function watch handoff: count=%d want=%d err=%v", count, want, err)
+		}
 	}
 	assertRows := func(raw json.RawMessage, want int) {
 		t.Helper()
@@ -297,18 +324,58 @@ export default async function handler(input, context) {
 	insert := map[string]any{"operation": "database.records.insert", "payload": map[string]any{"table": "items", "fields": map[string]string{"name": "native"}, "idempotency_key": "native-one"}}
 	request("POST", "", list, 500)
 	assertRows(request("POST", "valid-session", list, 200)["result"], 0)
+	watchRequest("open", "", map[string]string{"table": "items"}, 403)
+	watchRequest("open", "forged", map[string]string{"table": "items"}, 403)
+	opened := watchRequest("open", "valid-session", map[string]string{"table": "items"}, 200)
+	ticket, initial := opaque(opened, "ticket"), opaque(opened, "revision")
+	poll := func(after string, changed bool) string {
+		t.Helper()
+		result := watchRequest("poll", "valid-session", map[string]string{"table": "items", "ticket": ticket, "after": after}, 200)
+		revision := opaque(result, "revision")
+		var actual *bool
+		if json.Unmarshal(result["changed"], &actual) != nil || actual == nil || *actual != changed || (after != revision) != changed {
+			t.Fatal("incorrect native watch revision")
+		}
+		return revision
+	}
+	poll(initial, false)
 	insert["fail"] = true
 	request("POST", "valid-session", insert, 500)
 	delete(insert, "fail")
 	assertRows(request("POST", "valid-session", list, 200)["result"], 0)
+	drain(0)
+	poll(initial, false)
 	first := request("POST", "valid-session", insert, 200)
 	if len(first["database_transaction"]) == 0 {
 		t.Fatal("missing durable write receipt")
 	}
+	drain(1)
+	revision := poll(initial, true)
+	if poll(initial, true) != revision {
+		t.Fatal("native HTTP retry consumed an invalidation")
+	}
+	assertRows(request("POST", "valid-session", list, 200)["result"], 1)
 	request("POST", "valid-session", insert, 200)
+	drain(0)
+	poll(revision, false)
 	assertRows(request("POST", "valid-session", list, 200)["result"], 1)
 	if err := service.UpdateFunctionPermissions(actor, projectID, "sample", nil, true); err != nil {
 		t.Fatal(err)
 	}
 	request("POST", "valid-session", list, 500)
+	pollPayload := map[string]string{"table": "items", "ticket": ticket, "after": revision}
+	digest := sha256.Sum256([]byte("valid-session"))
+	if err := storage.PutState(projectID, "auth.sessions", hex.EncodeToString(digest[:]), map[string]any{"projectId": projectID, "username": "alice", "expiresAt": int64(1)}); err != nil {
+		t.Fatal(err)
+	}
+	watchRequest("poll", "valid-session", pollPayload, 403)
+	seedVerifiedSession(t, storage, projectID)
+	closed := watchRequest("close", "valid-session", map[string]string{"table": "items", "ticket": ticket}, 200)
+	if string(closed["closed"]) != "true" {
+		t.Fatal("watch close did not acknowledge")
+	}
+	watchRequest("poll", "valid-session", pollPayload, 403)
+	newWatch := watchRequest("open", "valid-session", map[string]string{"table": "items"}, 200)
+	revokeAccessRule(t, registry, projectID, "owner-read", ownerReadRevision)
+	watchRequest("poll", "valid-session", map[string]string{"table": "items", "ticket": opaque(newWatch, "ticket"), "after": opaque(newWatch, "revision")}, 403)
 }
