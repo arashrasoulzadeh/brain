@@ -122,10 +122,10 @@ func TestBundledPluginAdminWorkspaceInventory(t *testing.T) {
 				t.Fatal("plugin has no operator workspace")
 			}
 			if name == "database" {
-				// Native PostgreSQL has its own manifest-generated extension
-				// workspace. The legacy database alias remains owned by Tables.
+				// Native PostgreSQL has its own manifest-generated workspace.
+				// The legacy database alias remains owned by Tables.
 				for _, page := range spec.Pages {
-					if page.ID == "records" && page.LegacyRoute == "" && len(page.Actions) > 0 {
+					if page.ID == "records" && page.LegacyRoute == "relational-database" && page.Inventory != nil && len(page.Actions) > 0 {
 						return
 					}
 				}
