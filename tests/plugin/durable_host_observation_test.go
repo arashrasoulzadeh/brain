@@ -62,6 +62,14 @@ func TestDurableHostObservationHandoff(t *testing.T) {
 	publish := func(id string, payload json.RawMessage) error {
 		return r.PublishDurableHostObservation("alpha", publisher.ID, publisher.Version, "changed", id, payload)
 	}
+	for _, ambiguous := range []json.RawMessage{
+		json.RawMessage(`{"table":"other","table":"items"}`),
+		json.RawMessage(`{"table":"other","\u0074able":"items"}`),
+	} {
+		if err := publish(id, ambiguous); !errors.Is(err, plugin.ErrInvalidWorkerRequest) {
+			t.Fatalf("ambiguous handoff payload accepted: %v", err)
+		}
+	}
 	// The second queue insert fails. Both the first insert and the receipt
 	// must roll back, allowing the same stable identity to be retried.
 	if _, err := db.Exec(`CREATE TRIGGER reject_second BEFORE INSERT ON plugin_observation_queue WHEN NEW.target_plugin='sink' BEGIN SELECT RAISE(ABORT,'fixture failure'); END`); err != nil {
