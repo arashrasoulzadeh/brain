@@ -3,6 +3,34 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `71bcceef` — 2026-11-29 15:59:10 +0330 — Merge pull request #92 from arashrasoulzadeh/feat/postgres-observation-handoff-storage
+  Files: 
+- `84cb3263` — 2026-11-29 15:58:54 +0330 — Merge pull request #91 from arashrasoulzadeh/fix/postgres-delivery-lease-renewal
+  Files: 
+- `0d0fcdd1` — 2026-11-29 15:56:00 +0330 — test(database): cover concurrent receipt replay and queue capacity
+  Files: tests/database/observation_handoff_postgres_test.go
+- `c8a1b8e6` — 2026-11-29 15:54:56 +0330 — feat(database): add observation storage to existing project provisioning
+  Files: internal/database/provision.go
+- `a60a951e` — 2026-11-29 15:54:48 +0330 — feat(database): atomically admit project observation handoffs and fanout
+  Files: internal/database/observation_handoff.go
+- `e25d4833` — 2026-11-29 15:54:12 +0330 — feat(database): provision isolated host observation queue tables
+  Files: internal/database/observation_queue_schema.go
+- `ef065c0f` — 2026-11-29 15:53:55 +0330 — test(database): exercise shared handoff in the native PostgreSQL fixture
+  Files: tests/database/scoped_capture_postgres_test.go
+- `fb520350` — 2026-11-29 15:53:48 +0330 — test(database): specify atomic shared observation handoff and project isolation
+  Files: tests/database/observation_handoff_postgres_test.go
+- `a3f36e01` — 2026-11-29 15:50:26 +0330 — test(database): contend for outbox claims from independent host pools
+  Files: tests/database/postgres_test.go
+- `9bb789a4` — 2026-11-29 15:49:39 +0330 — fix(database): fence delivery dispatch with just-in-time lease renewal
+  Files: internal/database/delivery_runner.go
+- `3b762ddc` — 2026-11-29 15:49:27 +0330 — test(database): require just-in-time renewal before delivery dispatch
+  Files: tests/database/delivery_runner_test.go
+- `5af0624c` — 2026-11-29 12:19:03 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
+- `1aecd108` — 2026-11-29 15:45:39 +0330 — feat(database): renew live PostgreSQL delivery leases with fencing
+  Files: internal/database/outbox_renewal.go
+- `1d646d3c` — 2026-11-29 15:45:17 +0330 — test(database): exercise cross-host renewal and expired lease fencing
+  Files: tests/database/postgres_test.go
 - `01d442d8` — 2026-11-29 15:41:26 +0330 — Merge pull request #90 from arashrasoulzadeh/fix/measure-real-postgres-coverage
   Files: 
 - `60ce1aad` — 2026-11-29 15:41:21 +0330 — Merge pull request #89 from arashrasoulzadeh/fix/manifest-worker-raw-frame-bound
@@ -75,31 +103,3 @@ Automatically generated from commits on main.
   Files: internal/synapse/host_calls.go
 - `13e2a480` — 2026-11-29 14:08:56 +0330 — fix(synapse): cap assignment deadlines at worker credential expiry
   Files: internal/synapse/session.go
-- `703e580f` — 2026-11-29 14:08:13 +0330 — test(synapse): fence real mTLS assignments by authenticated certificate expiry
-  Files: tests/synapse/grpc_nested_test.go
-- `5fa8f291` — 2026-11-29 14:08:10 +0330 — test(synapse): allow controlled certificate expiry in TLS fixtures
-  Files: tests/synapse/tls_test.go
-- `c4898e2d` — 2026-11-29 14:07:48 +0330 — test(synapse): require immediate revocation of nested host call contexts
-  Files: tests/synapse/host_calls_test.go
-- `1a17b4ec` — 2026-11-29 14:04:45 +0330 — fix(database): fence expired outbox claims at commit authorization
-  Files: internal/database/outbox.go
-- `aee3f8a6` — 2026-11-29 14:04:29 +0330 — test(database): reject claims expired during commit authorization
-  Files: tests/database/scoped_capture_postgres_test.go
-- `7b1d159c` — 2026-11-29 10:30:49 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `b0dceff0` — 2026-11-29 13:58:02 +0330 — Merge pull request #80 from arashrasoulzadeh/fix/legacy-snapshot-validation
-  Files: 
-- `cbfdfdfd` — 2026-11-29 13:57:57 +0330 — Merge pull request #79 from arashrasoulzadeh/fix/database-lease-expiry-fence
-  Files: 
-- `aebe865c` — 2026-11-29 13:57:29 +0330 — Merge pull request #78 from arashrasoulzadeh/fix/auth-session-cancellation
-  Files: 
-- `3b8cc388` — 2026-11-29 13:57:25 +0330 — Merge pull request #77 from arashrasoulzadeh/test/database-handoff-recovery
-  Files: 
-- `5b58eddc` — 2026-11-29 13:02:27 +0330 — fix(database): validate bounded legacy snapshot objects and replay
-  Files: internal/database/import.go,tests/database/import_test.go tests/database/legacy_snapshot_postgres_test.go,tests/database/postgres_test.go
-- `b2c937f1` — 2026-11-29 12:58:49 +0330 — fix(database): recheck delivery lease at acknowledgment commit
-  Files: internal/database/outbox.go,tests/database/scoped_capture_postgres_test.go
-- `98ee7f9b` — 2026-11-29 12:53:32 +0330 — fix(database): fence expired change leases after authorization
-  Files: internal/database/change_handoff.go,internal/database/change_invalidation.go internal/database/outbox.go,tests/database/scoped_capture_postgres_test.go
-- `4cce5a4c` — 2026-11-29 12:36:01 +0330 — fix(auth): preserve request cancellation across identity resolution
-  Files: internal/admin/functions.go,internal/plugin/user_session.go internal/plugin/websocket_gateway.go
