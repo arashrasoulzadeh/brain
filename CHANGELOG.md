@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `dab98643` — 2026-11-30 01:42:00 +0330 — feat(matchmaking): expose authenticated player-owned ticket routes
+  Files: docs/http-api.md,docs/plugin-guides/matchmaking.md internal/plugin/legacy_storage_adapter.go,internal/plugin/legacy_table_admin.go plugins/matchmaking/index.ts,plugins/matchmaking/plugin.yaml plugins/matchmaking/routes.ts,tests/matchmaking/player-routes.test.ts tests/plugin/matchmaking_player_routes_test.go,todo.md
+- `2f996ccd` — 2026-11-29 22:08:10 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `31fba5ef` — 2026-11-30 01:37:55 +0330 — fix(matchmaking): fence durable ticket transitions against concurrent writers
   Files: docs/plugin-guides/matchmaking.md,internal/plugin/legacy_storage_adapter.go tests/plugin/matchmaking_ticket_fencing_test.go,todo.md
 - `b3e904f4` — 2026-11-29 21:57:56 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: tests/database/delivery_runner_test.go
 - `5af0624c` — 2026-11-29 12:19:03 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
-- `1aecd108` — 2026-11-29 15:45:39 +0330 — feat(database): renew live PostgreSQL delivery leases with fencing
-  Files: internal/database/outbox_renewal.go
-- `1d646d3c` — 2026-11-29 15:45:17 +0330 — test(database): exercise cross-host renewal and expired lease fencing
-  Files: tests/database/postgres_test.go
