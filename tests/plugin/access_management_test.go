@@ -28,13 +28,18 @@ func accessManifest(t *testing.T) plugin.Manifest {
 
 func accessRegistry(t *testing.T, manifests ...plugin.Manifest) (*plugin.Registry, *plugin.SQLiteStorage) {
 	t.Helper()
+	return accessRegistryAtPath(t, filepath.Join(t.TempDir(), "access.sqlite"), manifests...)
+}
+
+func accessRegistryAtPath(t *testing.T, path string, manifests ...plugin.Manifest) (*plugin.Registry, *plugin.SQLiteStorage) {
+	t.Helper()
 	r := plugin.NewRegistry(1)
 	for _, m := range append([]plugin.Manifest{accessManifest(t)}, manifests...) {
 		if err := r.Register(m); err != nil {
 			t.Fatal(err)
 		}
 	}
-	storage, err := plugin.OpenSQLiteStorage(filepath.Join(t.TempDir(), "access.sqlite"))
+	storage, err := plugin.OpenSQLiteStorage(path)
 	if err != nil {
 		t.Fatal(err)
 	}
