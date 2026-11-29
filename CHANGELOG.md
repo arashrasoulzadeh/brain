@@ -3,6 +3,50 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `a3b748ce` — 2026-11-29 16:49:55 +0330 — Merge pull request #93 from arashrasoulzadeh/feat/function-legacy-table-reads-and-relational-admin
+  Files: 
+- `c99af3b6` — 2026-11-29 16:49:32 +0330 — test(admin): update bundled workspace contract for separate relational alias
+  Files: tests/plugin/all_manifests_test.go
+- `4794141b` — 2026-11-29 16:49:21 +0330 — fix(database): apply Go formatting reported by CI
+  Files: internal/database/catalog.go
+- `7a06faab` — 2026-11-29 16:24:30 +0330 — test(database): verify exact native inventory scope without access plugin
+  Files: tests/plugin/database_watch_postgres_test.go
+- `06235414` — 2026-11-29 16:24:11 +0330 — fix(admin): require exact scoped inventory grants in unmanaged operator projects
+  Files: internal/plugin/admin_inventory.go
+- `8232637b` — 2026-11-29 16:23:29 +0330 — feat(admin): keep selected table when switching inventory actions
+  Files: admin-nextjs/app/components/admin-renderer.tsx
+- `a056f0ee` — 2026-11-29 16:23:17 +0330 — feat(admin): share inventory selection and bounded form prefill
+  Files: admin-nextjs/app/lib/admin-registry.ts
+- `918419c7` — 2026-11-29 16:23:03 +0330 — test(admin): cover scoped inventory action selection and resource prefill
+  Files: tests/admin/admin-registry.test.ts
+- `773b6ae1` — 2026-11-29 16:21:43 +0330 — docs(admin): explain explicit inventory policy selection
+  Files: docs/admin-pages/extensions.md
+- `c5414ad1` — 2026-11-29 16:21:32 +0330 — docs(database): describe separate relational workspace and offline schema boundary
+  Files: docs/plugin-guides/database.md
+- `164bd472` — 2026-11-29 16:21:19 +0330 — docs(functions): document legacy and native database reads and pagination
+  Files: docs/functions-runtime.md
+- `8318ead6` — 2026-11-29 16:21:02 +0330 — test(admin): keep legacy and relational sidebar workspaces separate
+  Files: tests/admin/admin-menu.test.ts
+- `509537dc` — 2026-11-29 16:20:51 +0330 — feat(admin): type explicit inventory operation metadata
+  Files: admin-nextjs/app/lib/admin-types.ts
+- `10015a22` — 2026-11-29 16:20:24 +0330 — feat(database): expose relational workspace, selectable inventory and structured schema inspection
+  Files: plugins/database/plugin.yaml
+- `2b46642a` — 2026-11-29 16:20:08 +0330 — test(admin): require distinct relational workspace and reviewed inventory policy
+  Files: tests/plugin/database_broker_test.go
+- `fa9ff9a4` — 2026-11-29 16:18:56 +0330 — feat(admin): provide native PostgreSQL table inventory through existing policy adapter
+  Files: internal/plugin/relational_admin_inventory.go
+- `615d743a` — 2026-11-29 16:18:39 +0330 — feat(database): filter native table inventory before pagination
+  Files: internal/database/catalog.go
+- `aaf111b8` — 2026-11-29 16:18:16 +0330 — feat(admin): support explicit read-only inventory policy route
+  Files: internal/plugin/admin_inventory.go
+- `e4d1098f` — 2026-11-29 16:17:26 +0330 — test(database): specify authorized searchable native table inventory
+  Files: tests/plugin/database_watch_postgres_test.go
+- `14c99071` — 2026-11-29 16:15:09 +0330 — feat(tables): allow scoped paginated operator function reads
+  Files: plugins/tables/plugin.yaml
+- `4de05b0a` — 2026-11-29 16:15:02 +0330 — test(functions): cover bounded legacy table reads and denial boundaries
+  Files: tests/plugin/function_read_bridge_test.go
+- `03dfdbb3` — 2026-11-29 12:39:14 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `71bcceef` — 2026-11-29 15:59:10 +0330 — Merge pull request #92 from arashrasoulzadeh/feat/postgres-observation-handoff-storage
   Files: 
 - `84cb3263` — 2026-11-29 15:58:54 +0330 — Merge pull request #91 from arashrasoulzadeh/fix/postgres-delivery-lease-renewal
@@ -59,47 +103,3 @@ Automatically generated from commits on main.
   Files: plugins/subscriptions/routes.ts
 - `8726432e` — 2026-11-29 15:20:21 +0330 — fix(subscriptions): reject invalid ticket lifetime and stored identity
   Files: plugins/subscriptions/authorization.ts
-- `3ca9ae10` — 2026-11-29 15:20:04 +0330 — test(subscriptions): reject nonfinite and mismatched ticket credentials
-  Files: tests/subscriptions/subscriptions.test.ts
-- `d85319d4` — 2026-11-29 15:19:10 +0330 — fix(observations): bind queued envelopes to persisted row identity
-  Files: internal/plugin/observation_storage.go
-- `f9b485a0` — 2026-11-29 15:18:51 +0330 — test(observations): reject inconsistent durable queue identity and retry state
-  Files: tests/plugin/durable_host_observation_test.go
-- `21a4dd72` — 2026-11-29 15:18:03 +0330 — fix(observations): validate durable handoff fields before canonicalizing
-  Files: internal/plugin/observation_handoff.go
-- `48119ccd` — 2026-11-29 15:18:00 +0330 — fix(observations): reject ambiguous event object fields
-  Files: internal/plugin/observations.go
-- `728c22d9` — 2026-11-29 15:17:37 +0330 — test(observations): reject duplicate keys before durable handoff canonicalization
-  Files: tests/plugin/durable_host_observation_test.go
-- `1272f102` — 2026-11-29 15:17:35 +0330 — test(observations): reject ambiguous duplicate worker event keys
-  Files: tests/plugin/observations_test.go
-- `f5bdf0fb` — 2026-11-29 15:16:09 +0330 — fix(observations): bind source authorization to observer effect commit
-  Files: internal/plugin/registry_workers.go
-- `7035845b` — 2026-11-29 15:16:07 +0330 — fix(observations): bind source authorization to observer effect commit
-  Files: internal/plugin/observation_queue.go
-- `1e5bb4a4` — 2026-11-29 15:16:03 +0330 — fix(observations): bind source authorization to observer effect commit
-  Files: internal/plugin/worker.go
-- `f80456a5` — 2026-11-29 15:15:47 +0330 — test(observations): reject effects after in-flight publisher grant revocation
-  Files: tests/plugin/observation_queue_test.go
-- `b25ec8c3` — 2026-11-29 15:14:29 +0330 — fix(browser): select exact developer guide heading anchor
-  Files: tests/browser/documentation.test.mjs
-- `38e7adbd` — 2026-11-29 11:03:22 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `0b92e3d1` — 2026-11-29 14:31:03 +0330 — Merge pull request #83 from arashrasoulzadeh/fix/atomic-analytics-outbox-conflict
-  Files: 
-- `e1f5cd70` — 2026-11-29 14:30:58 +0330 — Merge pull request #82 from arashrasoulzadeh/fix/synapse-credential-lease-bound-host-calls
-  Files: 
-- `c9ef242c` — 2026-11-29 14:30:53 +0330 — Merge pull request #81 from arashrasoulzadeh/fix/critical-outbox-claim-fencing
-  Files: 
-- `f97e8270` — 2026-11-29 14:13:21 +0330 — fix(analytics): fence cross-host stale effects in atomic outbox transaction
-  Files: internal/plugin/legacy_storage_adapter.go
-- `16965435` — 2026-11-29 14:13:19 +0330 — refactor(storage): share exact persisted state snapshot for fenced updates
-  Files: internal/plugin/sqlite_storage.go
-- `94c4a860` — 2026-11-29 14:12:44 +0330 — test(analytics): reproduce stale cross-host effect and outbox conflict
-  Files: tests/plugin/observation_queue_test.go
-- `44f6b237` — 2026-11-29 14:09:00 +0330 — fix(synapse): bind mTLS credential lifetime to dispatched work
-  Files: internal/synapse/grpc_server.go
-- `9480e7d8` — 2026-11-29 14:08:58 +0330 — fix(synapse): revoke nested call contexts when leases terminate
-  Files: internal/synapse/host_calls.go
-- `13e2a480` — 2026-11-29 14:08:56 +0330 — fix(synapse): cap assignment deadlines at worker credential expiry
-  Files: internal/synapse/session.go
