@@ -213,6 +213,7 @@ func prepareLegacyStorageEffect(storage *SQLiteStorage, request WorkerRequest) (
 		if err != nil {
 			return request, nil, err
 		}
+		var deadline int64
 		if exists {
 			if player && (state == nil || state["playerId"] != owner) {
 				return request, nil, ErrStoredResourceMissing
@@ -224,6 +225,16 @@ func prepareLegacyStorageEffect(storage *SQLiteStorage, request WorkerRequest) (
 			case "queued", "assigned", "cancelled":
 			default:
 				return request, nil, ErrModelSchema
+			}
+			if state["playerId"] != nil {
+				deadline, err = storedMatchmakingDeadline(state)
+				if err != nil {
+					return request, nil, err
+				}
+				state["expiresAt"] = deadline
+				if state["status"] == "queued" && time.Now().UnixMilli() >= deadline {
+					state["status"] = "expired"
+				}
 			}
 		}
 		if request.Operation == "matchmaking.queue" || request.Operation == "matchmaking.player.queue" {
@@ -237,7 +248,13 @@ func prepareLegacyStorageEffect(storage *SQLiteStorage, request WorkerRequest) (
 					return request, nil, ErrInvalidWorkerRequest
 				}
 				state["playerId"], state["scope"] = owner, scope
-				state["createdAt"], state["pluginVersion"] = time.Now().UnixMilli(), request.Version
+				ttl, err := matchmakingTicketTTL(request)
+				if err != nil {
+					return request, nil, err
+				}
+				createdAt := time.Now().UnixMilli()
+				deadline = createdAt + ttl.Milliseconds()
+				state["createdAt"], state["pluginVersion"], state["expiresAt"] = createdAt, request.Version, deadline
 			}
 		}
 		if state == nil {
@@ -259,6 +276,13 @@ func prepareLegacyStorageEffect(storage *SQLiteStorage, request WorkerRequest) (
 				return request, nil, err
 			}
 			commit = func(db sqliteExecutor) error {
+				now := time.Now().UnixMilli()
+				if deadline != 0 && now >= deadline {
+					return ErrModelConflict
+				}
+				if request.Operation == "matchmaking.player.queue" {
+					return insertActiveMatchmakingTicket(db, request.ProjectID, key, owner, string(next), now)
+				}
 				return compareAndSwapPluginState(db, request.ProjectID, "matchmaking", key, previous, exists, string(next))
 			}
 		}

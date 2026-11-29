@@ -42,6 +42,8 @@ func TestPlayerMatchmakingHTTPRequiresOwnedDurableTicket(t *testing.T) {
 		return plugin.WorkerResponse{Protocol: req.Protocol, Success: true, Payload: []byte(`{"userId":"alpha:` + user + `"}`)}
 	}}
 	calls := 0
+	lastStatus := ""
+	compete := false
 	worker := &storageCommitWorker{handle: func(req plugin.WorkerRequest) plugin.WorkerResponse {
 		calls++
 		var payload struct {
@@ -56,14 +58,24 @@ func TestPlayerMatchmakingHTTPRequiresOwnedDurableTicket(t *testing.T) {
 		if err := json.Unmarshal(req.Payload, &payload); err != nil {
 			t.Fatal(err)
 		}
-		if req.HostContext == nil || payload.ID != "ticket-1" || payload.Ticket.ID != payload.ID ||
+		if req.HostContext == nil || payload.ID == "" || payload.Ticket.ID != payload.ID ||
 			payload.Ticket.PlayerID != req.HostContext.Auth.Caller.ID || payload.Ticket.Scope != "casual" {
 			t.Fatalf("worker received untrusted ticket: %s", req.Payload)
+		}
+		lastStatus = payload.Ticket.Status
+		if compete {
+			// Simulate a competing host writing another ticket after planning.
+			if err := storage.PutState(project, "matchmaking", "competing", map[string]any{"id": "competing", "playerId": "alpha:alice", "scope": "casual", "status": "queued", "createdAt": time.Now().UnixMilli(), "expiresAt": time.Now().Add(time.Minute).UnixMilli()}); err != nil {
+				t.Fatal(err)
+			}
 		}
 		return plugin.WorkerResponse{Protocol: req.Protocol, Success: true}
 	}}
 	installAccessTestPlugin(t, r, project, auth, authWorker)
 	installAccessTestPlugin(t, r, project, matchmaking, worker)
+	if err := r.Configure(project, matchmaking.ID, matchmaking.Version, map[string]any{"ticketTtlSeconds": 120}); err != nil {
+		t.Fatal(err)
+	}
 	installAccessTestPlugin(t, r, project, accessManifest(t), &contractWorker{ready: true})
 	identity, _ := auth.Route("auth.identity")
 	createAccessRule(t, r, project, "auth-host", "host", auth, identity, "", true)
@@ -128,8 +140,50 @@ func TestPlayerMatchmakingHTTPRequiresOwnedDurableTicket(t *testing.T) {
 	if err := invoke("status", "alice-token", ticket); !errors.Is(err, plugin.ErrActorDenied) {
 		t.Fatalf("revoked status grant: %v", err)
 	}
+	if state["expiresAt"] == nil || state["expiresAt"].(float64)-state["createdAt"].(float64) != 120000 {
+		t.Fatalf("configured ticket lifetime not applied: %+v", state)
+	}
 	if calls != 3 {
 		t.Fatalf("invalid requests reached worker: %d calls", calls)
+	}
+	// An existing expired ticket (including a pre-upgrade record) must not
+	// prevent requeue or be assignable/cancellable.
+	for _, id := range []string{"expired-ticket", "ticket-2", "ticket-3"} {
+		for _, action := range []string{"queue", "status", "cancel"} {
+			route, _ := matchmaking.Route("matchmaking.player." + action)
+			createAccessRule(t, r, project, id+"-"+action, "user:alpha:alice", matchmaking, route, id, true)
+		}
+	}
+	if err := storage.PutState(project, "matchmaking", "expired-ticket", map[string]any{"id": "expired-ticket", "playerId": "alpha:alice", "scope": "casual", "status": "queued", "createdAt": time.Now().Add(-time.Hour).UnixMilli()}); err != nil {
+		t.Fatal(err)
+	}
+	if err := invoke("status", "alice-token", `{"id":"expired-ticket"}`); err != nil || lastStatus != "expired" {
+		t.Fatalf("expired status: %s %v", lastStatus, err)
+	}
+	if err := invoke("cancel", "alice-token", `{"id":"expired-ticket"}`); !errors.Is(err, plugin.ErrModelConflict) {
+		t.Fatalf("expired cancellation: %v", err)
+	}
+	assignRoute, _ := matchmaking.Route("matchmaking.assign")
+	createAccessRule(t, r, project, "operator-expired-assign", "operator:root", matchmaking, assignRoute, "expired-ticket", true)
+	if _, err := r.InvokeAsOperator(plugin.WorkerRequest{Protocol: 1, ProjectID: project, PluginID: matchmaking.ID, Version: matchmaking.Version, Operation: "matchmaking.assign", Payload: []byte(`{"id":"expired-ticket"}`)}, "root"); !errors.Is(err, plugin.ErrModelConflict) {
+		t.Fatalf("expired assignment: %v", err)
+	}
+	compete = true
+	if err := invoke("queue", "alice-token", `{"id":"ticket-2","scope":"casual"}`); !errors.Is(err, plugin.ErrModelConflict) {
+		t.Fatalf("competing active ticket accepted: %v", err)
+	}
+	compete = false
+	if got, err := storage.State(project, "matchmaking", "ticket-2"); err != nil || got != nil {
+		t.Fatalf("conflicting ticket committed: %+v %v", got, err)
+	}
+	if err := invoke("queue", "alice-token", `{"id":"ticket-3","scope":"casual"}`); !errors.Is(err, plugin.ErrModelConflict) {
+		t.Fatalf("second active ticket accepted: %v", err)
+	}
+	if err := storage.PutState(project, "matchmaking", "competing", map[string]any{"id": "competing", "playerId": "alpha:alice", "scope": "casual", "status": "queued", "createdAt": time.Now().Add(-time.Hour).UnixMilli(), "expiresAt": time.Now().Add(-time.Minute).UnixMilli()}); err != nil {
+		t.Fatal(err)
+	}
+	if err := invoke("queue", "alice-token", `{"id":"ticket-3","scope":"casual"}`); err != nil {
+		t.Fatalf("requeue after expiry: %v", err)
 	}
 	assign, ok := r.MatchHTTPRoute(project, "POST", "/matchmaking/assign")
 	if !ok || assign.Auth != "operator" {

@@ -69,13 +69,21 @@ func TestLegacyStorageLifecycleAndInvalidInputs(t *testing.T) {
 	}
 	for _, tc := range []struct{ id, operation, payload string }{
 		{"files", "upload", `{"key":"one","data":"content"}`}, {"files", "publish", `{"key":"one"}`}, {"files", "download", `{"key":"one","data":"forged"}`},
-		{"matchmaking", "queue", `{"id":"ticket"}`}, {"matchmaking", "cancel", `{"id":"ticket"}`}, {"matchmaking", "assign", `{"id":"ticket"}`}, {"matchmaking", "status", `{"id":"ticket"}`},
+		{"matchmaking", "queue", `{"id":"cancel-ticket"}`}, {"matchmaking", "cancel", `{"id":"cancel-ticket"}`}, {"matchmaking", "queue", `{"id":"ticket"}`}, {"matchmaking", "assign", `{"id":"ticket"}`}, {"matchmaking", "status", `{"id":"ticket"}`},
 		{"rooms", "create", `{"id":"room"}`}, {"rooms", "join", `{"id":"room","member":"player"}`}, {"rooms", "reconnect", `{"id":"room","member":"player"}`}, {"rooms", "result", `{"id":"room","result":{"winner":"player"}}`},
 		{"analytics", "capture", `{"name":"example","fields":{"score":1}}`},
 	} {
 		if _, err := invoke(tc.id, tc.operation, tc.payload); err != nil {
 			t.Fatalf("%s.%s: %v", tc.id, tc.operation, err)
 		}
+	}
+	for _, operation := range []string{"cancel", "assign", "queue"} {
+		if _, err := invoke("matchmaking", operation, `{"id":"ticket"}`); !errors.Is(err, plugin.ErrModelConflict) {
+			t.Fatalf("terminal ticket %s: %v", operation, err)
+		}
+	}
+	if _, err := invoke("matchmaking", "assign", `{"id":"cancel-ticket"}`); !errors.Is(err, plugin.ErrModelConflict) {
+		t.Fatalf("cancelled ticket assigned: %v", err)
 	}
 	if _, err := invoke("rooms", "join", `{"id":"room","member":" "}`); !errors.Is(err, plugin.ErrInvalidWorkerRequest) {
 		t.Fatalf("empty member: %v", err)

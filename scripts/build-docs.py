@@ -14,8 +14,8 @@ GITHUB = "https://github.com/arashrasoulzadeh/brain/blob/main/"
 LINK = re.compile(r"(\]\()([^\s)]+)(\))")
 FENCE = re.compile(r"^\s*(```+|~~~+)")
 DOC_PREFIXES = (".agents/", "docs/", "implementation/", "plugins/", "clients/", "protocol/", "tests/")
-ROOT_DOCS = {"README.md", "CHANGELOG.md", "plan.md", "phases.md", "roadmap.md",
-             "roadmap_backend.md", "roadmap_admin.md", "roadmap_client.md", "AGENTS.md", "CLAUDE.md"}
+ROOT_DOCS = {"README.md", "CHANGELOG.md", "plan.md", "phases.md", "todo.md",
+              "AGENTS.md", "CLAUDE.md"}
 
 
 def source_map(root):
@@ -137,7 +137,7 @@ def generate(root, output, contract):
                    "- **Operations**\n\n    Deploy, recover and administer installations.\n\n"
                    "    [Runbooks](deployment-runbook.md) · [Admin pages](admin-pages/README.md)\n\n"
                    "- **Quality and roadmap**\n\n    Understand coverage, release checks and planned work.\n\n"
-                   "    [Testing](tests/README.md) · [Roadmap](roadmap.md)\n\n"
+                   "    [Testing](tests/README.md) · [TODO](todo.md)\n\n"
                    "</div>\n\n[Changelog](CHANGELOG.md) · [Repository overview](repository.md)\n")
     shutil.copytree(root / "docs" / "assets", output / "assets", dirs_exist_ok=True)
     from documentation_inventory import audit

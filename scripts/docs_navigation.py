@@ -12,15 +12,14 @@ GROUPS = (
     ("Architecture", ("plugin-communication.md", "plugin-auth-context.md",
                       "declarative-runtime.md", "unified-execution-architecture.md",
                       "database-redesign.md", "refactoring.md", "plan.md", "implementation/")),
-    ("Project", ("repository.md", "quality.md", "roadmap.md", "roadmap_backend.md",
-                 "roadmap_admin.md", "roadmap_client.md", "phases.md",
+    ("Project", ("repository.md", "quality.md", "todo.md", "phases.md",
                  "phase-options.md", "CHANGELOG.md", "tests/", "AGENTS.md", "CLAUDE.md", ".agents/")),
 )
 LABELS = {
     "developers.md": "Developer guide", "admins.md": "Administrator guide",
     "admin-pages/README.md": "Admin page contracts", "plugin-guides/index.md": "Plugin guides",
     "reference/plugins/index.md": "Generated plugin reference",
-    "reference/coverage.md": "Documentation inventory", "repository.md": "Repository overview",
+    "reference/coverage.md": "Documentation inventory", "repository.md": "Repository overview", "todo.md": "TODO",
     "http-api.md": "HTTP API", "sdk-reference.md": "SDK reference",
     "clients/android/README.md": "Android client", "CHANGELOG.md": "Changelog",
 }

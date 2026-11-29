@@ -45,10 +45,11 @@ func TestLegacyStorageReadWriteContracts(t *testing.T) {
 			t.Fatalf("%s: %v", op, result)
 		}
 	}
-	plan("matchmaking", "matchmaking.queue", `{"id":"ticket"}`, true)
 	for _, tc := range []struct{ op, status string }{{"matchmaking.assign", "assigned"}, {"matchmaking.cancel", "cancelled"}} {
-		plan("matchmaking", tc.op, `{"id":"ticket","ticket":{"status":"forged"}}`, true)
-		result := plan("matchmaking", "matchmaking.status", `{"id":"ticket"}`, false)
+		id := "ticket-" + tc.status
+		plan("matchmaking", "matchmaking.queue", `{"id":"`+id+`"}`, true)
+		plan("matchmaking", tc.op, `{"id":"`+id+`","ticket":{"status":"forged"}}`, true)
+		result := plan("matchmaking", "matchmaking.status", `{"id":"`+id+`"}`, false)
 		if result["ticket"].(map[string]any)["status"] != tc.status {
 			t.Fatalf("ticket status: %v", result)
 		}

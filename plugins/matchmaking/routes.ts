@@ -60,10 +60,11 @@ function playerTicket(context: PluginContext, input: unknown, action: "queue" | 
       !caller || caller.kind !== "user" || !caller.authenticated ||
       !caller.id.startsWith(context.project.id + ":") || !context.auth?.can(operation, id))
     throw new Error("player authorization required");
-  const ticket = payload.ticket as { id?: unknown; playerId?: unknown; scope?: unknown; status?: unknown } | undefined;
+  const ticket = payload.ticket as { id?: unknown; playerId?: unknown; scope?: unknown; status?: unknown; expiresAt?: unknown } | undefined;
   if (!ticket || ticket.id !== id || ticket.playerId !== caller.id ||
       typeof ticket.scope !== "string" || ticket.scope.length > 128 ||
-      (ticket.status !== "queued" && ticket.status !== "assigned" && ticket.status !== "cancelled") ||
+      typeof ticket.expiresAt !== "number" || !Number.isSafeInteger(ticket.expiresAt) || ticket.expiresAt <= 0 ||
+      (ticket.status !== "queued" && ticket.status !== "assigned" && ticket.status !== "cancelled" && ticket.status !== "expired") ||
       (action === "queue" && ticket.status !== "queued") ||
       (action === "cancel" && ticket.status !== "cancelled"))
     throw new Error("host owned ticket required");
@@ -72,5 +73,5 @@ function playerTicket(context: PluginContext, input: unknown, action: "queue" | 
     const event = action === "queue" ? "queued" : "cancelled";
     context.plugins.observe.fire(event, { status: event });
   }
-  return { id, scope: ticket.scope, status: ticket.status };
+  return { id, scope: ticket.scope, status: ticket.status, expiresAt: ticket.expiresAt };
 }

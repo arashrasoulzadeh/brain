@@ -1,6 +1,9 @@
 package plugin
 
-import "encoding/json"
+import (
+	"encoding/json"
+	"time"
+)
 
 // Keep legacy storage knowledge in the compatibility adapter. The admin
 // registry and frontend never branch on product plugin names.
@@ -27,8 +30,8 @@ func (p legacyStoragePlanner) adminInventory(projectID, pluginID, kind, capabili
 		query, key = `SELECT state_key, CASE WHEN json_extract(value_json,'$.closed')=1 THEN 'closed' ELSE 'open' END, COALESCE(json_array_length(value_json,'$.members'),0) FROM plugin_state WHERE project_id=? AND namespace=? AND state_key>?`, "state_key"
 		args = []any{projectID, pluginID, after}
 	case pluginID == "matchmaking" && kind == "state_keys" && capability == "matchmaking.status":
-		query, key = `SELECT state_key, COALESCE(json_extract(value_json,'$.status'),'unknown') FROM plugin_state WHERE project_id=? AND namespace=? AND state_key>?`, "state_key"
-		args = []any{projectID, pluginID, after}
+		query, key = `SELECT state_key, CASE WHEN json_extract(value_json,'$.status')='queued' AND json_extract(value_json,'$.playerId') IS NOT NULL AND ` + matchmakingDeadlineSQL + `<=? THEN 'expired' ELSE COALESCE(json_extract(value_json,'$.status'),'unknown') END FROM plugin_state WHERE project_id=? AND namespace=? AND state_key>?`, "state_key"
+		args = []any{time.Now().UnixMilli(), projectID, pluginID, after}
 	case pluginID == "arena" && kind == "state_keys" && capability == "arena.snapshot":
 		query, key = `SELECT state_key, COALESCE(json_extract(value_json,'$.state'),'unknown'), COALESCE(json_array_length(value_json,'$.players'),0) FROM plugin_state WHERE project_id=? AND namespace=? AND state_key>?`, "state_key"
 		args = []any{projectID, pluginID, after}

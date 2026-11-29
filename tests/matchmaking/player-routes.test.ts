@@ -18,10 +18,10 @@ test("player ticket routes require the admitted user, exact grant and durable ow
   const events: ObservationIntent[] = [];
   const input = {
     id: "ticket-1",
-    ticket: { id: "ticket-1", playerId: "alpha:alice", scope: "casual", status: "queued", createdAt: 1000, pluginVersion: "0.1.0", private: "not exposed" },
+    ticket: { id: "ticket-1", playerId: "alpha:alice", scope: "casual", status: "queued", createdAt: 1000, expiresAt: 61000, pluginVersion: "0.1.0", private: "not exposed" },
   };
   const ctx = context("matchmaking.player.queue", events);
-  const view = { id: "ticket-1", scope: "casual", status: "queued" };
+  const view = { id: "ticket-1", scope: "casual", status: "queued", expiresAt: 61000 };
   deepEqual(playerQueue(ctx, input), view);
   throws(() => playerQueue(ctx, { id: input.id }), /owned ticket/);
   throws(() => playerQueue(ctx, { ...input, projectId: "beta" }), /project context mismatch/);
@@ -34,6 +34,8 @@ test("player ticket routes require the admitted user, exact grant and durable ow
   const status = context("matchmaking.player.status", events);
   deepEqual(playerStatus(status, input), view);
   throws(() => playerStatus(status, { ...input, ticket: { id: input.id, status: "queued" } }), /owned ticket/);
+  deepEqual(playerStatus(status, { ...input, ticket: { ...input.ticket, status: "expired" } }), { ...view, status: "expired" });
+  throws(() => playerQueue(ctx, { ...input, ticket: { ...input.ticket, expiresAt: 0 } }), /owned ticket/);
   deepEqual(playerStatus(status, { ...input, ticket: { ...input.ticket, status: "assigned" } }), { ...view, status: "assigned" });
   deepEqual(playerCancel(context("matchmaking.player.cancel", events), { ...input, ticket: { ...input.ticket, status: "cancelled" } }), { ...view, status: "cancelled" });
   throws(() => playerCancel(ctx, input), /player authorization/);

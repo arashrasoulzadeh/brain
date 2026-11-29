@@ -18,11 +18,13 @@ class NavigationTest(unittest.TestCase):
     def test_every_document_is_in_navigation_once(self):
         paths = ["index.md", "developers.md", "admins.md", "admin-pages/README.md",
                  "reference/plugins/index.md", "reference/plugins/plugins-auth.md",
-                 "implementation/dynamic-runtime.md", "roadmap.md", "future.md"]
+                 "implementation/dynamic-runtime.md", "todo.md", "future.md"]
         nav = grouped_nav(reversed(paths))
         self.assertEqual(nav[0], {"Home": "index.md"})
         self.assertCountEqual(list(flatten(nav)), paths)
         self.assertEqual(nav, grouped_nav(paths))
+        project = next(item['Project'] for item in nav if 'Project' in item)
+        self.assertIn({'TODO': 'todo.md'}, project)
         operate = next(item['Operate'] for item in nav if 'Operate' in item)
         self.assertIn({'Admin pages': [{'Admin page contracts': 'admin-pages/README.md'}]}, operate)
 

@@ -14,7 +14,7 @@ Use a verified project-user bearer token, not an operator credential. All paths 
 - `/{project}/matchmaking/player/status`: `{"id":"ticket-1"}`.
 - `/{project}/matchmaking/player/cancel`: `{"id":"ticket-1"}`.
 
-Use an unpredictable unique ticket ID (for example a UUID) and retain it across retries. The response is the ticket's ID, scope and status. Ownership is derived from the session by the host; other players' tickets and legacy operator-created tickets cannot be read or changed through these routes. The host ignores client-supplied ticket snapshots and rejects mismatched player IDs. A duplicate request conflicts; use status to recover the result. Scope is recorded for future pairing; automatic assignment, active-ticket quotas, expiry and room creation are not enabled by these routes.
+Use an unpredictable unique ticket ID (for example a UUID) and retain it across retries. The response is the ticket's ID, scope, status and expiry (`expiresAt`, Unix milliseconds). A queued ticket becomes effectively `expired` at its deadline; status and operator inventory report that value without rewriting the stored snapshot. Expired tickets cannot be assigned or cancelled, even if a worker planned the mutation before expiry. Ownership is derived from the session by the host; other players' tickets and legacy operator-created tickets cannot be read or changed through these routes. The host ignores client-supplied ticket snapshots and rejects mismatched player IDs. A duplicate request conflicts; use status to recover the result. Only one unexpired queued ticket per player per project is permitted, regardless of scope or plugin version. A fresh ID can be queued after cancellation, assignment or expiry. Duplicate active-ticket checks and insertion share a single SQLite write statement, including across hosts. Player ticket lifetime uses the trusted installation `ticketTtlSeconds` setting (1–3600 seconds, default 60); older player tickets without `expiresAt` use their original creation time plus 60 seconds. Operator-created unowned tickets keep their original behavior. Automatic assignment, room creation, retention and broader queue quotas are still separate work.
 
 ## Administrator
 
@@ -30,4 +30,4 @@ Payload snippets are arguments to the declared operation, not standalone HTTP ro
 
 This is a basic ticket state adapter, not a distributed matchmaking scheduler or automatic room allocation service.
 
-The authorized ticket inventory now shows each stored ticket status without needing to open every ticket. The list does not claim to report live queue depth, expiry or automatic assignment.
+The authorized ticket inventory shows effective ticket status, including expired player tickets. The list does not claim to report live queue depth or automatic assignment.
