@@ -15,14 +15,15 @@ import (
 )
 
 func TestGRPCNestedReadOnSameTwoSlotNeuron(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	a := ca(t)
 	serverTLS, err := synapse.ServerTLS(leaf(t, a, true), a.pool)
 	if err != nil {
 		t.Fatal(err)
 	}
-	clientTLS, err := synapse.ClientTLS(leaf(t, a, false, "spiffe://brain/neurons/worker"), a.pool, "brain.test")
+	clientCert := leafExpiringAt(t, a, false, time.Now().Add(30*time.Second), "spiffe://brain/neurons/worker")
+	clientTLS, err := synapse.ClientTLS(clientCert, a.pool, "brain.test")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -69,6 +70,9 @@ func TestGRPCNestedReadOnSameTwoSlotNeuron(t *testing.T) {
 	go server.Serve(listener)
 	defer server.Stop()
 	parentRuntime := wireRuntime(func(ctx context.Context, req execution.Request, _ []execution.BundleFile) (execution.Result, error) {
+		if req.ID == "root" && !req.Deadline.Equal(clientCert.Leaf.NotAfter) {
+			t.Errorf("assignment exceeds worker credential lifetime: %s vs %s", req.Deadline, clientCert.Leaf.NotAfter)
+		}
 		if req.ID == "published-database" {
 			output, err := execution.CallHost(ctx, "database.records.list", json.RawMessage(`{"table":"test"}`))
 			return execution.Result{Status: execution.Succeeded, Output: output}, err
@@ -113,8 +117,12 @@ func TestGRPCNestedReadOnSameTwoSlotNeuron(t *testing.T) {
 	root := req("root")
 	root.Artifact, root.Runtime = parentArtifact, rt
 	root.Auth.OriginalCaller, root.Auth.Caller, root.Auth.Capability, root.Auth.Resource = "operator:root", "operator:root", "functions.invoke", "sample"
-	root.Deadline = time.Now().Add(10 * time.Second)
+	root.Deadline = time.Now().Add(45 * time.Second)
 	host := execution.WithHostHandler(ctx, func(ctx context.Context, operation string, input json.RawMessage) (json.RawMessage, error) {
+		deadline, ok := ctx.Deadline()
+		if !ok || !deadline.Equal(clientCert.Leaf.NotAfter) {
+			t.Errorf("nested host call exceeds worker credential lifetime: %s vs %s", deadline, clientCert.Leaf.NotAfter)
+		}
 		parent, ok := execution.ParentFromContext(ctx)
 		if !ok || parent != execution.ScopeOf(root) || operation != "read" {
 			return nil, execution.ErrHostCallDenied
