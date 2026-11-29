@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 )
@@ -13,7 +14,7 @@ func (r *Registry) InvokeWithUserSession(request WorkerRequest, token string) (W
 	if ValidateWorkerRequest(request, r.HostAPI) != nil {
 		return WorkerResponse{}, ErrActorDenied
 	}
-	actor, err := r.ResolveUserSession(request.ProjectID, token)
+	actor, err := r.ResolveUserSessionContext(request.executionContext(), request.ProjectID, token)
 	if err != nil {
 		return WorkerResponse{}, err
 	}
@@ -38,6 +39,15 @@ func (r *Registry) InvokeWithUserSession(request WorkerRequest, token string) (W
 // ResolveUserSession is for trusted adapters of existing host operations.
 // It never exposes a token to the operation being authorized.
 func (r *Registry) ResolveUserSession(projectID, token string) (InvocationActor, error) {
+	return r.ResolveUserSessionContext(context.Background(), projectID, token)
+}
+
+// ResolveUserSessionContext keeps authentication inside the originating
+// request's cancellation and deadline boundary, including scheduled workers.
+func (r *Registry) ResolveUserSessionContext(ctx context.Context, projectID, token string) (InvocationActor, error) {
+	if err := ctx.Err(); err != nil {
+		return InvocationActor{}, err
+	}
 	if !isValidProjectID(projectID) || token == "" || len(token) > 1024 {
 		return InvocationActor{}, ErrActorDenied
 	}
@@ -46,8 +56,11 @@ func (r *Registry) ResolveUserSession(projectID, token string) (InvocationActor,
 		return InvocationActor{}, err
 	}
 	payload, _ := json.Marshal(map[string]string{"token": token})
-	authRequest := WorkerRequest{Protocol: r.HostAPI, ProjectID: projectID, PluginID: "auth", Version: version, Operation: "auth.identity", Payload: payload, accessPrincipal: "host", requireAccessPolicy: true}
+	authRequest := WorkerRequest{Protocol: r.HostAPI, ProjectID: projectID, PluginID: "auth", Version: version, Operation: "auth.identity", Payload: payload, accessPrincipal: "host", requireAccessPolicy: true, callContext: ctx}
 	identity, err := r.invokeOnce(authRequest, false)
+	if err := ctx.Err(); err != nil {
+		return InvocationActor{}, err
+	}
 	if err != nil || !identity.Success || identity.ErrorCode != "" || len(identity.Observations) != 0 {
 		return InvocationActor{}, ErrActorDenied
 	}
