@@ -194,11 +194,11 @@ export function playerInput(context: PluginContext, input: unknown) {
 export function snapshot(context: PluginContext, input: unknown) {
   const payload = requireProjectInput(context, input);
   const arena = routeArena(context, payload);
-  const restored = payload._brainArena as { result?: { winnerIds: string[]; completedAt: string }; interruption?: { reason: string; interruptedAt: string } } | undefined;
+  const restored = payload._brainArena as { result?: { winnerIds: string[]; completedAt: string; draw?: true }; interruption?: { reason: string; interruptedAt: string } } | undefined;
   const summary = arenaSnapshot(arena);
   if (summary.state === "finished" && restored?.result) {
-    const { winnerIds, completedAt } = restored.result;
-    const match = { resultId: `${arena.projectId}:${arena.roomId}-${Date.parse(completedAt)}`, projectId: arena.projectId, roomId: arena.roomId, winnerIds, completedAt };
+    const { winnerIds, completedAt, draw } = restored.result;
+    const match = { resultId: `${arena.projectId}:${arena.roomId}-${Date.parse(completedAt)}`, projectId: arena.projectId, roomId: arena.roomId, winnerIds, completedAt, ...(draw === true ? { draw } : {}) };
     validateMatchResult(match);
     return { ...summary, result: match };
   }
@@ -297,19 +297,20 @@ export function playerSnapshot(context: PluginContext, input: unknown) {
       caller.kind !== "user" || !caller.id.startsWith(context.project.id + ":") ||
       !context.auth?.can("arena.snapshot", roomId))
     throw new Error("player arena authorization required");
-  const stored = payload._brainArena as { matchId?: unknown; sequences?: Record<string, number>; result?: { winnerIds: string[]; completedAt: string } } | undefined;
+  const stored = payload._brainArena as { matchId?: unknown; sequences?: Record<string, number>; result?: { winnerIds: string[]; completedAt: string; draw?: true } } | undefined;
   if (!stored || stored.matchId !== roomId) throw new Error("host matched arena snapshot required");
   const arena = routeArena(context, payload);
   if (!arena.players.includes(caller.id)) throw new Error("arena membership required");
   const view = { ...arenaSnapshot(arena), lastSequence: stored.sequences?.[caller.id] ?? 0 };
   if (view.state === "finished") {
     const finished = stored.result;
-    if (!finished || !Array.isArray(finished.winnerIds) || !finished.winnerIds.length ||
+    if (!finished || !Array.isArray(finished.winnerIds) ||
+        (finished.winnerIds.length === 0 ? finished.draw !== true : finished.draw !== undefined) ||
         new Set(finished.winnerIds).size !== finished.winnerIds.length ||
         finished.winnerIds.some(winner => !arena.players.includes(winner)))
       throw new Error("invalid stored arena result");
     const result = { resultId: `${arena.projectId}:${roomId}-${Date.parse(finished.completedAt)}`,
-      projectId: arena.projectId, roomId, winnerIds: [...finished.winnerIds], completedAt: finished.completedAt };
+      projectId: arena.projectId, roomId, winnerIds: [...finished.winnerIds], completedAt: finished.completedAt, ...(finished.draw === true ? { draw: finished.draw } : {}) };
     validateMatchResult(result);
     return { ...view, result };
   }

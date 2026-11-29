@@ -201,3 +201,19 @@ test("player snapshot projects only the admitted player's sequence and public re
   deepEqual(playerSnapshot(alice, { ...request, _brainArena: { ...stored, state: "interrupted", interruption: { reason: "internal operator note" } } }), { ...view, state: "interrupted" });
   deepEqual(events, []);
 });
+
+test("matched player snapshots support explicit draws without invented winners", () => {
+  const ctx = context("draw-arena", []);
+  const roomId = "match-123";
+  const players = ["draw-arena:alice", "draw-arena:bob"];
+  const actor = { kind: "user" as const, id: players[0], authenticated: true, level: "authenticated" as const };
+  const admitted: PluginContext = { ...ctx, execution: { operation: "arena.player.snapshot" },
+    auth: { actor, caller: actor, permissions: [], can: () => true } };
+  const completedAt = "2026-01-01T00:00:00Z";
+  const stored = { matchId: roomId, state: "finished", players, sequences: {}, result: { winnerIds: [], completedAt, draw: true } };
+  const view = playerSnapshot(admitted, { roomId, _brainArena: stored });
+  deepEqual(view, { projectId: ctx.project.id, roomId, players, state: "finished", lastSequence: 0,
+    result: { resultId: `${ctx.project.id}:${roomId}-${Date.parse(completedAt)}`, projectId: ctx.project.id, roomId,
+      winnerIds: [], completedAt, draw: true } });
+  throws(() => playerSnapshot(admitted, { roomId, _brainArena: { ...stored, result: { winnerIds: [], completedAt } } }), /invalid stored arena result/);
+});

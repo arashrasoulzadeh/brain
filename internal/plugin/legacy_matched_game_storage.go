@@ -100,12 +100,13 @@ func (p legacyStoragePlanner) prepareMatchedGame(request WorkerRequest) (WorkerR
 		return request, nil, ErrStoredResourceMissing
 	}
 	var arena struct {
-		MatchID string   `json:"matchId"`
-		State   string   `json:"state"`
-		Players []string `json:"players"`
+		GameMode string   `json:"gameMode"`
+		MatchID  string   `json:"matchId"`
+		State    string   `json:"state"`
+		Players  []string `json:"players"`
 	}
 	if json.Unmarshal([]byte(rawArena), &arena) != nil || arena.MatchID != input.RoomID ||
-		!slices.Equal(arena.Players, room.Members) {
+		!slices.Equal(arena.Players, room.Members) || (arena.GameMode != "" && arena.GameMode != "tic-tac-toe") {
 		return request, nil, ErrModelConflict
 	}
 	_, previous, exists, err := p.storage.stateSnapshot(request.ProjectID, matchedGameNamespace, input.RoomID)
@@ -131,6 +132,12 @@ func (p legacyStoragePlanner) prepareMatchedGame(request WorkerRequest) (WorkerR
 		snapshot, revision = json.RawMessage(previous), stored.Revision
 	}
 	if move {
+		var prior struct {
+			Status string `json:"status"`
+		}
+		if json.Unmarshal(stored.Game, &prior) != nil || prior.Status != "active" {
+			return request, nil, ErrModelConflict
+		}
 		if input.ExpectedRevision == nil || *input.ExpectedRevision != revision || revision >= 9007199254740991 {
 			return request, nil, ErrModelConflict
 		}
@@ -158,6 +165,10 @@ func (p legacyStoragePlanner) prepareMatchedGame(request WorkerRequest) (WorkerR
 				return ErrInvalidWorkerRequest
 			}
 		}
+		arenaNext, err := matchedGameArenaEffect(rawArena, next, arena.State, move, !exists)
+		if err != nil {
+			return err
+		}
 		encoded, err := json.Marshal(next)
 		if err != nil {
 			return err
@@ -184,6 +195,11 @@ func (p legacyStoragePlanner) prepareMatchedGame(request WorkerRequest) (WorkerR
 		if err != nil {
 			return err
 		}
+		if arenaNext != nil {
+			if err := compareAndSwapPluginState(tx, request.ProjectID, "arena", input.RoomID, rawArena, true, string(arenaNext)); err != nil {
+				return err
+			}
+		}
 		if err := tx.Commit(); err != nil {
 			return err
 		}
@@ -204,4 +220,55 @@ func authorizeGameCaller(tx *sql.Tx, request WorkerRequest, player, room string)
 		return ErrActorDenied
 	}
 	return nil
+}
+
+// matchedGameArenaEffect validates only the generic completion envelope. The
+// Games worker owns board rules, winner determination and draw detection.
+func matchedGameArenaEffect(rawArena string, record matchedGameRecord, arenaState string, move, creating bool) ([]byte, error) {
+	var outcome struct {
+		Status   string  `json:"status"`
+		WinnerID *string `json:"winnerId"`
+		Draw     *bool   `json:"draw"`
+	}
+	if json.Unmarshal(record.Game, &outcome) != nil || outcome.Draw == nil {
+		return nil, ErrInvalidWorkerRequest
+	}
+	switch outcome.Status {
+	case "active":
+		if outcome.WinnerID != nil || *outcome.Draw {
+			return nil, ErrInvalidWorkerRequest
+		}
+	case "finished":
+		if (*outcome.Draw && outcome.WinnerID != nil) || (!*outcome.Draw && (outcome.WinnerID == nil || !slices.Contains(record.Players, *outcome.WinnerID))) {
+			return nil, ErrInvalidWorkerRequest
+		}
+		if creating {
+			return nil, ErrInvalidWorkerRequest
+		}
+	default:
+		return nil, ErrInvalidWorkerRequest
+	}
+	if !move && !creating {
+		return nil, nil
+	}
+	if arenaState != "active" {
+		return nil, ErrModelConflict
+	}
+	var state map[string]any
+	if json.Unmarshal([]byte(rawArena), &state) != nil || state == nil {
+		return nil, ErrModelSchema
+	}
+	state["gameMode"] = "tic-tac-toe"
+	if outcome.Status == "finished" {
+		winners := []string{}
+		if outcome.WinnerID != nil {
+			winners = append(winners, *outcome.WinnerID)
+		}
+		result := map[string]any{"winnerIds": winners, "completedAt": time.Now().UTC().Format(time.RFC3339Nano)}
+		if *outcome.Draw {
+			result["draw"] = true
+		}
+		state["state"], state["result"] = "finished", result
+	}
+	return json.Marshal(state)
 }

@@ -9,7 +9,8 @@ export function validateMatchResult(result: DurableMatchResult): void {
   if (
     !result.completedAt ||
     !Number.isFinite(Date.parse(result.completedAt)) ||
-    result.winnerIds.length === 0
+    !Array.isArray(result.winnerIds) ||
+    (result.winnerIds.length === 0 ? result.draw !== true : result.draw !== undefined)
   )
     throw new Error("invalid match result");
   if (!result.resultId.startsWith(`${result.projectId}:`))

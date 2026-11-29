@@ -75,6 +75,9 @@ func prepareArenaStorageEffect(storage *SQLiteStorage, request WorkerRequest) (W
 		payload["players"] = input["players"]
 		state = map[string]any{"state": "active", "players": input["players"], "sequences": map[string]any{}}
 	case "arena.input", "arena.player.input":
+		if state["gameMode"] != nil {
+			return request, nil, ErrActorDenied
+		}
 		player, _ := input["playerId"].(string)
 		player = strings.TrimSpace(player)
 		if request.Operation == "arena.player.input" {
@@ -104,6 +107,16 @@ func prepareArenaStorageEffect(storage *SQLiteStorage, request WorkerRequest) (W
 		state["state"] = "interrupted"
 		state["interruption"] = map[string]any{"reason": reason, "interruptedAt": payload["interruptedAt"]}
 	case "arena.result":
+		if state["gameMode"] != nil {
+			return request, nil, ErrActorDenied
+		}
+		_, _, gameExists, err := storage.stateSnapshot(request.ProjectID, matchedGameNamespace, room)
+		if err != nil {
+			return request, nil, err
+		}
+		if gameExists {
+			return request, nil, ErrActorDenied
+		}
 		payload["winnerIds"], payload["completedAt"] = input["winnerIds"], input["completedAt"]
 		completed, _ := input["completedAt"].(string)
 		state["state"] = "finished"

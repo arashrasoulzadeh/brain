@@ -4,6 +4,7 @@ export type DurableMatchResult = {
   roomId: string;
   winnerIds: readonly string[];
   completedAt: string;
+  draw?: true;
 };
 export type EyeEvent = {
   projectId: string;

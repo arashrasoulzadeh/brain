@@ -9,6 +9,18 @@ import (
 )
 
 func TestMatchedGameStorageFencesRevisionAndRoom(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		draw bool
+	}{{"win", false}, {"draw", true}} {
+		t.Run(tc.name, func(t *testing.T) {
+			verifyMatchedGameCompletion(t, tc.draw)
+		})
+	}
+}
+
+func verifyMatchedGameCompletion(t *testing.T, draw bool) {
+	t.Helper()
 	auth, err := plugin.LoadManifest("../../plugins/auth/plugin.yaml")
 	if err != nil {
 		t.Fatal(err)
@@ -46,6 +58,8 @@ func TestMatchedGameStorageFencesRevisionAndRoom(t *testing.T) {
 	installAccessTestPlugin(t, r, project, arena, &contractWorker{ready: true})
 	closeRoom := false
 	badRevision := false
+	terminal := false
+	foreignWinner := false
 	calls := 0
 	installAccessTestPlugin(t, r, project, games, &storageCommitWorker{handle: func(req plugin.WorkerRequest) plugin.WorkerResponse {
 		calls++
@@ -66,6 +80,18 @@ func TestMatchedGameStorageFencesRevisionAndRoom(t *testing.T) {
 			record["revision"] = float64(1)
 			record["game"].(map[string]any)["board"].([]any)[0] = "X"
 			record["game"].(map[string]any)["turn"] = players[1]
+		}
+		if terminal && req.Operation == "games.player.move" {
+			record["revision"] = float64(2)
+			game := record["game"].(map[string]any)
+			game["status"], game["draw"] = "finished", draw
+			game["winnerId"] = players[0]
+			if draw {
+				game["winnerId"] = nil
+			}
+			if foreignWinner {
+				game["winnerId"] = "beta:outsider"
+			}
 		}
 		if badRevision {
 			record["revision"] = 9
@@ -134,5 +160,54 @@ func TestMatchedGameStorageFencesRevisionAndRoom(t *testing.T) {
 	state, err := storage.State(project, "games.tic-tac-toe", roomID)
 	if err != nil || state["revision"] != float64(1) {
 		t.Fatalf("incorrect durable revision: %+v %v", state, err)
+	}
+	arenaState, err := storage.State(project, "arena", roomID)
+	if err != nil || arenaState["gameMode"] != "tic-tac-toe" || arenaState["state"] != "active" {
+		t.Fatalf("game ownership missing: %+v %v", arenaState, err)
+	}
+	resultRoute, _ := arena.Route("arena.result")
+	createAccessRule(t, r, project, "operator-result", "operator:root", arena, resultRoute, roomID, true)
+	if _, err := r.InvokeAsOperator(plugin.WorkerRequest{Protocol: 1, ProjectID: project, PluginID: arena.ID, Version: arena.Version, Operation: "arena.result", Payload: []byte(`{"roomId":"match-1","winnerIds":["alpha:bob"],"completedAt":"2026-01-01T00:00:00Z"}`)}, "root"); !errors.Is(err, plugin.ErrActorDenied) {
+		t.Fatalf("operator overwrote game-owned result: %v", err)
+	}
+	terminal = true
+	const finalMove = `{"roomId":"match-1","cell":1,"expectedRevision":1}`
+	foreignWinner = true
+	if err := invoke("move", finalMove); !errors.Is(err, plugin.ErrInvalidWorkerRequest) {
+		t.Fatalf("foreign winner committed: %v", err)
+	}
+	foreignWinner = false
+	closeRoom = true
+	if err := invoke("move", finalMove); !errors.Is(err, plugin.ErrModelConflict) {
+		t.Fatalf("stale final move committed: %v", err)
+	}
+	closeRoom = false
+	room["closed"] = false
+	put("rooms", room)
+	after, err := storage.State(project, "arena", roomID)
+	if err != nil || after["state"] != "active" || after["result"] != nil {
+		t.Fatalf("partial arena completion: %+v %v", after, err)
+	}
+	if err := invoke("move", finalMove); err != nil {
+		t.Fatal(err)
+	}
+	after, err = storage.State(project, "arena", roomID)
+	if err != nil || after["state"] != "finished" {
+		t.Fatalf("arena not finished: %+v %v", after, err)
+	}
+	result := after["result"].(map[string]any)
+	winners := result["winnerIds"].([]any)
+	if draw {
+		if result["draw"] != true || len(winners) != 0 {
+			t.Fatalf("invalid draw: %+v", result)
+		}
+	} else if result["draw"] != nil || len(winners) != 1 || winners[0] != players[0] {
+		t.Fatalf("invalid win: %+v", result)
+	}
+	if err := invoke("snapshot", `{"roomId":"match-1"}`); err != nil {
+		t.Fatal(err)
+	}
+	if err := invoke("move", finalMove); !errors.Is(err, plugin.ErrModelConflict) {
+		t.Fatalf("terminal move admitted: %v", err)
 	}
 }

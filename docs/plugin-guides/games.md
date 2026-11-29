@@ -14,7 +14,7 @@ After provisioning and starting an Arena for two matched users, use a project-us
 - `/{project}/games/tic-tac-toe/{roomId}/move`: `{"cell":0,"expectedRevision":0}`.
 - `/{project}/games/tic-tac-toe/{roomId}/snapshot`: empty JSON object; recovers the board, turn, revision and terminal outcome.
 
-The first matched member plays X, the second O. The server derives the roster and caller, validates turns and vacant cells, and computes winners/draws using the existing TypeScript rules. Each committed move increments the revision. Retry stale requests by fetching the snapshot; restarting does not erase the board. The durable record is bound to the exact Games plugin version. Room closure, membership changes and permission revocation fence commits. Moves require active Arena state.
+The first matched member plays X, the second O. The server derives the roster and caller, validates turns and vacant cells, and computes winners/draws using the existing TypeScript rules. Each committed move increments the revision. Retry stale requests by fetching the snapshot; restarting does not erase the board. The durable record is bound to the exact Games plugin version. Room closure, membership changes and permission revocation fence commits. Moves require active Arena state. The final move atomically persists the terminal board and marks Arena finished with the server-assigned completion timestamp. A draw has an empty winner list and explicit `draw:true`; a win names the admitted winner. The game owns the Arena result after startup, so operator result submissions and generic Arena inputs cannot bypass the rules.
 
 ## Administrator
 
@@ -28,6 +28,6 @@ Payload snippets are arguments to the declared operation, not standalone HTTP ro
 
 ## Limitations
 
-Mode discovery remains metadata-only. The authenticated matched-game routes use the SQLite compatibility store and HTTP polling, not WebSocket game broadcasts. The terminal board records a winner or draw, but does not yet finalize the generic Arena lifecycle, emit completion observations or persist a replay log. No game-specific UI or real two-client packaged verification is included.
+Mode discovery remains metadata-only. The authenticated matched-game routes use the SQLite compatibility store and HTTP polling, not WebSocket game broadcasts. The terminal board and Arena result share one transaction. The game-specific path does not yet emit completion observations or persist a replay log. Previously stored terminal games from before this change are not automatically reconciled. No game-specific UI or real two-client packaged verification is included.
 
 The Game modes workspace also exposes read-only `games.mode.describe` with `{"mode":"tic-tac-toe"}` for the built-in rules, board dimensions, player count and move contract. It uses the existing games.modes capability; it is not a persisted game-instance manager.

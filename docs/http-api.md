@@ -134,7 +134,7 @@ Matched rooms can be started by an authorized member using `POST /{project}/aren
 
 Authorized matched-room members can poll `POST /{project}/arena/{roomId}/snapshot` to recover their own last acknowledged input sequence and public match state/result. The operation has its own access rule, uses `arena.snapshot`, and denies stale or closed membership. It does not broadcast state.
 
-After matched-room Arena startup, authorized users can play Tic-Tac-Toe through `POST /{project}/games/tic-tac-toe/{roomId}/start`, `/move`, and `/snapshot` (same prefix). A move supplies `{"cell":0,"expectedRevision":0}`. Each operation requires its own access rule using `games.play`. The server validates turns and persists revisions; snapshots provide the board and winner/draw. These operations are HTTP-only and do not yet finalize the generic Arena lifecycle.
+After matched-room Arena startup, authorized users can play Tic-Tac-Toe through `POST /{project}/games/tic-tac-toe/{roomId}/start`, `/move`, and `/snapshot` (same prefix). A move supplies `{"cell":0,"expectedRevision":0}`. Each operation requires its own access rule using `games.play`. The server validates turns and persists revisions; snapshots provide the board and winner/draw. These operations are HTTP-only. The final move commits the Arena result atomically with the board; draws have `winnerIds:[]` and `draw:true` in the Arena result. The operator result route remains available only for arenas not owned by a game.
 
 ### WebSocket admission boundary
 

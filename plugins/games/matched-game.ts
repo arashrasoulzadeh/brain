@@ -3,7 +3,7 @@ import { initializeTicTacToe, validateTicTacToeMove, ticTacToeWinner, ticTacToeD
 import { validateTicTacToeCommandPayload } from "./recovery.js";
 import type { TicTacToeState } from "./index.js";
 
-type GameView = Pick<TicTacToeState, "board" | "turn" | "status"> & { winnerId: string | null; draw: boolean };
+type GameView = Pick<TicTacToeState, "board" | "turn"> & { status: "active" | "finished"; winnerId: string | null; draw: boolean };
 type GameRecord = { projectId: string; roomId: string; pluginVersion: string; players: [string, string]; revision: number; game: GameView };
 
 function admit(context: PluginContext, input: unknown, operation: string) {
@@ -23,7 +23,7 @@ function admit(context: PluginContext, input: unknown, operation: string) {
 function record(state: TicTacToeState, revision: number, pluginVersion: string): GameRecord {
   const winnerId = ticTacToeWinner(state) ?? null;
   const draw = ticTacToeDraw(state);
-  return { projectId: state.projectId, roomId: state.roomId, pluginVersion, players: [...state.players], revision,
+  return { projectId: state.projectId, roomId: state.roomId, pluginVersion, players: [state.players[0], state.players[1]], revision,
     game: { board: [...state.board], turn: state.turn, status: winnerId || draw ? "finished" : "active", winnerId, draw } };
 }
 
@@ -38,7 +38,7 @@ function restore(context: PluginContext, roomId: string, players: [string, strin
   const o = value.board.filter(cell => cell === "O").length;
   if (x + o !== stored.revision || (x !== o && x !== o + 1) ||
       value.turn !== players[x === o ? 0 : 1]) throw new Error("invalid stored game");
-  const projected = record({ projectId: context.project.id, roomId, players, ...value }, stored.revision, context.plugin.version);
+  const projected = record({ projectId: context.project.id, roomId, players, board: value.board, turn: value.turn, status: "active" }, stored.revision, context.plugin.version);
   if (projected.game.status !== stored.game.status || projected.game.draw !== stored.game.draw ||
       projected.game.winnerId !== stored.game.winnerId) throw new Error("invalid stored game");
   return projected;
@@ -55,8 +55,9 @@ export function moveTicTacToe(context: PluginContext, input: unknown): GameRecor
   const stored = restore(context, roomId, players, payload._brainGame);
   if (payload.expectedRevision !== stored.revision) throw new Error("game revision conflict");
   const { cell } = validateTicTacToeCommandPayload({ cell: payload.cell });
+  if (stored.game.status !== "active") throw new Error("invalid tic-tac-toe move");
   const state: TicTacToeState = { projectId: stored.projectId, roomId, players,
-    board: stored.game.board, turn: stored.game.turn, status: stored.game.status };
+    board: stored.game.board, turn: stored.game.turn, status: "active" };
   return record(validateTicTacToeMove(state, player, cell), stored.revision + 1, context.plugin.version);
 }
 
