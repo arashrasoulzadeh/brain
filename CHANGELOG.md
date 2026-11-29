@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `9cc0fc99` — 2026-11-30 02:19:07 +0330 — feat(arena): start matched rooms with authorized durable rosters
+  Files: docs/http-api.md,docs/plugin-guides/arena.md internal/plugin/legacy_arena_storage.go,internal/plugin/legacy_matched_arena_storage.go internal/plugin/legacy_matchmaking_authorization.go,internal/plugin/legacy_storage_adapter.go internal/plugin/legacy_table_admin.go,internal/plugin/registry_workers.go internal/plugin/user_session.go,plugins/arena/index.ts plugins/arena/plugin.yaml,plugins/arena/state-machine.ts plugins/sdk-typescript/src/manifest-operations.generated.d.ts,tests/arena/arena-routes.test.ts tests/plugin/matchmaking_pair_test.go,todo.md
+- `5e243a69` — 2026-11-29 22:36:31 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `c1fe2cc1` — 2026-11-30 02:06:20 +0330 — feat(rooms): provision matched player memberships atomically
   Files: docs/http-api.md,docs/plugin-guides/matchmaking.md docs/plugin-guides/rooms.md,internal/plugin/invocation_context.go internal/plugin/legacy_matched_room_storage.go,internal/plugin/legacy_storage_adapter.go internal/plugin/legacy_table_admin.go,internal/plugin/registry_workers.go internal/plugin/user_session.go,plugins/rooms/index.ts plugins/rooms/plugin.yaml,plugins/rooms/routes.ts plugins/sdk-typescript/src/manifest-operations.generated.d.ts,tests/plugin/matchmaking_pair_test.go tests/rooms/matched-room.test.ts,todo.md
 - `82296946` — 2026-11-29 22:31:56 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: 
 - `84cb3263` — 2026-11-29 15:58:54 +0330 — Merge pull request #91 from arashrasoulzadeh/fix/postgres-delivery-lease-renewal
   Files: 
-- `0d0fcdd1` — 2026-11-29 15:56:00 +0330 — test(database): cover concurrent receipt replay and queue capacity
-  Files: tests/database/observation_handoff_postgres_test.go
-- `c8a1b8e6` — 2026-11-29 15:54:56 +0330 — feat(database): add observation storage to existing project provisioning
-  Files: internal/database/provision.go
