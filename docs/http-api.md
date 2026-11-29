@@ -128,7 +128,7 @@ The generic worker RPC and SDK transport interfaces do not expose a network endp
 
 ### Authenticated matchmaking tickets
 
-The Matchmaking plugin declares project-user POST routes at `/{project}/matchmaking/player/queue`, `/player/status` and `/player/cancel` (the latter two use the same project and matchmaking prefix). Supply the ticket ID in the JSON body, plus scope when queuing. The host binds ownership to the verified user and checks the exact operation/resource grant. Player tickets expire and only one unexpired queued ticket per user per project is admitted. Assignment remains operator-only. See the [Matchmaking guide](plugin-guides/matchmaking.md) for payloads and remaining limitations.
+The Matchmaking plugin declares project-user POST routes at `/{project}/matchmaking/player/queue`, `/player/status` and `/player/cancel` (the latter two use the same project and matchmaking prefix). Supply the ticket ID in the JSON body, plus scope when queuing. The host binds ownership to the verified user and checks the exact operation/resource grant. Player tickets expire and only one unexpired queued ticket per user per project is admitted. Manual assignment remains operator-only. POST `/{project}/matchmaking/player/match` with the owned ticket ID to attempt FIFO pairing. A successful assignment returns a shared match ID, not a room or socket credential. See the [Matchmaking guide](plugin-guides/matchmaking.md) for payloads and remaining limitations.
 
 ### WebSocket admission boundary
 

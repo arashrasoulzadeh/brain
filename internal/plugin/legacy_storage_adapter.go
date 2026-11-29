@@ -25,7 +25,7 @@ func (p legacyStoragePlanner) Supports(pluginID string) bool {
 }
 
 func (p legacyStoragePlanner) Prepare(request WorkerRequest) (WorkerRequest, func() error, error) {
-	if request.PluginID == "auth" {
+	if request.PluginID == "auth" || isMatchmakingPair(request) {
 		return request, nil, ErrInvalidWorkerRequest // requires response-aware commit
 	}
 	prepared, effect, err := prepareLegacyStorageEffect(p.storage, request)
@@ -41,6 +41,9 @@ func (p legacyStoragePlanner) Prepare(request WorkerRequest) (WorkerRequest, fun
 func (p legacyStoragePlanner) prepareResponseWithObservations(request WorkerRequest) (WorkerRequest, func(*WorkerResponse, []observationDelivery) error, error) {
 	if request.PluginID == "auth" {
 		return p.prepareAuthStorage(request)
+	}
+	if isMatchmakingPair(request) {
+		return p.prepareMatchmakingPair(request)
 	}
 	prepared, commit, err := p.prepareWithObservations(request)
 	if err != nil || commit == nil {
@@ -451,7 +454,7 @@ func isPlayerMatchmakingOperation(request WorkerRequest) bool {
 		return false
 	}
 	switch request.Operation {
-	case "matchmaking.player.queue", "matchmaking.player.status", "matchmaking.player.cancel":
+	case "matchmaking.player.queue", "matchmaking.player.status", "matchmaking.player.cancel", "matchmaking.player.match":
 		return true
 	default:
 		return false

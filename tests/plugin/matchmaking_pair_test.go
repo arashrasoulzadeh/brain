@@ -1,0 +1,155 @@
+package plugin_test
+
+import (
+	"encoding/json"
+	"errors"
+	"slices"
+	"testing"
+	"time"
+
+	"brain/internal/plugin"
+)
+
+func TestDurablePlayerPairingFIFOAndAtomicCommit(t *testing.T) {
+	auth, err := plugin.LoadManifest("../../plugins/auth/plugin.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	matchmaking, err := plugin.LoadManifest("../../plugins/matchmaking/plugin.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	const project = "alpha"
+	r, storage := accessRegistry(t, auth, matchmaking)
+	seedVerifiedSession(t, storage, project)
+	authWorker := &storageCommitWorker{handle: func(req plugin.WorkerRequest) plugin.WorkerResponse {
+		return plugin.WorkerResponse{Protocol: req.Protocol, Success: true, Payload: []byte(`{"userId":"alpha:alice"}`)}
+	}}
+	now := time.Now().UnixMilli()
+	ticket := func(id, owner, scope, version string, createdAt, deadline int64) map[string]any {
+		return map[string]any{"id": id, "playerId": owner, "scope": scope, "pluginVersion": version, "status": "queued", "createdAt": createdAt, "expiresAt": deadline}
+	}
+	put := func(project, id string, value map[string]any) {
+		t.Helper()
+		if err := storage.PutState(project, "matchmaking", id, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	deadline := now + 60000
+	put(project, "alice", ticket("alice", "alpha:alice", "casual", matchmaking.Version, now-1000, deadline))
+	put(project, "foreign-scope", ticket("foreign-scope", "alpha:other", "ranked", matchmaking.Version, now-5000, deadline))
+	put(project, "old-version", ticket("old-version", "alpha:older", "casual", "0.0.1", now-5000, deadline))
+	put(project, "expired", ticket("expired", "alpha:expired", "casual", matchmaking.Version, now-70000, now-1))
+	put("beta", "foreign-project", ticket("foreign-project", "beta:bob", "casual", matchmaking.Version, now-5000, deadline))
+	var candidates []string
+	badIntent, cancelPeer := false, false
+	worker := &storageCommitWorker{handle: func(req plugin.WorkerRequest) plugin.WorkerResponse {
+		var payload struct {
+			ID         string
+			Candidates []string
+			MatchSize  int
+		}
+		if err := json.Unmarshal(req.Payload, &payload); err != nil {
+			t.Fatal(err)
+		}
+		candidates = payload.Candidates
+		ids := []string{}
+		if len(candidates) == payload.MatchSize && slices.Contains(candidates, payload.ID) {
+			ids = candidates
+		}
+		if badIntent {
+			ids = []string{"alice", "foreign-scope"}
+		}
+		if cancelPeer {
+			state, err := storage.State(project, "matchmaking", "bob")
+			if err != nil {
+				t.Fatal(err)
+			}
+			state["status"] = "cancelled"
+			put(project, "bob", state)
+		}
+		encoded, err := json.Marshal(map[string]any{"ticketIds": ids})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return plugin.WorkerResponse{Protocol: req.Protocol, Success: true, Payload: encoded}
+	}}
+	installAccessTestPlugin(t, r, project, auth, authWorker)
+	installAccessTestPlugin(t, r, project, matchmaking, worker)
+	installAccessTestPlugin(t, r, project, accessManifest(t), &contractWorker{ready: true})
+	identity, _ := auth.Route("auth.identity")
+	createAccessRule(t, r, project, "auth-host", "host", auth, identity, "", true)
+	route, exists := matchmaking.Route("matchmaking.player.match")
+	if !exists || route.Auth != "user" {
+		t.Fatal("missing player match route")
+	}
+	createAccessRule(t, r, project, "alice-match", "user:alpha:alice", matchmaking, route, "*", true)
+	invoke := func(id string) (map[string]any, error) {
+		t.Helper()
+		match, ok := r.MatchHTTPRoute(project, "POST", "/matchmaking/player/match")
+		if !ok {
+			t.Fatal("missing HTTP match route")
+		}
+		body, _ := json.Marshal(map[string]any{"id": id, "candidates": []string{"foreign-scope", "old-version"}})
+		response, err := r.InvokeHTTPRoute(project, match, body, "valid-session")
+		if err != nil {
+			return nil, err
+		}
+		var view map[string]any
+		if !response.Success {
+			t.Fatalf("worker failure: %+v", response)
+		}
+		if err := json.Unmarshal(response.Payload, &view); err != nil {
+			t.Fatal(err)
+		}
+		if view["ticketIds"] != nil || view["players"] != nil || view["candidates"] != nil {
+			t.Fatalf("private pairing data leaked: %+v", view)
+		}
+		return view, nil
+	}
+	view, err := invoke("alice")
+	if err != nil || view["status"] != "queued" || !slices.Equal(candidates, []string{"alice"}) {
+		t.Fatalf("incompatible ticket selected: %+v %v %v", view, candidates, err)
+	}
+	put(project, "bob", ticket("bob", "alpha:bob", "casual", matchmaking.Version, now-900, deadline))
+	put(project, "charlie", ticket("charlie", "alpha:charlie", "casual", matchmaking.Version, now-800, deadline))
+	if _, err := invoke("bob"); !errors.Is(err, plugin.ErrStoredResourceMissing) {
+		t.Fatalf("foreign ticket paired: %v", err)
+	}
+	badIntent = true
+	if _, err := invoke("alice"); !errors.Is(err, plugin.ErrInvalidWorkerRequest) {
+		t.Fatalf("forged worker pairing committed: %v", err)
+	}
+	badIntent = false
+	cancelPeer = true
+	if _, err := invoke("alice"); !errors.Is(err, plugin.ErrModelConflict) {
+		t.Fatalf("stale pairing committed: %v", err)
+	}
+	cancelPeer = false
+	state, err := storage.State(project, "matchmaking", "alice")
+	if err != nil || state["status"] != "queued" || state["matchId"] != nil {
+		t.Fatalf("partial pairing committed: %+v %v", state, err)
+	}
+	view, err = invoke("alice")
+	if err != nil || view["status"] != "assigned" || !slices.Equal(candidates, []string{"alice", "charlie"}) {
+		t.Fatalf("FIFO retry failed: %+v %v %v", view, candidates, err)
+	}
+	matchID, ok := view["matchId"].(string)
+	if !ok || matchID == "" {
+		t.Fatal("missing shared match ID")
+	}
+	for _, id := range []string{"alice", "charlie"} {
+		state, err := storage.State(project, "matchmaking", id)
+		if err != nil || state["status"] != "assigned" || state["matchId"] != matchID {
+			t.Fatalf("ticket %s: %+v %v", id, state, err)
+		}
+	}
+	match, err := storage.State(project, "matchmaking.matches", matchID)
+	if err != nil || match["id"] != matchID || len(match["players"].([]any)) != 2 {
+		t.Fatalf("missing match record: %+v %v", match, err)
+	}
+	view, err = invoke("alice")
+	if err != nil || view["matchId"] != matchID || len(candidates) != 0 {
+		t.Fatalf("assigned ticket retry: %+v %v", view, err)
+	}
+}

@@ -29,6 +29,7 @@ capabilities:
   - matchmaking.player.queue
   - matchmaking.player.status
   - matchmaking.player.cancel
+  - matchmaking.player.match
 extension_points:
   - matchmaking.policy
 config_schema:
@@ -98,6 +99,14 @@ routes:
     function: playerCancel
     helper: sdk.context
     capability: matchmaking.player.cancel
+    resource_field: id
+  - operation: matchmaking.player.match
+    method: POST
+    path: /player/match
+    auth: user
+    function: playerMatch
+    helper: sdk.context
+    capability: matchmaking.player.match
     resource_field: id
 admin:
   version: 1

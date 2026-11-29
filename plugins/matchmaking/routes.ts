@@ -1,6 +1,6 @@
 import { createResourceRequest, createOperationRoutes, requiredString, requireProjectInput, validateProjectId, type PluginContext } from "../sdk-typescript/src/index.js";
 
-export const matchmakingRequest = createResourceRequest<"matchmaking.queue" | "matchmaking.cancel" | "matchmaking.status" | "matchmaking.assign" | "matchmaking.player.queue" | "matchmaking.player.status" | "matchmaking.player.cancel">("matchmaking", "id");
+export const matchmakingRequest = createResourceRequest<"matchmaking.queue" | "matchmaking.cancel" | "matchmaking.status" | "matchmaking.assign" | "matchmaking.player.queue" | "matchmaking.player.status" | "matchmaking.player.cancel" | "matchmaking.player.match">("matchmaking", "id");
 
 type Ticket = { id: string; status: "queued" | "cancelled" | "assigned" };
 export class MatchmakingRouteStore {
@@ -50,7 +50,7 @@ export function playerCancel(context: PluginContext, input: unknown) {
   return playerTicket(context, input, "cancel");
 }
 
-function playerTicket(context: PluginContext, input: unknown, action: "queue" | "status" | "cancel") {
+function playerTicket(context: PluginContext, input: unknown, action: "queue" | "status" | "cancel" | "match") {
   const payload = requireProjectInput(context, input);
   const id = requiredString(payload.id, "ticket id is required");
   validateProjectId(id, "invalid ticket id");
@@ -60,7 +60,7 @@ function playerTicket(context: PluginContext, input: unknown, action: "queue" | 
       !caller || caller.kind !== "user" || !caller.authenticated ||
       !caller.id.startsWith(context.project.id + ":") || !context.auth?.can(operation, id))
     throw new Error("player authorization required");
-  const ticket = payload.ticket as { id?: unknown; playerId?: unknown; scope?: unknown; status?: unknown; expiresAt?: unknown } | undefined;
+  const ticket = payload.ticket as { id?: unknown; playerId?: unknown; scope?: unknown; status?: unknown; expiresAt?: unknown; matchId?: unknown } | undefined;
   if (!ticket || ticket.id !== id || ticket.playerId !== caller.id ||
       typeof ticket.scope !== "string" || ticket.scope.length > 128 ||
       typeof ticket.expiresAt !== "number" || !Number.isSafeInteger(ticket.expiresAt) || ticket.expiresAt <= 0 ||
@@ -69,9 +69,28 @@ function playerTicket(context: PluginContext, input: unknown, action: "queue" | 
       (action === "cancel" && ticket.status !== "cancelled"))
     throw new Error("host owned ticket required");
   validateProjectId(ticket.scope, "invalid ticket scope");
-  if (action !== "status") {
+  if (action === "queue" || action === "cancel") {
     const event = action === "queue" ? "queued" : "cancelled";
     context.plugins.observe.fire(event, { status: event });
   }
-  return { id, scope: ticket.scope, status: ticket.status, expiresAt: ticket.expiresAt };
+  if (ticket.matchId !== undefined && (ticket.status !== "assigned" || typeof ticket.matchId !== "string" || !/^match-[a-zA-Z0-9_-]+$/.test(ticket.matchId) || ticket.matchId.length > 128))
+    throw new Error("invalid stored match identifier");
+  return { id, scope: ticket.scope, status: ticket.status, expiresAt: ticket.expiresAt, ...(ticket.matchId === undefined ? {} : { matchId: ticket.matchId }) };
+}
+
+/** Return a private pairing intent; the host commits it and replaces the response. */
+export function playerMatch(context: PluginContext, input: unknown) {
+  const view = playerTicket(context, input, "match");
+  const payload = requireProjectInput(context, input);
+  const candidates = payload.candidates;
+  const size = payload.matchSize;
+  if (!Array.isArray(candidates) || typeof size !== "number" || !Number.isSafeInteger(size) ||
+      size < 2 || size > 64 || candidates.length > size ||
+      candidates.some(id => typeof id !== "string" || id.length > 128 || !/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/.test(id)) ||
+      new Set(candidates).size !== candidates.length)
+    throw new Error("invalid matchmaking candidates");
+  if (view.status !== "queued" || candidates.length !== size || !candidates.includes(view.id))
+    return { ticketIds: [] };
+  context.plugins.observe.fire("assigned", { status: "assigned" });
+  return { ticketIds: candidates };
 }
