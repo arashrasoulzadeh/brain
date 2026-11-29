@@ -15,6 +15,7 @@ type AdminInventorySpec struct {
 	Capability  string `yaml:"capability" json:"capability"`
 	Title       string `yaml:"title" json:"title"`
 	SelectField string `yaml:"select_field,omitempty" json:"select_field,omitempty"`
+	Operation   string `yaml:"operation,omitempty" json:"operation,omitempty"`
 }
 
 func (s AdminInventorySpec) valid(m Manifest, page AdminPage) bool {
@@ -29,6 +30,11 @@ func (s AdminInventorySpec) valid(m Manifest, page AdminPage) bool {
 	}
 	if !declared {
 		return false
+	}
+	if s.Operation != "" {
+		if route, ok := inventoryReadRoute(m, page); !ok || route.Operation != s.Operation || route.Auth != "operator" {
+			return false
+		}
 	}
 	if s.SelectField == "" {
 		return true
@@ -208,6 +214,9 @@ func inventoryReadRoute(m Manifest, page AdminPage) (Route, bool) {
 		return selected, false
 	}
 	for _, action := range page.Actions {
+		if page.Inventory.Operation != "" && action.Operation != page.Inventory.Operation {
+			continue
+		}
 		route, ok := m.Route(action.Operation)
 		if !ok || !action.ReadOnly || route.Capability != page.Inventory.Capability || route.ResourceField != page.Inventory.SelectField || route.Model != nil || route.Call != nil || route.Helper == "host.admin" {
 			continue
