@@ -86,6 +86,50 @@ func verifyObservationHandoffStorage(t *testing.T, ctx context.Context, admin *s
 	checkCounts(otherProject, 1, 2)
 	checkCounts(projectID, 1, 2)
 
+	// Two concurrent transactions replaying the same event must commit
+	// exactly one receipt and one original fanout.
+	concurrent := plan
+	concurrent.ID = strings.Repeat("e", 64)
+	start := make(chan struct{})
+	results := make(chan error, 2)
+	for i := 0; i < 2; i++ {
+		go func() {
+			<-start
+			results <- enqueue(projectID, database.ObservationQueuePrincipal, concurrent, allow)
+		}()
+	}
+	close(start)
+	for i := 0; i < 2; i++ {
+		if err := <-results; err != nil {
+			t.Fatalf("concurrent handoff failed: %v", err)
+		}
+	}
+	checkCounts(projectID, 2, 4)
+
+	// Fill the remaining project capacity without thousands of transactions.
+	// A rejected new event must not leave a receipt behind.
+	names, _ := database.Names(projectID)
+	schema, _ := database.QuoteIdentifier(names.Schema)
+	queue := schema + `."_brain_observation_queue"`
+	if _, err := admin.ExecContext(ctx, "INSERT INTO "+queue+` (publisher,observation_id,target_plugin,target_version,delivery_json)
+SELECT 'rooms',$1,'fixture-'||n::text,'1.0.0','{}' FROM pg_catalog.generate_series(1,996) AS g(n)`, id); err != nil {
+		t.Fatal(err)
+	}
+	full := plan
+	full.ID = strings.Repeat("f", 64)
+	if err := enqueue(projectID, database.ObservationQueuePrincipal, full, allow); !errors.Is(err, database.ErrObservationQueueCapacity) {
+		t.Fatalf("full queue accepted fanout: %v", err)
+	}
+	if err := enqueue(projectID, database.ObservationQueuePrincipal, replay, allow); err != nil {
+		t.Fatalf("full queue rejected existing receipt: %v", err)
+	}
+	checkCounts(projectID, 2, 1000)
+	checkCounts(otherProject, 1, 2)
+	var writerAccess bool
+	if err := admin.QueryRowContext(ctx, "SELECT pg_catalog.has_table_privilege($1,$2,'SELECT,INSERT,UPDATE,DELETE')", names.Writer, queue).Scan(&writerAccess); err != nil || writerAccess {
+		t.Fatalf("direct writer queue privilege: %v %v", writerAccess, err)
+	}
+
 	// A direct operator SQL read under the runtime role must see no queue
 	// rows, even without the host helper's admission check.
 	if err := store.WithinProject(project.WithCaller(ctx, projectID, "operator:integration"), true, func(ctx context.Context, tx *sql.Tx, ns database.Namespace) error {
