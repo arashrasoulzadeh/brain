@@ -177,6 +177,24 @@ func TestDatabaseWatchPostgresHandoff(t *testing.T) {
 		if page := read("root", "", ""); len(page.Rows) != 0 || page.Next != "" {
 			t.Fatalf("revoked operator saw table names: %+v", page)
 		}
+
+		// Local projects without Access Management still intersect inventory
+		// with exact installation grants, never enumerate via the compatibility API.
+		unmanaged, _ := accessRegistry(t, m)
+		installAccessTestPlugin(t, unmanaged, projectID, m, &contractWorker{ready: true})
+		if err := unmanaged.BindRelationalStorage(store); err != nil {
+			t.Fatal(err)
+		}
+		if err := unmanaged.GrantResource(projectID, m.ID, m.Version, route.Capability, "items_next"); err != nil {
+			t.Fatal(err)
+		}
+		page, err := unmanaged.AdminInventoryAsOperator("root", projectID, m.ID, m.Version, "records", "", 10)
+		if err != nil || len(page.Rows) != 1 || page.Rows[0].Key != "items_next" || page.Next != "" {
+			t.Fatalf("unmanaged restricted inventory: %+v %v", page, err)
+		}
+		if _, err := unmanaged.AdminInventory(projectID, m.ID, m.Version, "records", "", 10); !errors.Is(err, plugin.ErrActorDenied) {
+			t.Fatalf("compatibility inventory admitted: %v", err)
+		}
 	})
 	if err := r.Configure(projectID, m.ID, m.Version, map[string]interface{}{
 		"publishedReads": true, "publishedSubscriptions": true, "observationDelivery": true,
