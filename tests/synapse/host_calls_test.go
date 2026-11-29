@@ -128,3 +128,59 @@ func TestPublishedDatabaseHostCallLeasePreservesCaller(t *testing.T) {
 		t.Fatal(got.err)
 	}
 }
+
+func TestHostCallContextRevokedWithLease(t *testing.T) {
+	for _, transition := range []string{"finish", "parent_failure", "disconnect"} {
+		t.Run(transition, func(t *testing.T) {
+			s := newSession(t, 1, 2, 0, 0)
+			r := req("lease-bound")
+			r.Runtime.Kind = execution.UserFunctionRuntimeKind
+			r.Artifact.ProjectID = r.ProjectID
+			r.Artifact.Entrypoint, r.Auth.Capability, r.Auth.Resource = "functions.call", "functions.call", "sample"
+			r.Auth.OriginalCaller, r.Auth.Caller = "user:alpha:one", "user:alpha:one"
+			ctx := execution.WithHostHandler(context.Background(), func(_ context.Context, _ string, input json.RawMessage) (json.RawMessage, error) {
+				return input, nil
+			})
+			done := submit(s, ctx, r)
+			a := next(t, s).Assignment
+			if err := s.Accept(a.Lease); err != nil {
+				t.Fatal(err)
+			}
+			callCtx, _, err := s.BeginHostCall(a.Lease, 1, "database.records.insert", json.RawMessage(`{"table":"items"}`))
+			if err != nil {
+				t.Fatal(err)
+			}
+			switch transition {
+			case "finish":
+				if !s.FinishHostCall(a.Lease, 1) {
+					t.Fatal("host call did not finish")
+				}
+			case "parent_failure":
+				if err := s.Complete(a.Lease, execution.Result{ID: r.ID, WorkerID: "neuron", Status: execution.Failed, Error: &execution.Failure{Code: "failed"}}); err != nil {
+					t.Fatal(err)
+				}
+			case "disconnect":
+				s.Close()
+			}
+			if !errors.Is(callCtx.Err(), context.Canceled) {
+				t.Fatalf("host call authority survived %s: %v", transition, callCtx.Err())
+			}
+			if s.FinishHostCall(a.Lease, 1) {
+				t.Fatal("terminal host call accepted a second completion")
+			}
+			if transition == "finish" {
+				if err := s.Complete(a.Lease, success(r.ID)); err != nil {
+					t.Fatal(err)
+				}
+			}
+			result := receive(t, done)
+			if transition == "disconnect" {
+				if !errors.Is(result.err, synapse.ErrClosed) {
+					t.Fatal(result.err)
+				}
+			} else if result.err != nil {
+				t.Fatal(result.err)
+			}
+		})
+	}
+}
