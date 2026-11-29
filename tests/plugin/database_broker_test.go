@@ -84,3 +84,40 @@ func TestDatabaseFunctionReadsRemainExplicitlyReadOnly(t *testing.T) {
 		t.Fatalf("public function assumed operator identity: %v", err)
 	}
 }
+
+func TestRelationalDatabaseAdminManifestInventory(t *testing.T) {
+	m, err := plugin.LoadManifest("../../plugins/database/plugin.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	page, ok := m.AdminPageSpec("records")
+	if !ok || page.LegacyRoute != "relational-database" || page.Inventory == nil ||
+		page.Inventory.Kind != "table_names" || page.Inventory.SelectField != "table" ||
+		page.Inventory.Capability != "database.schema.read" || page.Inventory.Operation != "database.tables.describe" {
+		t.Fatalf("missing relational workspace contract: %+v", page)
+	}
+	for _, action := range page.Actions {
+		if action.Operation == "database.tables.describe" && (action.Result == nil || action.Result.Type != "tabs") {
+			t.Fatal("schema inspection must expose structured columns, indexes and constraints")
+		}
+	}
+	for _, operation := range []string{"database.tables.list", "database.records.insert", "database.published.user.list"} {
+		copyManifest, err := plugin.LoadManifest("../../plugins/database/plugin.yaml")
+		if err != nil {
+			t.Fatal(err)
+		}
+		copyManifest.Admin.Pages[0].Inventory.Operation = operation
+		if err := plugin.ValidateManifestContract(copyManifest); err == nil {
+			t.Fatalf("accepted unsafe inventory policy route: %s", operation)
+		}
+	}
+
+	r, _ := accessRegistry(t, m)
+	installAccessTestPlugin(t, r, "alpha", m, &contractWorker{ready: true})
+	if err := r.BindRelationalStorage(nil); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r.AdminInventoryAsOperator("root", "alpha", m.ID, m.Version, page.ID, "", 10); !errors.Is(err, plugin.ErrAdminInventoryUnavailable) {
+		t.Fatalf("missing PostgreSQL must not fall back to SQLite inventory: %v", err)
+	}
+}
