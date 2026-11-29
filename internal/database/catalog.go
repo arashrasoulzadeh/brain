@@ -154,7 +154,7 @@ func (table Table) Relation() WritableRelation {
 // decoded from a database command or a plugin request.
 type TableInventoryScope struct {
 	AllowAll, DenyAll, Restricted bool
-	Allowed, Denied, GrantKeys   []string
+	Allowed, Denied, GrantKeys    []string
 }
 
 // ListTables is a bounded operator inventory, never a list of other schemas.
