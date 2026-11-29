@@ -74,4 +74,34 @@ void main() {
     ]);
   });
 
+  test('published list preserves ordering, limit and omitted optional fields', () async {
+    final operations = <String>[];
+    final payloads = <Object?>[];
+    final client = FlutterDatabaseClient((operation, payload) async {
+      operations.add(operation);
+      payloads.add(payload);
+      return <String, Object?>{'table': 'notes', 'rows': []};
+    });
+    final table = client.publicTable('notes');
+    final order = [{'column': 'id', 'direction': 'desc'}];
+    expect(await table.list(), {'table': 'notes', 'rows': []});
+    await table.list(columns: ['id'], filters: [{'column': 'id', 'operator': 'eq', 'value': 'record'}], orderBy: order, limit: 10, after: 'cursor');
+    expect(operations, ['database.published.public.list', 'database.published.public.list']);
+    expect(payloads, [
+      {'table': 'notes'},
+      {'table': 'notes', 'columns': ['id'], 'filters': [{'column': 'id', 'operator': 'eq', 'value': 'record'}], 'order_by': order, 'limit': 10, 'after': 'cursor'},
+    ]);
+    for (final invalid in ['', '1notes', 'notes/path', List.filled(64, 'a').join()]) {
+      expect(() => client.publicTable(invalid), throwsArgumentError);
+      expect(() => client.userTable(invalid), throwsArgumentError);
+    }
+    client.publicTable('_${List.filled(62, 'a').join()}');
+    expect(operations.length, 2);
+  });
+
+  test('published read rejects a non-map response', () async {
+    final client = FlutterDatabaseClient((_, _) async => 'invalid');
+    await expectLater(client.userTable('notes').get('record'), throwsStateError);
+  });
+
 }
