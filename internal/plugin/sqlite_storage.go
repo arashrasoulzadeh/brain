@@ -89,16 +89,24 @@ func putSQLiteState(db sqliteExecutor, projectID, namespace, key string, value m
 }
 
 func (s *SQLiteStorage) State(projectID, namespace, key string) (map[string]any, error) {
+	value, _, _, err := s.stateSnapshot(projectID, namespace, key)
+	return value, err
+}
+
+// stateSnapshot retains the exact stored bytes for a later compare-and-swap.
+// Decoding and re-encoding would not reliably preserve the original snapshot.
+func (s *SQLiteStorage) stateSnapshot(projectID, namespace, key string) (map[string]any, string, bool, error) {
 	var encoded string
 	err := s.db.QueryRow(`SELECT value_json FROM plugin_state WHERE project_id=? AND namespace=? AND state_key=?`, projectID, namespace, key).Scan(&encoded)
 	if errors.Is(err, sql.ErrNoRows) {
-		return nil, nil
+		return nil, "", false, nil
 	}
 	if err != nil {
-		return nil, err
+		return nil, "", false, err
 	}
 	var value map[string]any
-	return value, json.Unmarshal([]byte(encoded), &value)
+	err = json.Unmarshal([]byte(encoded), &value)
+	return value, encoded, true, err
 }
 
 func (s *SQLiteStorage) PutFile(projectID, key, data string, published bool) error {
