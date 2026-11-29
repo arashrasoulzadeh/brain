@@ -91,6 +91,9 @@ type Config struct {
 	// CancelGrace bounds how long a delivered cancellation can occupy its slot.
 	// On timeout the entire stream is closed; zero uses two seconds.
 	CancelGrace time.Duration
+	// CredentialDeadline is the authenticated transport's credential expiry.
+	// Zero is reserved for transport-independent callers and tests.
+	CredentialDeadline time.Time
 }
 
 type Session struct {
@@ -110,6 +113,7 @@ type pending struct {
 	result                          chan execution.Result
 	hostCalls                       uint64
 	hostBusy                        bool
+	hostCancel                      context.CancelFunc
 }
 
 func validID(s string) bool { return strings.TrimSpace(s) != "" && len(s) <= 1024 }
@@ -138,6 +142,9 @@ func (s *Session) Close() { s.mu.Lock(); defer s.mu.Unlock(); s.closeLocked() }
 func (s *Session) closeLocked() {
 	if !s.closed {
 		s.closed = true
+		for _, p := range s.pending {
+			p.cancelHostCall()
+		}
 		close(s.done)
 		clear(s.pending)
 		clear(s.ids)
@@ -153,7 +160,11 @@ func (s *Session) Execute(ctx context.Context, req execution.Request) (execution
 	if err := req.Validate(time.Now()); err != nil {
 		return execution.Result{}, err
 	}
-	ctx, cancel := context.WithDeadline(ctx, req.Deadline)
+	deadline := req.Deadline
+	if !s.cfg.CredentialDeadline.IsZero() && s.cfg.CredentialDeadline.Before(deadline) {
+		deadline = s.cfg.CredentialDeadline
+	}
+	ctx, cancel := context.WithDeadline(ctx, deadline)
 	defer cancel()
 	if err := ctx.Err(); err != nil {
 		return execution.Result{}, err
@@ -206,6 +217,7 @@ func (s *Session) Execute(ctx context.Context, req execution.Request) (execution
 }
 
 func (s *Session) removeLocked(p *pending) {
+	p.cancelHostCall()
 	delete(s.pending, p.assignment.Lease.Attempt)
 	delete(s.ids, p.assignment.Lease.ExecutionID)
 }
