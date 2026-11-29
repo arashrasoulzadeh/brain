@@ -82,6 +82,14 @@ routes:
     capability: arena.input
     resource_field: roomId
     websocket_admission: arena.connect
+  - operation: arena.player.snapshot
+    method: POST
+    path: /{roomId}/snapshot
+    auth: user
+    function: playerSnapshot
+    helper: sdk.context
+    capability: arena.snapshot
+    resource_field: roomId
   - operation: arena.snapshot
     method: POST
     path: /snapshot

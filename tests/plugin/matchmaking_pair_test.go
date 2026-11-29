@@ -282,6 +282,7 @@ func TestDurablePlayerPairingFIFOAndAtomicCommit(t *testing.T) {
 		t.Fatalf("room worker calls: %d", roomCalls)
 	}
 	closeDuringStart := false
+	unexpectedSnapshotEvent := false
 	arenaWorker := &storageCommitWorker{handle: func(req plugin.WorkerRequest) plugin.WorkerResponse {
 		var input struct {
 			RoomID   string
@@ -306,6 +307,9 @@ func TestDurablePlayerPairingFIFOAndAtomicCommit(t *testing.T) {
 			if err := storage.PutState(project, "rooms", matchID, closed); err != nil {
 				t.Fatal(err)
 			}
+		}
+		if req.Operation == "arena.player.snapshot" && unexpectedSnapshotEvent {
+			return plugin.WorkerResponse{Protocol: req.Protocol, Success: true, Observations: []plugin.ObservationIntent{{Event: "started", Payload: []byte(`{"roomId":"match","playerCount":2}`)}}}
 		}
 		return plugin.WorkerResponse{Protocol: req.Protocol, Success: true, Payload: []byte(`{"state":"active"}`)}
 	}}
@@ -376,11 +380,53 @@ func TestDurablePlayerPairingFIFOAndAtomicCommit(t *testing.T) {
 	if err != nil || started["sequences"].(map[string]any)["alpha:alice"] != float64(1) {
 		t.Fatalf("arena retry reset sequence: %+v %v", started, err)
 	}
+	snapshotRoute, ok := arena.Route("arena.player.snapshot")
+	if !ok || snapshotRoute.Auth != "user" || snapshotRoute.Capability != "arena.snapshot" {
+		t.Fatal("missing player snapshot route")
+	}
+	if err := arenaInvoke("snapshot", "{}"); !errors.Is(err, plugin.ErrActorDenied) {
+		t.Fatalf("snapshot without exact grant: %v", err)
+	}
+	snapshotRevision := createAccessRule(t, r, project, "alice-arena-snapshot", "user:alpha:alice", arena, snapshotRoute, matchID, true)
+	if err := arenaInvoke("snapshot", "{}"); err != nil {
+		t.Fatal(err)
+	}
+	unexpectedSnapshotEvent = true
+	if err := arenaInvoke("snapshot", "{}"); !errors.Is(err, plugin.ErrInvalidWorkerRequest) {
+		t.Fatalf("snapshot published an event: %v", err)
+	}
+	unexpectedSnapshotEvent = false
+	closeDuringStart = true
+	if err := arenaInvoke("snapshot", "{}"); !errors.Is(err, plugin.ErrModelConflict) {
+		t.Fatalf("stale snapshot after concurrent closure: %v", err)
+	}
+	closeDuringStart = false
+	if err := storage.PutState(project, "rooms", matchID, room); err != nil {
+		t.Fatal(err)
+	}
+	started["state"] = "finished"
+	started["result"] = map[string]any{"winnerIds": []string{"alpha:alice"}, "completedAt": "2026-01-01T00:00:00Z"}
+	if err := storage.PutState(project, "arena", matchID, started); err != nil {
+		t.Fatal(err)
+	}
+	if err := arenaInvoke("snapshot", "{}"); err != nil {
+		t.Fatalf("terminal player snapshot: %v", err)
+	}
+	revokeAccessRule(t, r, project, "alice-arena-snapshot", snapshotRevision)
+	if err := arenaInvoke("snapshot", "{}"); !errors.Is(err, plugin.ErrActorDenied) {
+		t.Fatalf("revoked snapshot: %v", err)
+	}
+	createAccessRule(t, r, project, "alice-arena-snapshot-restored", "user:alpha:alice", arena, snapshotRoute, matchID, true)
+	started["state"] = "active"
+	delete(started, "result")
+	if err := storage.PutState(project, "arena", matchID, started); err != nil {
+		t.Fatal(err)
+	}
 	room["closed"] = true
 	if err := storage.PutState(project, "rooms", matchID, room); err != nil {
 		t.Fatal(err)
 	}
-	for _, action := range []string{"start", "connect", "input"} {
+	for _, action := range []string{"start", "connect", "input", "snapshot"} {
 		if err := arenaInvoke(action, `{"sequence":2}`); !errors.Is(err, plugin.ErrRoomClosed) {
 			t.Fatalf("closed room accepted arena %s: %v", action, err)
 		}

@@ -25,7 +25,7 @@ func (p legacyStoragePlanner) Supports(pluginID string) bool {
 }
 
 func (p legacyStoragePlanner) Prepare(request WorkerRequest) (WorkerRequest, func() error, error) {
-	if request.PluginID == "auth" || isMatchmakingPair(request) || isMatchedRoomProvision(request) || isMatchedArenaStart(request) {
+	if request.PluginID == "auth" || isMatchmakingPair(request) || isMatchedRoomProvision(request) || isMatchedArenaStart(request) || isMatchedArenaSnapshot(request) {
 		return request, nil, ErrInvalidWorkerRequest // requires response-aware commit
 	}
 	prepared, effect, err := prepareLegacyStorageEffect(p.storage, request)
@@ -49,7 +49,10 @@ func (p legacyStoragePlanner) prepareResponseWithObservations(request WorkerRequ
 	if err != nil || commit == nil {
 		return prepared, nil, err
 	}
-	return prepared, func(_ *WorkerResponse, deliveries []observationDelivery) error {
+	return prepared, func(response *WorkerResponse, deliveries []observationDelivery) error {
+		if isMatchedArenaSnapshot(request) && (len(response.Observations) != 0 || len(deliveries) != 0) {
+			return ErrInvalidWorkerRequest
+		}
 		return commit(deliveries)
 	}, nil
 }

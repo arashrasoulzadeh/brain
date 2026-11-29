@@ -8,6 +8,10 @@ import (
 	"time"
 )
 
+func isMatchedArenaSnapshot(request WorkerRequest) bool {
+	return request.PluginID == "arena" && request.Operation == "arena.player.snapshot"
+}
+
 func isMatchedArenaStart(request WorkerRequest) bool {
 	return request.PluginID == "arena" && request.Operation == "arena.player.start"
 }
@@ -122,8 +126,8 @@ func prepareMatchedArenaStart(storage *SQLiteStorage, request WorkerRequest) (Wo
 	var snapshot any
 	if exists {
 		var stored struct {
-			MatchID string `json:"matchId"`
-			State   string `json:"state"`
+			MatchID string   `json:"matchId"`
+			State   string   `json:"state"`
 			Players []string `json:"players"`
 		}
 		if json.Unmarshal([]byte(previous), &stored) != nil || stored.MatchID != input.RoomID ||
@@ -186,15 +190,15 @@ func prepareMatchedArenaMemberFence(storage *SQLiteStorage, request WorkerReques
 		return nil, ErrRoomClosed
 	}
 	var arena struct {
-		MatchID string `json:"matchId"`
+		MatchID string   `json:"matchId"`
 		Players []string `json:"players"`
 	}
-	if json.Unmarshal([]byte(previous), &arena) != nil || arena.MatchID != roomID || state["state"] != "active" ||
+	if json.Unmarshal([]byte(previous), &arena) != nil || arena.MatchID != roomID || (!isMatchedArenaSnapshot(request) && state["state"] != "active") ||
 		!slices.Equal(arena.Players, room.Members) {
 		return nil, ErrModelConflict
 	}
 	capability := "arena.input"
-	if request.Operation == "arena.connect" {
+	if request.Operation == "arena.connect" || isMatchedArenaSnapshot(request) {
 		capability = "arena.snapshot"
 	}
 	return func(db sqliteExecutor) error {

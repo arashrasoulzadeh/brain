@@ -12,6 +12,12 @@ After authenticated matchmaking and room provisioning, call `POST /{project}/are
 
 Matched Arena connection and input operations also fence the current room snapshot, session and exact grant in the same SQLite transaction. Closing the room or changing its roster blocks further player inputs and connection admissions until the match is resolved. Existing standalone operator-created arenas retain their previous behavior.
 
+### Player snapshots and recovery
+
+Call `POST /{project}/arena/{roomId}/snapshot` with the project user bearer and an empty JSON object. The separate `arena.player.snapshot` operation requires the room-scoped `arena.snapshot` capability and access rule; the existing connect grant does not authorize it. It returns the matched Arena's state, roster and the caller's own `lastSequence` (0 before the first acknowledged input). A finished match includes its validated public result. Interrupted matches return their state without the operator's private reason. Other players' sequences, stored payloads and internal snapshots are never included in the projection.
+
+The host fences the room, Arena snapshot, exact session and grant before returning the view. A concurrent mutation can conflict; fetch again. Closed rooms and changed rosters deny access, including to terminal results. The endpoint only supports matched arenas, emits no observations, and does not change game state. Poll it for recovery or terminal results; it is not a subscription or broadcast protocol.
+
 ## Administrator
 
 Enable Arena and grant the declared capabilities at the intended room scope. Use its Live sessions extension where available; optional Rooms and Matchmaking dependencies are not automatic authorization. Check active state, player membership and audit on failures.

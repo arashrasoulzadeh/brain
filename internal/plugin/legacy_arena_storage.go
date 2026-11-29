@@ -13,7 +13,7 @@ import (
 // its proposed state and observations. Never forward a caller-owned snapshot.
 func prepareArenaStorageEffect(storage *SQLiteStorage, request WorkerRequest) (WorkerRequest, func(sqliteExecutor) error, error) {
 	switch request.Operation {
-	case "arena.start", "arena.player.start", "arena.input", "arena.snapshot", "arena.result", "arena.connect", "arena.player.input", "arena.admin.interrupt":
+	case "arena.start", "arena.player.start", "arena.input", "arena.snapshot", "arena.player.snapshot", "arena.result", "arena.connect", "arena.player.input", "arena.admin.interrupt":
 	default:
 		return request, nil, nil
 	}
@@ -55,8 +55,11 @@ func prepareArenaStorageEffect(storage *SQLiteStorage, request WorkerRequest) (W
 	if request.Operation != "arena.start" && !exists {
 		return request, nil, ErrStoredResourceMissing
 	}
+	if isMatchedArenaSnapshot(request) && state["matchId"] == nil {
+		return request, nil, ErrStoredResourceMissing
+	}
 	var roomFence func(sqliteExecutor) error
-	if state != nil && state["matchId"] != nil && (request.Operation == "arena.connect" || request.Operation == "arena.player.input") {
+	if state != nil && state["matchId"] != nil && (request.Operation == "arena.connect" || request.Operation == "arena.player.input" || isMatchedArenaSnapshot(request)) {
 		roomFence, err = prepareMatchedArenaMemberFence(storage, request, room, state, previous)
 		if err != nil {
 			return request, nil, err
@@ -111,7 +114,7 @@ func prepareArenaStorageEffect(storage *SQLiteStorage, request WorkerRequest) (W
 		return request, nil, err
 	}
 	request.Payload = encoded
-	if request.Operation == "arena.snapshot" || request.Operation == "arena.connect" {
+	if request.Operation == "arena.snapshot" || request.Operation == "arena.connect" || isMatchedArenaSnapshot(request) {
 		return request, roomFence, nil
 	}
 	// Freeze the proposed bytes. The CAS prevents stale writes across host

@@ -287,3 +287,31 @@ export function startMatchedArena(context: PluginContext, input: unknown) {
     throw new Error("matched arena already ended or membership changed");
   return { ...arenaSnapshot(arena), created: false };
 }
+
+/** A reconnectable player projection, not the operator's raw snapshot. */
+export function playerSnapshot(context: PluginContext, input: unknown) {
+  const payload = requireProjectInput(context, input);
+  const roomId = routeRoomId(payload);
+  const caller = context.auth?.caller;
+  if (context.execution.operation !== "arena.player.snapshot" || !caller?.authenticated ||
+      caller.kind !== "user" || !caller.id.startsWith(context.project.id + ":") ||
+      !context.auth?.can("arena.snapshot", roomId))
+    throw new Error("player arena authorization required");
+  const stored = payload._brainArena as { matchId?: unknown; sequences?: Record<string, number>; result?: { winnerIds: string[]; completedAt: string } } | undefined;
+  if (!stored || stored.matchId !== roomId) throw new Error("host matched arena snapshot required");
+  const arena = routeArena(context, payload);
+  if (!arena.players.includes(caller.id)) throw new Error("arena membership required");
+  const view = { ...arenaSnapshot(arena), lastSequence: stored.sequences?.[caller.id] ?? 0 };
+  if (view.state === "finished") {
+    const finished = stored.result;
+    if (!finished || !Array.isArray(finished.winnerIds) || !finished.winnerIds.length ||
+        new Set(finished.winnerIds).size !== finished.winnerIds.length ||
+        finished.winnerIds.some(winner => !arena.players.includes(winner)))
+      throw new Error("invalid stored arena result");
+    const result = { resultId: `${arena.projectId}:${roomId}-${Date.parse(finished.completedAt)}`,
+      projectId: arena.projectId, roomId, winnerIds: [...finished.winnerIds], completedAt: finished.completedAt };
+    validateMatchResult(result);
+    return { ...view, result };
+  }
+  return view;
+}

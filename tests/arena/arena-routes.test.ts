@@ -1,6 +1,6 @@
 import { deepEqual, equal, throws } from "node:assert/strict";
 import { test } from "node:test";
-import { input, result, snapshot, start, connect, playerInput, interrupt, startMatchedArena } from "../../plugins/arena/index.js";
+import { input, result, snapshot, start, connect, playerInput, interrupt, startMatchedArena, playerSnapshot } from "../../plugins/arena/index.js";
 import type { ObservationIntent, PluginContext } from "../../plugins/sdk-typescript/src/index.js";
 
 function context(id: string, observations: ObservationIntent[]): PluginContext {
@@ -168,4 +168,36 @@ test("matched Arena startup uses only the durable roster and does not reset an a
   deepEqual(startMatchedArena(admitted, { ...request, _brainArena: stored }), { ...view, created: false });
   throws(() => startMatchedArena(admitted, { ...request, _brainArena: { ...stored, state: "finished" } }), /already ended/);
   deepEqual(events, [{ event: "started", payload: { roomId, playerCount: 2 } }]);
+});
+
+test("player snapshot projects only the admitted player's sequence and public result", () => {
+  const events: ObservationIntent[] = [];
+  const ctx = context("matched-snapshot", events);
+  const roomId = "match-123";
+  const players = ["matched-snapshot:alice", "matched-snapshot:bob"];
+  const user = (id: string): PluginContext => {
+    const actor = { kind: "user" as const, id, authenticated: true, level: "authenticated" as const };
+    return { ...ctx, execution: { operation: "arena.player.snapshot" }, auth: { actor, caller: actor, permissions: [],
+      can: (capability, resource) => capability === "arena.snapshot" && resource === roomId } };
+  };
+  const alice = user(players[0]);
+  const bob = user(players[1]);
+  const stored = { matchId: roomId, state: "active", players, sequences: { [players[0]]: 3, [players[1]]: 7 }, secret: "hidden" };
+  const request = { roomId, _brainArena: stored };
+  const view = { projectId: ctx.project.id, roomId, state: "active", players, lastSequence: 3 };
+  deepEqual(playerSnapshot(alice, request), view);
+  deepEqual(playerSnapshot(bob, request), { ...view, lastSequence: 7 });
+  deepEqual(playerSnapshot(alice, { ...request, _brainArena: { ...stored, sequences: {} } }), { ...view, lastSequence: 0 });
+  throws(() => playerSnapshot(ctx, request), /authorization required/);
+  throws(() => playerSnapshot(user("matched-snapshot:outsider"), request), /membership required/);
+  throws(() => playerSnapshot(alice, { roomId }), /host matched arena snapshot required/);
+  throws(() => playerSnapshot(alice, { ...request, roomId: "other" }), /authorization required/);
+  const completedAt = "2026-01-01T00:00:00Z";
+  const result = { winnerIds: [players[0]], completedAt };
+  deepEqual(playerSnapshot(alice, { ...request, _brainArena: { ...stored, state: "finished", result } }), {
+    ...view, state: "finished", result: { ...result, resultId: `${ctx.project.id}:${roomId}-${Date.parse(completedAt)}`, projectId: ctx.project.id, roomId },
+  });
+  throws(() => playerSnapshot(alice, { ...request, _brainArena: { ...stored, state: "finished", result: { ...result, winnerIds: ["outsider"] } } }), /invalid stored arena result/);
+  deepEqual(playerSnapshot(alice, { ...request, _brainArena: { ...stored, state: "interrupted", interruption: { reason: "internal operator note" } } }), { ...view, state: "interrupted" });
+  deepEqual(events, []);
 });
