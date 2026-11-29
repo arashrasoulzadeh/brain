@@ -123,7 +123,7 @@ func (h *grpcHost) Connect(stream pb.Synapse_ConnectServer) error {
 		return status.Error(codes.Internal, "session unavailable")
 	}
 	sessionID := hex.EncodeToString(random)
-	session, err := NewSession(Config{WorkerID: id, SessionID: sessionID, MaxPending: int(reg.Slots), QueueSize: int(reg.Slots) * 2})
+	session, err := NewSession(Config{WorkerID: id, SessionID: sessionID, MaxPending: int(reg.Slots), QueueSize: int(reg.Slots) * 2, CredentialDeadline: info.State.PeerCertificates[0].NotAfter})
 	if err != nil {
 		return status.Error(codes.InvalidArgument, "invalid session")
 	}
@@ -217,6 +217,9 @@ func (h *grpcHost) Connect(stream pb.Synapse_ConnectServer) error {
 }
 
 func (h *grpcHost) receive(ctx context.Context, session *Session, worker *cortex.Session, id string, maxSlots int, m *pb.NeuronMessage, send func(*pb.BrainMessage) error) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	switch body := m.Body.(type) {
 	case *pb.NeuronMessage_Pulse:
 		if body.Pulse == nil || int(body.Pulse.Slots) > maxSlots {
@@ -262,6 +265,10 @@ func (h *grpcHost) receive(ctx context.Context, session *Session, worker *cortex
 			return err
 		}
 		go func() {
+			if callCtx.Err() != nil {
+				session.FinishHostCall(lease, callID)
+				return
+			}
 			output, err := handler(callCtx, operation, input)
 			if !session.FinishHostCall(lease, callID) {
 				return
