@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `df321252` — 2026-11-30 01:27:45 +0330 — docs: consolidate outstanding work into todo.md
+  Files: .agents/phase-00.md,AGENTS.md README.md,docs/index.md docs/unified-execution-architecture.md,implementation/00-local-foundation.md implementation/01-project-and-plugin-host.md,implementation/02-co-op-arena.md implementation/03-app-data-and-auth.md,implementation/04-go-functions-and-turns.md implementation/05-plugin-ui-and-workflows.md,implementation/06-clients-and-release.md implementation/dynamic-runtime.md,implementation/plugin-context-observations.md phases.md,roadmap_admin.md roadmap_backend.md,roadmap_client.md todo.md
+- `985f151b` — 2026-11-29 21:50:54 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `49e3e678` — 2026-11-30 01:20:42 +0330 — Merge pull request #95 from arashrasoulzadeh/feat/database-server-credential-foundation
   Files: 
 - `7673d5c8` — 2026-11-29 22:47:42 +0330 — feat(database): add host-only scoped server credential storage
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: 
 - `60ce1aad` — 2026-11-29 15:41:21 +0330 — Merge pull request #89 from arashrasoulzadeh/fix/manifest-worker-raw-frame-bound
   Files: 
-- `2ae731eb` — 2026-11-29 15:41:17 +0330 — Merge pull request #88 from arashrasoulzadeh/fix/subscription-ticket-lifetime-validation
-  Files: 
-- `171adc93` — 2026-11-29 15:41:05 +0330 — Merge pull request #87 from arashrasoulzadeh/fix/durable-observation-queue-identity
-  Files: tests/plugin/durable_host_observation_test.go
