@@ -3,6 +3,60 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `01d442d8` — 2026-11-29 15:41:26 +0330 — Merge pull request #90 from arashrasoulzadeh/fix/measure-real-postgres-coverage
+  Files: 
+- `60ce1aad` — 2026-11-29 15:41:21 +0330 — Merge pull request #89 from arashrasoulzadeh/fix/manifest-worker-raw-frame-bound
+  Files: 
+- `2ae731eb` — 2026-11-29 15:41:17 +0330 — Merge pull request #88 from arashrasoulzadeh/fix/subscription-ticket-lifetime-validation
+  Files: 
+- `171adc93` — 2026-11-29 15:41:05 +0330 — Merge pull request #87 from arashrasoulzadeh/fix/durable-observation-queue-identity
+  Files: tests/plugin/durable_host_observation_test.go
+- `a3b194c1` — 2026-11-29 15:41:00 +0330 — Merge pull request #86 from arashrasoulzadeh/fix/observation-event-schema-integrity
+  Files: 
+- `3de9919c` — 2026-11-29 15:40:55 +0330 — Merge pull request #85 from arashrasoulzadeh/fix/observation-source-commit-revocation
+  Files: 
+- `edd11a5e` — 2026-11-29 15:40:47 +0330 — Merge pull request #84 from arashrasoulzadeh/fix/documentation-heading-ci
+  Files: 
+- `b0a731cc` — 2026-11-29 15:23:29 +0330 — fix(ci): preserve exact shell selector and unique coverage jobs
+  Files: .github/workflows/coverage.yml
+- `279870bb` — 2026-11-29 15:23:00 +0330 — docs(quality): document real PostgreSQL coverage evidence
+  Files: docs/quality.md
+- `898506f7` — 2026-11-29 15:22:57 +0330 — ci(coverage): measure real PostgreSQL integration statements with explicit PASS gates
+  Files: .github/workflows/coverage.yml
+- `0f6cc0ac` — 2026-11-29 15:21:06 +0330 — fix(worker): check original UTF-8 frame size before parsing
+  Files: scripts/typescript-worker.mjs
+- `34e3a785` — 2026-11-29 15:21:03 +0330 — test(worker): enforce original UTF-8 request byte boundary and recovery
+  Files: tests/plugin/manifest-worker-frame-limit.test.ts
+- `8242a6e9` — 2026-11-29 15:20:23 +0330 — fix(subscriptions): reject invalid ticket lifetime and stored identity
+  Files: plugins/subscriptions/routes.ts
+- `8726432e` — 2026-11-29 15:20:21 +0330 — fix(subscriptions): reject invalid ticket lifetime and stored identity
+  Files: plugins/subscriptions/authorization.ts
+- `3ca9ae10` — 2026-11-29 15:20:04 +0330 — test(subscriptions): reject nonfinite and mismatched ticket credentials
+  Files: tests/subscriptions/subscriptions.test.ts
+- `d85319d4` — 2026-11-29 15:19:10 +0330 — fix(observations): bind queued envelopes to persisted row identity
+  Files: internal/plugin/observation_storage.go
+- `f9b485a0` — 2026-11-29 15:18:51 +0330 — test(observations): reject inconsistent durable queue identity and retry state
+  Files: tests/plugin/durable_host_observation_test.go
+- `21a4dd72` — 2026-11-29 15:18:03 +0330 — fix(observations): validate durable handoff fields before canonicalizing
+  Files: internal/plugin/observation_handoff.go
+- `48119ccd` — 2026-11-29 15:18:00 +0330 — fix(observations): reject ambiguous event object fields
+  Files: internal/plugin/observations.go
+- `728c22d9` — 2026-11-29 15:17:37 +0330 — test(observations): reject duplicate keys before durable handoff canonicalization
+  Files: tests/plugin/durable_host_observation_test.go
+- `1272f102` — 2026-11-29 15:17:35 +0330 — test(observations): reject ambiguous duplicate worker event keys
+  Files: tests/plugin/observations_test.go
+- `f5bdf0fb` — 2026-11-29 15:16:09 +0330 — fix(observations): bind source authorization to observer effect commit
+  Files: internal/plugin/registry_workers.go
+- `7035845b` — 2026-11-29 15:16:07 +0330 — fix(observations): bind source authorization to observer effect commit
+  Files: internal/plugin/observation_queue.go
+- `1e5bb4a4` — 2026-11-29 15:16:03 +0330 — fix(observations): bind source authorization to observer effect commit
+  Files: internal/plugin/worker.go
+- `f80456a5` — 2026-11-29 15:15:47 +0330 — test(observations): reject effects after in-flight publisher grant revocation
+  Files: tests/plugin/observation_queue_test.go
+- `b25ec8c3` — 2026-11-29 15:14:29 +0330 — fix(browser): select exact developer guide heading anchor
+  Files: tests/browser/documentation.test.mjs
+- `38e7adbd` — 2026-11-29 11:03:22 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `0b92e3d1` — 2026-11-29 14:31:03 +0330 — Merge pull request #83 from arashrasoulzadeh/fix/atomic-analytics-outbox-conflict
   Files: 
 - `e1f5cd70` — 2026-11-29 14:30:58 +0330 — Merge pull request #82 from arashrasoulzadeh/fix/synapse-credential-lease-bound-host-calls
@@ -49,57 +103,3 @@ Automatically generated from commits on main.
   Files: internal/database/change_handoff.go,internal/database/change_invalidation.go internal/database/outbox.go,tests/database/scoped_capture_postgres_test.go
 - `4cce5a4c` — 2026-11-29 12:36:01 +0330 — fix(auth): preserve request cancellation across identity resolution
   Files: internal/admin/functions.go,internal/plugin/user_session.go internal/plugin/websocket_gateway.go
-- `c1741c2c` — 2026-11-29 12:35:09 +0330 — test(auth): reproduce dropped HTTP cancellation during session resolution
-  Files: tests/plugin/user_session_cancellation_test.go
-- `a4193d06` — 2026-11-29 12:30:23 +0330 — test(database): exercise native HTTP watches and function write invalidations
-  Files: tests/plugin/database_published_function_postgres_test.go,tests/plugin/database_published_function_runtime_test.go
-- `4dfc2c00` — 2026-11-29 12:21:31 +0330 — test(database): verify receipt recovery and revoked watch delivery against PostgreSQL
-  Files: tests/plugin/access_management_test.go,tests/plugin/database_watch_postgres_test.go
-- `26b3727a` — 2026-11-28 22:27:04 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `d5024d28` — 2026-11-29 01:56:53 +0330 — Merge pull request #75 from arashrasoulzadeh/fix/backend-release-verification
-  Files: 
-- `7670d21e` — 2026-11-29 01:48:35 +0330 — Exercise concurrent PostgreSQL leases and cross-host recovery
-  Files: tests/plugin/database_watch_postgres_test.go
-- `2c92a534` — 2026-11-29 01:48:07 +0330 — Check rendered documentation headings independently of permalink labels
-  Files: tests/browser/documentation.test.mjs
-- `2284ebb4` — 2026-11-29 01:44:07 +0330 — Trigger database CI for integration test changes and require native tests to execute
-  Files: .github/workflows/database.yml
-- `4a3fe8fd` — 2026-11-29 01:44:04 +0330 — Align browser smoke assertions with the current documentation homepage
-  Files: tests/browser/documentation.test.mjs
-- `bfdbfcf7` — 2026-11-28 22:10:20 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `ce75ca81` — 2026-11-29 01:40:09 +0330 — Prune verified roadmap subtasks and consolidate remaining gates
-  Files: roadmap.md
-- `885c09df` — 2026-11-28 22:02:00 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `9529c6e3` — 2026-11-29 01:27:06 +0330 — Consolidate remaining work into one active roadmap
-  Files: .agents/phase-00.md,AGENTS.md implementation/00-local-foundation.md,implementation/01-project-and-plugin-host.md implementation/02-co-op-arena.md,implementation/03-app-data-and-auth.md implementation/04-go-functions-and-turns.md,implementation/05-plugin-ui-and-workflows.md implementation/06-clients-and-release.md,implementation/dynamic-runtime.md implementation/plugin-context-observations.md,phases.md roadmap.md,roadmap_admin.md roadmap_backend.md,roadmap_client.md
-- `ceacebdd` — 2026-11-29 01:24:50 +0330 — Merge pull request #74 from arashrasoulzadeh/docs/brain-site-redesign
-  Files: 
-- `e5db9009` — 2026-11-29 01:23:15 +0330 — docs: redesign Brain landing, navigation, and documentation experience
-  Files: README.md,docs/admin-pages/README.md docs/admins.html,docs/admins.md docs/assets/brain.css,docs/assets/brain.svg docs/assets/brand.css,docs/browser-quickstart.md docs/deployment-runbook.md,docs/developers.html docs/developers.md,docs/flutter-quickstart.md docs/http-api.md,docs/index.html docs/index.md,docs/phase-options.html docs/plugin-guides/index.md,docs/plugin-manifest.md docs/quality.md,docs/restore-runbook.md docs/runtime-operations.md,docs/sdk-reference.md docs/site.css,mkdocs.yml scripts/docs_navigation.py,tests/documentation/test_docs_navigation.py
-- `d0756402` — 2026-11-29 01:22:14 +0330 — Prune verified roadmap tasks and reconcile duplicated backend checklist
-  Files: roadmap.md,roadmap_admin.md roadmap_backend.md
-- `cf757e8a` — 2026-11-28 21:50:54 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `c3552aeb` — 2026-11-29 01:18:59 +0330 — Merge pull request #71 from arashrasoulzadeh/database-live-watch-integration
-  Files: 
-- `2b784d36` — 2026-11-29 01:18:44 +0330 — Merge main into database watch integration and reconcile verification roadmap
-  Files: roadmap_backend.md
-- `a1983cd9` — 2026-11-29 01:17:34 +0330 — Merge pull request #73 from arashrasoulzadeh/published-function-database
-  Files: 
-- `e3c6facb` — 2026-11-29 01:14:25 +0330 — Verify GET mutation rejection and revocation between staging and database commit
-  Files: tests/plugin/database_published_function_postgres_test.go,tests/plugin/database_published_function_runtime_test.go
-- `e711f136` — 2026-11-29 01:13:21 +0330 — Show pinned, revoked and republish-required database scopes in function settings
-  Files: admin-nextjs/app/functions/[name]/view.tsx,admin-nextjs/app/lib/function-studio.ts docs/functions-runtime.md,tests/admin/function-inspection.test.ts
-- `318efda0` — 2026-11-29 01:12:03 +0330 — Expose sanitized operator database denial diagnostics without leaking public details
-  Files: internal/admin/functions.go,internal/admin/published_function_database.go roadmap_backend.md,tests/plugin/database_published_function_postgres_test.go
-- `275bdecc` — 2026-11-29 01:09:29 +0330 — Recheck authorization before staging, enforce host call budget, record verified PostgreSQL evidence
-  Files: internal/admin/published_function_database.go,roadmap_backend.md tests/neuron/function_database_macos_test.go
-- `4290c47f` — 2026-11-29 01:08:00 +0330 — Exercise function get/update/delete, independent flags, projection and cross-project denial against PostgreSQL
-  Files: tests/plugin/database_published_function_postgres_test.go
-- `a2614926` — 2026-11-29 01:07:02 +0330 — Repair workflow YAML and preserve exact native test selectors
-  Files: .github/workflows/database.yml
-- `aa7ac0ae` — 2026-11-29 01:06:59 +0330 — Repair workflow YAML and preserve exact native test selectors
-  Files: .github/workflows/test.yml
