@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { readAdminSession } from "../lib/admin-api";
 import type { AdminContribution } from "../lib/admin-registry";
-import { adminEmbeddedExtensions } from "../lib/admin-registry";
+import { adminEmbeddedExtensions, inventoryActionValues, inventorySelectionOperation } from "../lib/admin-registry";
 import { adminPageRevision, invokeAdminAction } from "../lib/admin-sdk";
 import { AdminResultRenderer } from "./admin-results";
 import { AdminInventory } from "./admin-inventory";
@@ -35,6 +35,7 @@ export function ActionForm({ contribution }: { contribution: AdminContribution }
   const filesPage = contribution.pluginID === "files" && contribution.page.id === "operations";
   const uploadField = filesPage && operation === "files.upload";
   const controlsDisabled = busy || fileReading;
+  const inventoryOperation = inventorySelectionOperation(contribution.page);
   function updateValues(update: (previous: Record<string, string>) => Record<string, string>) {
     setLastQuery(undefined); setResult(undefined); setError(""); setConfirmation(""); setCompleted(false); setValues(update);
   }
@@ -42,9 +43,7 @@ export function ActionForm({ contribution }: { contribution: AdminContribution }
     if (controlsDisabled) return;
     setBinaryFile(undefined); setOperation(next); setResult(undefined); setError(""); setLastQuery(undefined); setPayload("{}");
     setConfirmation(""); setCompleted(false); setProgress(""); setFilePercent(undefined);
-    const field = contribution.page.inventory?.select_field;
-    setValues((previous): Record<string, string> => key !== undefined && field ? { [field]: key } :
-      dialogOpen && filesPage && next !== "files.upload" && previous.key ? { key: previous.key } : {});
+    setValues(previous => inventoryActionValues(contribution.page, next, previous, dialogOpen, key, !filesPage || next !== "files.upload"));
     setDialogOpen(true);
   }
   function closeDialog() {
@@ -122,11 +121,7 @@ export function ActionForm({ contribution }: { contribution: AdminContribution }
     <div className="section-heading"><div className="panel-heading"><h2>{contribution.page.title}</h2><p className="muted">{contribution.projectID} · {contribution.pluginID}@{contribution.version}</p></div><PluginManageLink projectID={contribution.projectID} pluginID={contribution.pluginID} version={contribution.version} /></div>
     <div className="lifecycle-actions" aria-label="Plugin actions">{contribution.page.actions.map(item => <button key={item.operation} type="button" className="secondary" disabled={controlsDisabled} onClick={() => selectOperation(item.operation)}>{item.title}</button>)}</div>
     {contribution.page.inventory && <AdminInventory contribution={contribution} refresh={inventoryRefresh} disabled={controlsDisabled}
-      onSelect={contribution.page.actions.some(item => item.fields?.some(field => field.name === contribution.page.inventory?.select_field && field.type === "string")) ? key => {
-        const matching = contribution.page.actions.find(item => item.read_only && item.fields?.some(field => field.name === contribution.page.inventory?.select_field)) ??
-          contribution.page.actions.find(item => item.fields?.some(field => field.name === contribution.page.inventory?.select_field));
-        if (matching) selectOperation(matching.operation, key);
-      } : undefined} />}
+      onSelect={inventoryOperation ? key => selectOperation(inventoryOperation, key) : undefined} />}
     {dialogOpen && <AdminDialog title={action?.title ?? contribution.page.title} scope={contribution.projectID + " · " + contribution.pluginID + "@" + contribution.version} busy={controlsDisabled} onClose={closeDialog}>
     <form className="admin-operation-form" onSubmit={event => { event.preventDefault(); if (!controlsDisabled && !confirmation) void run(); }}>
       <label>Operation<select disabled={controlsDisabled || !!confirmation} value={operation} onChange={event => selectOperation(event.target.value)}>
