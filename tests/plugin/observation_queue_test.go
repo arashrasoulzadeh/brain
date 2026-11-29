@@ -3,6 +3,7 @@ package plugin_test
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"path/filepath"
 	"testing"
 	"time"
@@ -160,5 +161,129 @@ func TestStorageMutationAndObservationEnqueueAreAtomic(t *testing.T) {
 	rows, err := storage.Rows("project", "messages")
 	if err != nil || len(rows) != 0 {
 		t.Fatalf("mutation escaped transaction: %+v %v", rows, err)
+	}
+}
+
+func TestConcurrentAnalyticsEffectAndOutboxRemainAtomic(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "analytics-conflict.sqlite")
+	first, err := plugin.OpenSQLiteStorage(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer first.Close()
+	publisher := plugin.Manifest{ID: "analytics", Version: "1", HostAPI: 1, Capabilities: []string{"analytics.capture"}, Routes: []plugin.Route{{Operation: "analytics.capture", Function: "capture", Capability: "analytics.capture"}}, Events: []plugin.EventSpec{{Name: "captured", Fields: map[string]string{"name": "string"}}}}
+	subscriber := plugin.Manifest{ID: "observer", Version: "1", HostAPI: 1, Capabilities: []string{"observe.analytics.captured"}, Observers: []plugin.ObserverSpec{{Plugin: "analytics", Event: "captured", Function: "record", Capability: "observe.analytics.captured"}}}
+	makeRegistry := func(storage *plugin.SQLiteStorage) *plugin.Registry {
+		t.Helper()
+		r := plugin.NewRegistry(1)
+		for _, m := range []plugin.Manifest{publisher, subscriber} {
+			if err := r.Register(m); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := r.BindSQLiteStorage(storage); err != nil {
+			t.Fatal(err)
+		}
+		return r
+	}
+	r1 := makeRegistry(first)
+	for _, m := range []plugin.Manifest{publisher, subscriber} {
+		if err := r1.SetReadiness(m.ID, m.Version, true); err != nil {
+			t.Fatal(err)
+		}
+		if err := r1.Install("project", m.ID, m.Version); err != nil {
+			t.Fatal(err)
+		}
+		for _, capability := range m.Capabilities {
+			if err := r1.Grant("project", m.ID, m.Version, capability); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := r1.Enable("project", m.ID, m.Version); err != nil {
+			t.Fatal(err)
+		}
+	}
+	second, err := plugin.OpenSQLiteStorage(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer second.Close()
+	r2 := makeRegistry(second)
+	request := func(name string) plugin.WorkerRequest {
+		payload, err := json.Marshal(map[string]any{"name": name, "fields": map[string]any{}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return plugin.WorkerRequest{Protocol: 1, ProjectID: "project", PluginID: "analytics", Version: "1", Operation: "analytics.capture", Payload: payload}
+	}
+	response := func(req plugin.WorkerRequest) plugin.WorkerResponse {
+		var event struct {
+			Name string `json:"name"`
+		}
+		if err := json.Unmarshal(req.Payload, &event); err != nil {
+			t.Fatal(err)
+		}
+		payload, err := json.Marshal(event)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return plugin.WorkerResponse{Protocol: 1, Success: true, Observations: []plugin.ObservationIntent{{Event: "captured", Payload: payload}}}
+	}
+	if err := r2.BindWorker("project", "analytics", "1", &storageCommitWorker{handle: response}); err != nil {
+		t.Fatal(err)
+	}
+	interleave := true
+	if err := r1.BindWorker("project", "analytics", "1", &storageCommitWorker{handle: func(req plugin.WorkerRequest) plugin.WorkerResponse {
+		if interleave {
+			interleave = false
+			// Both registries have independent invocation locks. Commit the
+			// second host's event after the first host prepared its snapshot.
+			if result, err := r2.InvokeAsOperator(request("fresh"), "root"); err != nil || !result.Success {
+				t.Fatalf("second host capture: %+v %v", result, err)
+			}
+		}
+		return response(req)
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if err := first.PutState("other", "analytics", "events", map[string]any{"events": []any{map[string]any{"name": "isolated"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := r1.InvokeAsOperator(request("stale"), "root"); !errors.Is(err, plugin.ErrModelConflict) {
+		t.Fatalf("stale analytics effect was not fenced: %v", err)
+	}
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	assertState := func(names ...string) {
+		t.Helper()
+		state, err := first.State("project", "analytics", "events")
+		if err != nil {
+			t.Fatal(err)
+		}
+		events, ok := state["events"].([]any)
+		if !ok || len(events) != len(names) {
+			t.Fatalf("analytics state: %+v", state)
+		}
+		for i, name := range names {
+			if event, ok := events[i].(map[string]any); !ok || event["name"] != name {
+				t.Fatalf("event %d: %+v", i, events[i])
+			}
+		}
+		var queued int
+		if err := db.QueryRow("SELECT count(*) FROM plugin_observation_queue WHERE project_id=?", "project").Scan(&queued); err != nil || queued != len(names) {
+			t.Fatalf("outbox does not match effects: %d %v", queued, err)
+		}
+	}
+	assertState("fresh")
+	if result, err := r1.InvokeAsOperator(request("stale"), "root"); err != nil || !result.Success {
+		t.Fatalf("retry against current snapshot: %+v %v", result, err)
+	}
+	assertState("fresh", "stale")
+	other, err := first.State("other", "analytics", "events")
+	if err != nil || other["events"].([]any)[0].(map[string]any)["name"] != "isolated" {
+		t.Fatalf("cross-project mutation: %+v %v", other, err)
 	}
 }
