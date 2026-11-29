@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `49e3e678` — 2026-11-30 01:20:42 +0330 — Merge pull request #95 from arashrasoulzadeh/feat/database-server-credential-foundation
+  Files: 
+- `7673d5c8` — 2026-11-29 22:47:42 +0330 — feat(database): add host-only scoped server credential storage
+  Files: docs/database-redesign.md,internal/database/provision.go internal/database/server_credential.go,tests/database/postgres_test.go tests/database/server_credential_postgres_test.go
+- `3e69001f` — 2026-11-29 13:51:32 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `b4971e11` — 2026-11-29 17:21:21 +0330 — Merge pull request #94 from arashrasoulzadeh/feat/postgres-observation-claims
   Files: 
 - `7fa2889b` — 2026-11-29 13:23:32 +0000 — docs: update changelog [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: 
 - `171adc93` — 2026-11-29 15:41:05 +0330 — Merge pull request #87 from arashrasoulzadeh/fix/durable-observation-queue-identity
   Files: tests/plugin/durable_host_observation_test.go
-- `a3b194c1` — 2026-11-29 15:41:00 +0330 — Merge pull request #86 from arashrasoulzadeh/fix/observation-event-schema-integrity
-  Files: 
-- `3de9919c` — 2026-11-29 15:40:55 +0330 — Merge pull request #85 from arashrasoulzadeh/fix/observation-source-commit-revocation
-  Files: 
-- `edd11a5e` — 2026-11-29 15:40:47 +0330 — Merge pull request #84 from arashrasoulzadeh/fix/documentation-heading-ci
-  Files: 
