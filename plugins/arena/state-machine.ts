@@ -266,3 +266,24 @@ function playerList(value: unknown): string[] {
 function arenaSnapshot(arena: ReturnType<typeof createArena>) {
   return { projectId: arena.projectId, roomId: arena.roomId, state: arena.getState(), players: [...arena.players] };
 }
+
+/** Start only from the host-owned matched-room roster; active retries do not reset state. */
+export function startMatchedArena(context: PluginContext, input: unknown) {
+  const payload = requireProjectInput(context, input);
+  const roomId = routeRoomId(payload);
+  const caller = context.auth?.caller;
+  if (context.execution.operation !== "arena.player.start" || !caller?.authenticated ||
+      caller.kind !== "user" || !context.auth?.can("arena.player.start", roomId))
+    throw new Error("player arena authorization required");
+  const players = playerList(payload.players);
+  if (!players.includes(caller.id) || players.length < 2 || new Set(players).size !== players.length ||
+      players.some(player => !player.startsWith(context.project.id + ":") || player.length <= context.project.id.length + 1) ||
+      !Object.hasOwn(payload, "_brainArena"))
+    throw new Error("matched arena membership required");
+  if (payload._brainArena === null) return { ...start(context, payload), created: true };
+  const arena = routeArena(context, payload);
+  if (arena.getState() !== "active" || arena.players.length !== players.length ||
+      arena.players.some((player, index) => player !== players[index]))
+    throw new Error("matched arena already ended or membership changed");
+  return { ...arenaSnapshot(arena), created: false };
+}

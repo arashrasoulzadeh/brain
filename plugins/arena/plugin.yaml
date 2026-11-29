@@ -27,6 +27,7 @@ capabilities:
   - arena.snapshot
   - arena.result
   - arena.admin.manage
+  - arena.player.start
 extension_points: []
 config_schema:
   tickRate: int
@@ -47,6 +48,14 @@ routes:
     function: start
     helper: sdk.context
     capability: arena.start
+    resource_field: roomId
+  - operation: arena.player.start
+    method: POST
+    path: /{roomId}/start
+    auth: user
+    function: startMatchedArena
+    helper: sdk.context
+    capability: arena.player.start
     resource_field: roomId
   - operation: arena.input
     method: POST

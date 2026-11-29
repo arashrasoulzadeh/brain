@@ -1,6 +1,6 @@
 import { deepEqual, equal, throws } from "node:assert/strict";
 import { test } from "node:test";
-import { input, result, snapshot, start, connect, playerInput, interrupt } from "../../plugins/arena/index.js";
+import { input, result, snapshot, start, connect, playerInput, interrupt, startMatchedArena } from "../../plugins/arena/index.js";
 import type { ObservationIntent, PluginContext } from "../../plugins/sdk-typescript/src/index.js";
 
 function context(id: string, observations: ObservationIntent[]): PluginContext {
@@ -148,4 +148,24 @@ test("operator interruption requires exact room authorization and retains a term
   throws(() => input(ctx, { roomId: "r", playerId: "a", sequence: 2, _brainArena: terminal }), /not active/);
   throws(() => result(ctx, { roomId: "r", winnerIds: ["a"], completedAt: request.interruptedAt, _brainArena: terminal }), /not active/);
   throws(() => interrupt(admitted, { ...request, _brainArena: terminal }), /invalid arena interruption/);
+});
+
+test("matched Arena startup uses only the durable roster and does not reset an active match", () => {
+  const events: ObservationIntent[] = [];
+  const ctx = context("matched-arena", events);
+  const roomId = "match-123";
+  const players = ["matched-arena:alice", "matched-arena:bob"];
+  const actor = { kind: "user" as const, id: players[0], authenticated: true, level: "authenticated" as const };
+  const admitted: PluginContext = { ...ctx, execution: { operation: "arena.player.start" }, auth: { actor, caller: actor, permissions: [], can: (capability, resource) => capability === "arena.player.start" && resource === roomId } };
+  const request = { roomId, players, _brainArena: null };
+  throws(() => startMatchedArena(ctx, request), /authorization required/);
+  throws(() => startMatchedArena(admitted, { roomId, players }), /membership required/);
+  throws(() => startMatchedArena(admitted, { ...request, players: ["matched-arena:bob", "matched-arena:charlie"] }), /membership required/);
+  throws(() => startMatchedArena(admitted, { ...request, players: [actor.id, "foreign:bob"] }), /membership required/);
+  const view = { projectId: ctx.project.id, roomId, players, state: "active" };
+  deepEqual(startMatchedArena(admitted, request), { ...view, created: true });
+  const stored = { state: "active", players, sequences: { [actor.id]: 3 } };
+  deepEqual(startMatchedArena(admitted, { ...request, _brainArena: stored }), { ...view, created: false });
+  throws(() => startMatchedArena(admitted, { ...request, _brainArena: { ...stored, state: "finished" } }), /already ended/);
+  deepEqual(events, [{ event: "started", payload: { roomId, playerCount: 2 } }]);
 });

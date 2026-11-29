@@ -25,8 +25,12 @@ func TestDurablePlayerPairingFIFOAndAtomicCommit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	arena, err := plugin.LoadManifest("../../plugins/arena/plugin.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
 	const project = "alpha"
-	r, storage := accessRegistry(t, auth, matchmaking, rooms)
+	r, storage := accessRegistry(t, auth, matchmaking, rooms, arena)
 	seedVerifiedSession(t, storage, project)
 	authWorker := &storageCommitWorker{handle: func(req plugin.WorkerRequest) plugin.WorkerResponse {
 		return plugin.WorkerResponse{Protocol: req.Protocol, Success: true, Payload: []byte(`{"userId":"alpha:alice"}`)}
@@ -277,9 +281,109 @@ func TestDurablePlayerPairingFIFOAndAtomicCommit(t *testing.T) {
 	if roomCalls < 2 {
 		t.Fatalf("room worker calls: %d", roomCalls)
 	}
+	closeDuringStart := false
+	arenaWorker := &storageCommitWorker{handle: func(req plugin.WorkerRequest) plugin.WorkerResponse {
+		var input struct {
+			RoomID   string
+			Players  []string
+			Snapshot json.RawMessage `json:"_brainArena"`
+		}
+		if err := json.Unmarshal(req.Payload, &input); err != nil {
+			t.Fatal(err)
+		}
+		if input.RoomID != matchID {
+			t.Fatalf("incorrect room: %s", req.Payload)
+		}
+		if req.Operation == "arena.player.start" && !slices.Equal(input.Players, []string{"alpha:alice", "alpha:charlie"}) {
+			t.Fatalf("forged arena roster: %s", req.Payload)
+		}
+		if closeDuringStart {
+			closed := map[string]any{}
+			for key, value := range room {
+				closed[key] = value
+			}
+			closed["closed"] = true
+			if err := storage.PutState(project, "rooms", matchID, closed); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return plugin.WorkerResponse{Protocol: req.Protocol, Success: true, Payload: []byte(`{"state":"active"}`)}
+	}}
+	installAccessTestPlugin(t, r, project, arena, arenaWorker)
+	startRoute, ok := arena.Route("arena.player.start")
+	if !ok || startRoute.Auth != "user" {
+		t.Fatal("missing player arena start route")
+	}
+	createAccessRule(t, r, project, "alice-arena-start", "user:alpha:alice", arena, startRoute, matchID, true)
+	arenaInvoke := func(action, body string) error {
+		t.Helper()
+		route, ok := r.MatchHTTPRoute(project, "POST", "/arena/"+matchID+"/"+action)
+		if !ok {
+			t.Fatalf("missing arena %s route", action)
+		}
+		var payload map[string]any
+		if err := json.Unmarshal([]byte(body), &payload); err != nil {
+			t.Fatal(err)
+		}
+		payload["roomId"] = matchID
+		encoded, err := json.Marshal(payload)
+		if err != nil {
+			t.Fatal(err)
+		}
+		result, err := r.InvokeHTTPRoute(project, route, encoded, "valid-session")
+		if err == nil && !result.Success {
+			t.Fatalf("arena worker failed: %+v", result)
+		}
+		return err
+	}
+	const startBody = `{"players":["alpha:intruder","alpha:other"]}`
+	if err := arenaInvoke("start", startBody); !errors.Is(err, plugin.ErrActorDenied) {
+		t.Fatalf("started without peer permission: %v", err)
+	}
+	createAccessRule(t, r, project, "charlie-arena-start", "user:alpha:charlie", arena, startRoute, matchID, true)
+	closeDuringStart = true
+	if err := arenaInvoke("start", startBody); !errors.Is(err, plugin.ErrModelConflict) {
+		t.Fatalf("stale room start: %v", err)
+	}
+	closeDuringStart = false
+	if got, err := storage.State(project, "arena", matchID); err != nil || got != nil {
+		t.Fatalf("arena committed on failed start: %+v %v", got, err)
+	}
+	if err := storage.PutState(project, "rooms", matchID, room); err != nil {
+		t.Fatal(err)
+	}
+	if err := arenaInvoke("start", startBody); err != nil {
+		t.Fatal(err)
+	}
+	started, err := storage.State(project, "arena", matchID)
+	if err != nil || started["matchId"] != matchID || !slices.Equal(started["players"].([]any), []any{"alpha:alice", "alpha:charlie"}) {
+		t.Fatalf("wrong arena: %+v %v", started, err)
+	}
+	connectRoute, _ := arena.Route("arena.connect")
+	inputRoute, _ := arena.Route("arena.player.input")
+	createAccessRule(t, r, project, "alice-arena-connect", "user:alpha:alice", arena, connectRoute, matchID, true)
+	createAccessRule(t, r, project, "alice-arena-input", "user:alpha:alice", arena, inputRoute, matchID, true)
+	if err := arenaInvoke("connect", "{}"); err != nil {
+		t.Fatal(err)
+	}
+	if err := arenaInvoke("input", `{"sequence":1,"payload":{}}`); err != nil {
+		t.Fatal(err)
+	}
+	if err := arenaInvoke("start", "{}"); err != nil {
+		t.Fatalf("idempotent arena startup: %v", err)
+	}
+	started, err = storage.State(project, "arena", matchID)
+	if err != nil || started["sequences"].(map[string]any)["alpha:alice"] != float64(1) {
+		t.Fatalf("arena retry reset sequence: %+v %v", started, err)
+	}
 	room["closed"] = true
 	if err := storage.PutState(project, "rooms", matchID, room); err != nil {
 		t.Fatal(err)
+	}
+	for _, action := range []string{"start", "connect", "input"} {
+		if err := arenaInvoke(action, `{"sequence":2}`); !errors.Is(err, plugin.ErrRoomClosed) {
+			t.Fatalf("closed room accepted arena %s: %v", action, err)
+		}
 	}
 	if err := provision(); !errors.Is(err, plugin.ErrRoomClosed) {
 		t.Fatalf("closed room reopened: %v", err)

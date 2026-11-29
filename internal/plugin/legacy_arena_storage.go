@@ -13,9 +13,12 @@ import (
 // its proposed state and observations. Never forward a caller-owned snapshot.
 func prepareArenaStorageEffect(storage *SQLiteStorage, request WorkerRequest) (WorkerRequest, func(sqliteExecutor) error, error) {
 	switch request.Operation {
-	case "arena.start", "arena.input", "arena.snapshot", "arena.result", "arena.connect", "arena.player.input", "arena.admin.interrupt":
+	case "arena.start", "arena.player.start", "arena.input", "arena.snapshot", "arena.result", "arena.connect", "arena.player.input", "arena.admin.interrupt":
 	default:
 		return request, nil, nil
+	}
+	if isMatchedArenaStart(request) {
+		return prepareMatchedArenaStart(storage, request)
 	}
 	var input map[string]any
 	if json.Unmarshal(request.Payload, &input) != nil || input == nil {
@@ -37,11 +40,27 @@ func prepareArenaStorageEffect(storage *SQLiteStorage, request WorkerRequest) (W
 			return request, nil, ErrModelSchema
 		}
 	}
+	if request.Operation == "arena.start" {
+		reserved, err := arenaRoomReserved(storage.db, request.ProjectID, room)
+		if err != nil {
+			return request, nil, err
+		}
+		if reserved {
+			return request, nil, ErrActorDenied
+		}
+	}
 	if request.Operation == "arena.start" && exists {
 		return request, nil, ErrModelConflict
 	}
 	if request.Operation != "arena.start" && !exists {
 		return request, nil, ErrStoredResourceMissing
+	}
+	var roomFence func(sqliteExecutor) error
+	if state != nil && state["matchId"] != nil && (request.Operation == "arena.connect" || request.Operation == "arena.player.input") {
+		roomFence, err = prepareMatchedArenaMemberFence(storage, request, room, state, previous)
+		if err != nil {
+			return request, nil, err
+		}
 	}
 	// Capture the original snapshot before constructing the proposed mutation.
 	payload := map[string]any{"roomId": room, "_brainArena": state}
@@ -93,7 +112,7 @@ func prepareArenaStorageEffect(storage *SQLiteStorage, request WorkerRequest) (W
 	}
 	request.Payload = encoded
 	if request.Operation == "arena.snapshot" || request.Operation == "arena.connect" {
-		return request, nil, nil
+		return request, roomFence, nil
 	}
 	// Freeze the proposed bytes. The CAS prevents stale writes across host
 	// processes as well as duplicate starts. The outbox shares this transaction.
@@ -102,6 +121,14 @@ func prepareArenaStorageEffect(storage *SQLiteStorage, request WorkerRequest) (W
 		return request, nil, err
 	}
 	return request, func(db sqliteExecutor) error {
+		if request.Operation == "arena.start" {
+			return insertStandaloneArena(db, request.ProjectID, room, string(next))
+		}
+		if roomFence != nil {
+			if err := roomFence(db); err != nil {
+				return err
+			}
+		}
 		return compareAndSwapPluginState(db, request.ProjectID, "arena", room, previous, exists, string(next))
 	}, nil
 }
@@ -124,6 +151,34 @@ func compareAndSwapPluginState(db sqliteExecutor, projectID, namespace, key, pre
 		return err
 	}
 	if n != 1 {
+		return ErrModelConflict
+	}
+	return nil
+}
+
+const arenaRoomReservationSQL = `SELECT 1 FROM plugin_state WHERE project_id=? AND state_key=? AND
+	(namespace='matchmaking.matches' OR (namespace='rooms' AND json_extract(value_json,'$.matchId') IS NOT NULL))`
+
+func arenaRoomReserved(db sqliteExecutor, project, room string) (bool, error) {
+	var reserved bool
+	err := db.QueryRow("SELECT EXISTS ("+arenaRoomReservationSQL+")", project, room).Scan(&reserved)
+	return reserved, err
+}
+
+// The predicate and insert share one write statement, including when a
+// separate host provisions the matched room after the operator's plan.
+func insertStandaloneArena(db sqliteExecutor, project, room, next string) error {
+	result, err := db.Exec(`INSERT INTO plugin_state(project_id,namespace,state_key,value_json)
+		SELECT ?,'arena',?,? WHERE NOT EXISTS (`+arenaRoomReservationSQL+`)
+		ON CONFLICT(project_id,namespace,state_key) DO NOTHING`, project, room, next, project, room)
+	if err != nil {
+		return err
+	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if count != 1 {
 		return ErrModelConflict
 	}
 	return nil

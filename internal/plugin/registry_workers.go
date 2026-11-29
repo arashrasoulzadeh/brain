@@ -199,7 +199,7 @@ func (r *Registry) invokeUsingWorker(request WorkerRequest, observer bool, overr
 	}
 	// The durable player ticket planner needs the host-validated installation
 	// configuration to pin the expiry at creation. Never read a caller's context.
-	if isMatchedRoomProvision(request) || request.PluginID == "matchmaking" && (request.Operation == "matchmaking.player.queue" || isMatchmakingPair(request)) {
+	if isMatchedArenaStart(request) || isMatchedRoomProvision(request) || request.PluginID == "matchmaking" && (request.Operation == "matchmaking.player.queue" || isMatchmakingPair(request)) {
 		context, err := r.invocationContext(request, observer)
 		if err != nil {
 			return WorkerResponse{}, err
@@ -458,6 +458,11 @@ func (r *Registry) authorizeInvocationLocked(request WorkerRequest, observer boo
 			if err := r.authorizePublishedDatabaseLocked(request, route, installation, resource); err != nil {
 				return err
 			}
+		}
+	}
+	if isMatchedArenaStart(request) && request.httpRoute != nil {
+		if err := r.authorizeMatchedArenaStartLocked(request, registered.Manifest, installation); err != nil {
+			return err
 		}
 	}
 	if isMatchedRoomProvision(request) && request.httpRoute != nil {

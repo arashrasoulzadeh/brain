@@ -9,6 +9,20 @@ import (
 // lock, so durable session/account mutations and access-rule changes cannot
 // interleave with assignment. Peers need a live session, not the caller's token.
 func authorizeMatchmakingMember(tx *sql.Tx, project, owner, digest, version, operation, ticketID string, now int64) error {
+	if err := authorizeLivePlayer(tx, project, owner, digest, now); err != nil {
+		return err
+	}
+	allowed, err := accessRuleAllowsIn(tx, project, "user:"+owner, "matchmaking", version, operation, operation, ticketID)
+	if err != nil {
+		return err
+	}
+	if !allowed {
+		return ErrActorDenied
+	}
+	return nil
+}
+
+func authorizeLivePlayer(tx *sql.Tx, project, owner, digest string, now int64) error {
 	username, ok := strings.CutPrefix(owner, project+":")
 	if !ok || !authUsername(username) {
 		return ErrActorDenied
@@ -40,13 +54,6 @@ func authorizeMatchmakingMember(tx *sql.Tx, project, owner, digest, version, ope
 		if !active {
 			return ErrActorDenied
 		}
-	}
-	allowed, err := accessRuleAllowsIn(tx, project, "user:"+owner, "matchmaking", version, operation, operation, ticketID)
-	if err != nil {
-		return err
-	}
-	if !allowed {
-		return ErrActorDenied
 	}
 	return nil
 }
