@@ -271,7 +271,7 @@ func (r *Registry) invokeUsingWorker(request WorkerRequest, observer bool, overr
 	if atomicCommit != nil && !observer {
 		deliveries = r.planWorkerObservations(request, response.Observations)
 	}
-	if request.httpRoute != nil || request.durableHostSource != nil {
+	if request.httpRoute != nil || request.durableHostSource != nil || request.workerObservationSource != nil {
 		r.lifecycleMu.RLock()
 		defer r.lifecycleMu.RUnlock()
 	}
@@ -307,7 +307,7 @@ func (r *Registry) invokeUsingWorker(request WorkerRequest, observer bool, overr
 }
 
 func (r *Registry) authorizeInvocation(request WorkerRequest, observer bool) error {
-	if request.httpRoute != nil || request.durableHostSource != nil {
+	if request.httpRoute != nil || request.durableHostSource != nil || request.workerObservationSource != nil {
 		r.lifecycleMu.RLock()
 		defer r.lifecycleMu.RUnlock()
 	}
@@ -326,6 +326,25 @@ func (r *Registry) authorizeInvocationLocked(request WorkerRequest, observer boo
 	}
 	if err := r.authorizeDurableHostObservationLocked(request, observer); err != nil {
 		return err
+	}
+	if source := request.workerObservationSource; source != nil {
+		// A persisted worker event cannot carry more authority than its
+		// original publisher. Recheck under the same locks as the effect.
+		if !observer || source.ProjectID != request.ProjectID ||
+			source.workerObservationSource != nil || source.durableHostSource != nil ||
+			request.accessPrincipal != pluginAccessPrincipal(source.PluginID, source.Version) ||
+			request.originalPrincipal() != source.originalPrincipal() {
+			return ErrGrantDenied
+		}
+		if active := r.active[source.ProjectID+":"+source.PluginID]; active != "" && active != source.Version {
+			return ErrDisabled
+		}
+		if active := r.active[request.ProjectID+":"+request.PluginID]; active != "" && active != request.Version {
+			return ErrDisabled
+		}
+		if err := r.authorizeInvocationLocked(*source, false); err != nil {
+			return err
+		}
 	}
 	if request.requireAccessPolicy && !r.accessInstalledLocked(request.ProjectID) {
 		return ErrActorDenied
