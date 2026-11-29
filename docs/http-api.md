@@ -126,6 +126,10 @@ See [function development and publication](functions-runtime.md) for valid sourc
 
 The generic worker RPC and SDK transport interfaces do not expose a network endpoint; only explicitly declared HTTP routes are published. In particular `/api/auth.signin` and `/api/rooms.join` are **not** routes mounted by this host. Use a trusted, project-authenticating adapter when implementing a product gateway. Never substitute an operator bearer for end-user authorization.
 
+### Authenticated matchmaking tickets
+
+The Matchmaking plugin declares project-user POST routes at `/{project}/matchmaking/player/queue`, `/player/status` and `/player/cancel` (the latter two use the same project and matchmaking prefix). Supply the ticket ID in the JSON body, plus scope when queuing. The host binds ownership to the verified user and checks the exact operation/resource grant. Assignment remains operator-only. See the [Matchmaking guide](plugin-guides/matchmaking.md) for payloads and remaining limitations.
+
 ### WebSocket admission boundary
 
 A manifest can opt a user-authenticated POST route into socket transport with `websocket_admission`, naming a separate user-authenticated worker operation using the same single path resource. Its worker must return `{"admitted":true}` only after membership validation. POST `/{project}/ws` with the project user bearer, same-host Origin and JSON `{"path":"/plugin/resource/command"}`. Use the returned ticket once within 60 seconds with WebSocket subprotocols `["brain.v1","ticket.<token>"]` on GET `/{project}/ws`. Do not put credentials in the URL. Send one JSON object per text message, omitting the resource and project identity. The host binds that resource, revalidates the session, exact installed route and worker admission for each invocation, and returns the worker response. Same-host HTTPS or loopback HTTP only; 64 KiB messages, 30-second idle timeout, 10-minute maximum connection lifetime and 256 concurrent connections. Tickets are process-local. Cross-origin, stale, unauthorized and replayed connections fail closed.

@@ -119,7 +119,8 @@ func prepareLegacyStorageEffect(storage *SQLiteStorage, request WorkerRequest) (
 	switch request.PluginID + "/" + request.Operation {
 	case "files/files.upload", "files/files.publish", "files/files.download", "files/files.metadata":
 		keyField = "key"
-	case "matchmaking/matchmaking.queue", "matchmaking/matchmaking.cancel", "matchmaking/matchmaking.assign", "matchmaking/matchmaking.status":
+	case "matchmaking/matchmaking.queue", "matchmaking/matchmaking.cancel", "matchmaking/matchmaking.assign", "matchmaking/matchmaking.status",
+		"matchmaking/matchmaking.player.queue", "matchmaking/matchmaking.player.cancel", "matchmaking/matchmaking.player.status":
 		keyField = "id"
 	case "rooms/rooms.create", "rooms/rooms.join", "rooms/rooms.reconnect", "rooms/rooms.result", "rooms/rooms.admin.remove-member", "rooms/rooms.admin.close":
 		keyField = "id"
@@ -191,6 +192,21 @@ func prepareLegacyStorageEffect(storage *SQLiteStorage, request WorkerRequest) (
 			payload["data"], payload["published"], payload["metadata"] = data, published, meta
 		}
 	case "matchmaking":
+		player := isPlayerMatchmakingOperation(request)
+		owner := ""
+		if player {
+			actor := invocationActor(request.accessPrincipal)
+			if actor.Kind != "user" || !actor.Authenticated || !strings.HasPrefix(actor.ID, request.ProjectID+":") {
+				return request, nil, ErrActorDenied
+			}
+			owner = actor.ID
+			if supplied, ok := input["playerId"]; ok && supplied != owner {
+				return request, nil, ErrActorDenied
+			}
+			if input["id"] != key || len(key) > 128 || !isValidProjectID(key) {
+				return request, nil, ErrInvalidWorkerRequest
+			}
+		}
 		// Freeze the admitted snapshot so a competing cancellation or assignment
 		// cannot be overwritten by a worker that planned its write earlier.
 		state, previous, exists, err := storage.stateSnapshot(request.ProjectID, "matchmaking", key)
@@ -198,6 +214,9 @@ func prepareLegacyStorageEffect(storage *SQLiteStorage, request WorkerRequest) (
 			return request, nil, err
 		}
 		if exists {
+			if player && (state == nil || state["playerId"] != owner) {
+				return request, nil, ErrStoredResourceMissing
+			}
 			if state == nil || state["id"] != key {
 				return request, nil, ErrModelSchema
 			}
@@ -207,26 +226,34 @@ func prepareLegacyStorageEffect(storage *SQLiteStorage, request WorkerRequest) (
 				return request, nil, ErrModelSchema
 			}
 		}
-		if request.Operation == "matchmaking.queue" {
+		if request.Operation == "matchmaking.queue" || request.Operation == "matchmaking.player.queue" {
 			if exists {
 				return request, nil, ErrModelConflict
 			}
 			state = map[string]any{"id": key, "status": "queued"}
+			if player {
+				scope, ok := input["scope"].(string)
+				if !ok || len(scope) > 128 || !isValidProjectID(scope) {
+					return request, nil, ErrInvalidWorkerRequest
+				}
+				state["playerId"], state["scope"] = owner, scope
+				state["createdAt"], state["pluginVersion"] = time.Now().UnixMilli(), request.Version
+			}
 		}
 		if state == nil {
 			return request, nil, ErrStoredResourceMissing
 		}
-		if request.Operation == "matchmaking.cancel" || request.Operation == "matchmaking.assign" {
+		if request.Operation == "matchmaking.cancel" || request.Operation == "matchmaking.player.cancel" || request.Operation == "matchmaking.assign" {
 			if state["status"] != "queued" {
 				return request, nil, ErrModelConflict
 			}
-			if request.Operation == "matchmaking.cancel" {
+			if request.Operation == "matchmaking.cancel" || request.Operation == "matchmaking.player.cancel" {
 				state["status"] = "cancelled"
 			} else {
 				state["status"] = "assigned"
 			}
 		}
-		if request.Operation != "matchmaking.status" {
+		if request.Operation != "matchmaking.status" && request.Operation != "matchmaking.player.status" {
 			next, err := json.Marshal(state)
 			if err != nil {
 				return request, nil, err
@@ -392,4 +419,17 @@ func prepareLegacyStorageEffect(storage *SQLiteStorage, request WorkerRequest) (
 	}
 	request.Payload = encoded
 	return request, commit, nil
+}
+
+// Player routes require durable state even when no storage planner is bound.
+func isPlayerMatchmakingOperation(request WorkerRequest) bool {
+	if request.PluginID != "matchmaking" {
+		return false
+	}
+	switch request.Operation {
+	case "matchmaking.player.queue", "matchmaking.player.status", "matchmaking.player.cancel":
+		return true
+	default:
+		return false
+	}
 }
