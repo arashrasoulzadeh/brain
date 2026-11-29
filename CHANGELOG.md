@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `31fba5ef` — 2026-11-30 01:37:55 +0330 — fix(matchmaking): fence durable ticket transitions against concurrent writers
+  Files: docs/plugin-guides/matchmaking.md,internal/plugin/legacy_storage_adapter.go tests/plugin/matchmaking_ticket_fencing_test.go,todo.md
+- `b3e904f4` — 2026-11-29 21:57:56 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `df321252` — 2026-11-30 01:27:45 +0330 — docs: consolidate outstanding work into todo.md
   Files: .agents/phase-00.md,AGENTS.md README.md,docs/index.md docs/unified-execution-architecture.md,implementation/00-local-foundation.md implementation/01-project-and-plugin-host.md,implementation/02-co-op-arena.md implementation/03-app-data-and-auth.md,implementation/04-go-functions-and-turns.md implementation/05-plugin-ui-and-workflows.md,implementation/06-clients-and-release.md implementation/dynamic-runtime.md,implementation/plugin-context-observations.md phases.md,roadmap_admin.md roadmap_backend.md,roadmap_client.md todo.md
 - `985f151b` — 2026-11-29 21:50:54 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: internal/database/outbox_renewal.go
 - `1d646d3c` — 2026-11-29 15:45:17 +0330 — test(database): exercise cross-host renewal and expired lease fencing
   Files: tests/database/postgres_test.go
-- `01d442d8` — 2026-11-29 15:41:26 +0330 — Merge pull request #90 from arashrasoulzadeh/fix/measure-real-postgres-coverage
-  Files: 
-- `60ce1aad` — 2026-11-29 15:41:21 +0330 — Merge pull request #89 from arashrasoulzadeh/fix/manifest-worker-raw-frame-bound
-  Files: 
