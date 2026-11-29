@@ -40,6 +40,28 @@ func deliveryContext(ctx context.Context) bool {
 	return ok && caller.ActorID == DeliveryPrincipal
 }
 
+// liveChangeLeaseDeadline rechecks the locked event after potentially slow
+// catalog and authorization work. The database supplies the remaining lease
+// duration, so a host with a skewed wall clock cannot extend the lease.
+// Measure from before the query to conservatively include its round trip.
+func liveChangeLeaseDeadline(ctx context.Context, tx *sql.Tx, outbox string, sequence int64, token string) (time.Time, error) {
+	started := time.Now()
+	var micros int64
+	err := tx.QueryRowContext(ctx, "SELECT (EXTRACT(EPOCH FROM (lease_until-pg_catalog.clock_timestamp()))*1000000)::bigint FROM "+outbox+
+		" WHERE sequence=$1 AND lease_token=$2::uuid AND delivery_state='leased'", sequence, token).Scan(&micros)
+	if errors.Is(err, sql.ErrNoRows) {
+		return time.Time{}, ErrDeliveryLease
+	}
+	if err != nil {
+		return time.Time{}, err
+	}
+	deadline := started.Add(time.Duration(micros) * time.Microsecond)
+	if micros <= 0 || !time.Now().Before(deadline) {
+		return time.Time{}, ErrDeliveryLease
+	}
+	return deadline, nil
+}
+
 func validateDeliveryOutcome(outcome DeliveryOutcome) error {
 	switch outcome.Status {
 	case "delivered":

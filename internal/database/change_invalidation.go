@@ -28,6 +28,7 @@ func (s *Store) PrepareInvalidation(ctx context.Context, sequence int64, token, 
 	}
 	caller, _ := project.CallerFromContext(ctx)
 	var result TableInvalidation
+	var verifyLease func() error
 	err := s.WithinProject(ctx, false, func(ctx context.Context, tx *sql.Tx, ns Namespace) error {
 		outbox, err := qualifiedRelation(ns, "_brain_outbox")
 		if err != nil {
@@ -38,7 +39,7 @@ func (s *Store) PrepareInvalidation(ctx context.Context, sequence int64, token, 
 		var fingerprint sql.NullString
 		var oldRaw, newRaw []byte
 		err = tx.QueryRowContext(ctx, "SELECT table_name,operation,scope_revision,scope_fingerprint,scope_old,scope_new FROM "+outbox+
-			" WHERE sequence=$1 AND lease_token=$2::uuid AND delivery_state='leased' AND lease_until>pg_catalog.statement_timestamp() FOR SHARE", sequence, token).
+			" WHERE sequence=$1 AND lease_token=$2::uuid AND delivery_state='leased' AND lease_until>pg_catalog.clock_timestamp() FOR SHARE", sequence, token).
 			Scan(&table, &operation, &revision, &fingerprint, &oldRaw, &newRaw)
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrDeliveryLease
@@ -86,10 +87,20 @@ func (s *Store) PrepareInvalidation(ctx context.Context, sequence int64, token, 
 		if err := authorize(table); err != nil {
 			return err
 		}
+		verifyLease = func() error {
+			_, err := liveChangeLeaseDeadline(ctx, tx, outbox, sequence, token)
+			return err
+		}
+		if err := verifyLease(); err != nil {
+			return err
+		}
 		result.Table = table
 		return nil
 	}, func() error {
-		return authorize(result.Table)
+		if err := authorize(result.Table); err != nil {
+			return err
+		}
+		return verifyLease()
 	})
 	if err != nil {
 		return TableInvalidation{}, err

@@ -38,7 +38,7 @@ func (s *Store) WithLeasedChange(ctx context.Context, expected ChangeLease, auth
 		var fingerprint sql.NullString
 		var oldRaw, newRaw []byte
 		err = tx.QueryRowContext(ctx, "SELECT sequence,table_name,operation,record_id,record_version,occurred_at,scope_revision,scope_fingerprint,scope_old,scope_new FROM "+outbox+
-			" WHERE sequence=$1 AND lease_token=$2::uuid AND delivery_state='leased' AND lease_until>pg_catalog.statement_timestamp() FOR SHARE", expected.Sequence, expected.Token).
+			" WHERE sequence=$1 AND lease_token=$2::uuid AND delivery_state='leased' AND lease_until>pg_catalog.clock_timestamp() FOR SHARE", expected.Sequence, expected.Token).
 			Scan(&actual.Sequence, &actual.Table, &actual.Operation, &actual.RecordID, &actual.RecordVersion, &actual.OccurredAt, &revision, &fingerprint, &oldRaw, &newRaw)
 		if errors.Is(err, sql.ErrNoRows) {
 			return ErrDeliveryLease
@@ -82,6 +82,15 @@ func (s *Store) WithLeasedChange(ctx context.Context, expected ChangeLease, auth
 		if err := authorize(); err != nil {
 			return err
 		}
-		return handoff(ctx)
+		deadline, err := liveChangeLeaseDeadline(ctx, tx, outbox, actual.Sequence, expected.Token)
+		if err != nil {
+			return err
+		}
+		handoffCtx, cancel := context.WithDeadline(ctx, deadline)
+		defer cancel()
+		if err := handoffCtx.Err(); err != nil {
+			return err
+		}
+		return handoff(handoffCtx)
 	}, authorize)
 }
