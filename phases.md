@@ -1,6 +1,6 @@
 # mBaaS implementation phases
 
-**Historical delivery plan, not an active checklist.** Track all remaining work in [roadmap.md](roadmap.md). The original phase criteria below are preserved for reference; they may describe superseded architecture and are not instructions to reimplement completed features.
+**Historical delivery plan, not an active checklist.** Track all remaining work in [todo.md](todo.md). The original phase criteria below are preserved for reference; they may describe superseded architecture and are not instructions to reimplement completed features.
 
 Use [plan.md](plan.md) for product and architecture decisions. Use the implementation guides for background and the current roadmap for execution. Start locally. The co-op arena is the first end-to-end milestone.
 

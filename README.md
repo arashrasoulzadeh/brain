@@ -2,7 +2,7 @@
 
 **Project-isolated backend for apps, websites, and games.**
 
-[Documentation](https://meetarash.ir/brain/) · [Developer guide](docs/developers.md) · [Operator guide](docs/admins.md) · [Roadmap](roadmap.md)
+[Documentation](https://meetarash.ir/brain/) · [Developer guide](docs/developers.md) · [Operator guide](docs/admins.md) · [Roadmap](todo.md)
 
 Brain combines a Go control plane with versioned TypeScript plugins, scoped durable storage and independently scheduled execution. All HTTP resources require a project prefix (`/{project}/...`) or the reserved `/_system` prefix; see the [HTTP contract](docs/http-api.md).
 
@@ -19,7 +19,7 @@ The host, plugin runtime and administration surface are implemented, with automa
 - Scoped plugin registration, installation, grants, and authorization.
 - Go formatting, unit tests, operator race checks, TypeScript lint and tests, admin type checks, and Docker integration checks in GitHub Actions.
 
-See the [roadmap](roadmap.md), [developer guide](docs/developers.md), and [admin guide](docs/admins.md).
+See the [roadmap](todo.md), [developer guide](docs/developers.md), and [admin guide](docs/admins.md).
 
 ## Local development
 

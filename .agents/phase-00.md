@@ -2,7 +2,7 @@
 
 Focus: minimal Go host, PostgreSQL, migrations, Compose, and CI.
 
-For foundation changes, use the relevant active item in `roadmap.md`; the historical Phase 00 guide is reference only. Keep the host small: command setup, configuration, HTTP package, database package, and health endpoints.
+For foundation changes, use the relevant active item in `todo.md`; the historical Phase 00 guide is reference only. Keep the host small: command setup, configuration, HTTP package, database package, and health endpoints.
 
 Verify in this order: focused Go test, package tests, migration test, Compose smoke test, then CI configuration checks.
 

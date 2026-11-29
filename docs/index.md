@@ -67,5 +67,5 @@ Project identity is authenticated by the host, never selected by a plugin. Corte
 Managed development uses Cortex for manifest-selected plugin computation and isolated user-function execution. Production routing, PostgreSQL application storage and distributed observation delivery have separate release gates. The running application uses SQLite; do not treat a roadmap entry or an inventory count as production readiness.
 
 <div class="brain-note" markdown="1">
-**Verify before deploying.** Consult the [roadmap](../roadmap.md), [quality gates](quality.md) and [deployment runbook](deployment-runbook.md) for current limitations and operational evidence.
+**Verify before deploying.** Consult the [roadmap](../todo.md), [quality gates](quality.md) and [deployment runbook](deployment-runbook.md) for current limitations and operational evidence.
 </div>

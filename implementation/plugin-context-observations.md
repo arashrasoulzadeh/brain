@@ -1,6 +1,6 @@
 # Plugin project context and observation migration
 
-**Historical implementation reference, not an active TODO list.** Track outstanding work in [roadmap.md](../roadmap.md). The original criteria and status notes below are retained for context; they may describe superseded architecture and do not establish current completion status.
+**Historical implementation reference, not an active TODO list.** Track outstanding work in [todo.md](../todo.md). The original criteria and status notes below are retained for context; they may describe superseded architecture and do not establish current completion status.
 
 Historical status at PR #6: implementation in progress; final integration gates pending at that time.
 
