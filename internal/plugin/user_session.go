@@ -21,7 +21,7 @@ func (r *Registry) InvokeWithUserSession(request WorkerRequest, token string) (W
 	request.accessPrincipal = "user:" + actor.ID
 	request.originPrincipal = ""
 	request.requireAccessPolicy = true
-	if isMatchmakingPair(request) || isMatchedRoomProvision(request) || isMatchedArenaStart(request) || isMatchedArenaSnapshot(request) || request.PluginID == "arena" && (request.Operation == "arena.connect" || request.Operation == "arena.player.input") {
+	if isMatchedGame(request) || isMatchmakingPair(request) || isMatchedRoomProvision(request) || isMatchedArenaStart(request) || isMatchedArenaSnapshot(request) || request.PluginID == "arena" && (request.Operation == "arena.connect" || request.Operation == "arena.player.input") {
 		request.userSessionDigest = authTokenDigest(token)
 	}
 	if request.PluginID == "database" {

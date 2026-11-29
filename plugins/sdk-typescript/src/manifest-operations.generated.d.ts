@@ -8,7 +8,7 @@ export interface ManifestOperations {
   "database": "database.changes.list" | "database.published.public.get" | "database.published.public.list" | "database.published.user.delete" | "database.published.user.get" | "database.published.user.insert" | "database.published.user.list" | "database.published.user.update" | "database.published.user.watch.close" | "database.published.user.watch.open" | "database.published.user.watch.poll" | "database.records.aggregate" | "database.records.bulk_delete" | "database.records.bulk_insert" | "database.records.bulk_update" | "database.records.delete" | "database.records.get" | "database.records.insert" | "database.records.list" | "database.records.transaction" | "database.records.update" | "database.records.upsert" | "database.tables.describe" | "database.tables.history" | "database.tables.list";
   "files": "files.download" | "files.metadata" | "files.publish" | "files.upload";
   "functions": "functions.call" | "functions.inspect" | "functions.invoke" | "functions.logs" | "functions.publish";
-  "games": "games.mode.describe" | "games.modes";
+  "games": "games.mode.describe" | "games.modes" | "games.player.move" | "games.player.snapshot" | "games.player.start";
   "invites": "invites.accept" | "invites.cancel" | "invites.create" | "invites.inspect";
   "matchmaking": "matchmaking.assign" | "matchmaking.cancel" | "matchmaking.player.cancel" | "matchmaking.player.match" | "matchmaking.player.queue" | "matchmaking.player.status" | "matchmaking.queue" | "matchmaking.status";
   "pvp": "pvp.describe";

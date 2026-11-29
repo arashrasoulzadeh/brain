@@ -460,6 +460,11 @@ func (r *Registry) authorizeInvocationLocked(request WorkerRequest, observer boo
 			}
 		}
 	}
+	if isMatchedGame(request) && request.httpRoute != nil {
+		if !r.matchedGameDependenciesAvailableLocked(request.ProjectID, registered.Manifest) {
+			return ErrDependencyMissing
+		}
+	}
 	if isMatchedArenaStart(request) && request.httpRoute != nil {
 		if err := r.authorizeMatchedArenaStartLocked(request, registered.Manifest, installation); err != nil {
 			return err
@@ -564,6 +569,9 @@ func validatePayloadProject(request WorkerRequest) error {
 	var payload map[string]json.RawMessage
 	if json.Unmarshal(request.Payload, &payload) == nil {
 		// Durable snapshots are reserved for the trusted host storage adapter.
+		if _, supplied := payload["_brainGame"]; request.PluginID == "games" && supplied {
+			return ErrInvalidWorkerRequest
+		}
 		if _, supplied := payload["_brainArena"]; request.PluginID == "arena" && supplied {
 			return ErrInvalidWorkerRequest
 		}

@@ -17,7 +17,7 @@ type legacyStoragePlanner struct {
 
 func (p legacyStoragePlanner) Supports(pluginID string) bool {
 	switch pluginID {
-	case "files", "matchmaking", "rooms", "analytics", "tables", "arena", "auth", "invites", "subscriptions":
+	case "games", "files", "matchmaking", "rooms", "analytics", "tables", "arena", "auth", "invites", "subscriptions":
 		return true
 	default:
 		return false
@@ -25,7 +25,7 @@ func (p legacyStoragePlanner) Supports(pluginID string) bool {
 }
 
 func (p legacyStoragePlanner) Prepare(request WorkerRequest) (WorkerRequest, func() error, error) {
-	if request.PluginID == "auth" || isMatchmakingPair(request) || isMatchedRoomProvision(request) || isMatchedArenaStart(request) || isMatchedArenaSnapshot(request) {
+	if request.PluginID == "auth" || isMatchmakingPair(request) || isMatchedRoomProvision(request) || isMatchedArenaStart(request) || isMatchedArenaSnapshot(request) || isMatchedGame(request) {
 		return request, nil, ErrInvalidWorkerRequest // requires response-aware commit
 	}
 	prepared, effect, err := prepareLegacyStorageEffect(p.storage, request)
@@ -44,6 +44,9 @@ func (p legacyStoragePlanner) prepareResponseWithObservations(request WorkerRequ
 	}
 	if isMatchmakingPair(request) {
 		return p.prepareMatchmakingPair(request)
+	}
+	if isMatchedGame(request) {
+		return p.prepareMatchedGame(request)
 	}
 	prepared, commit, err := p.prepareWithObservations(request)
 	if err != nil || commit == nil {

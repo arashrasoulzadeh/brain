@@ -1,0 +1,207 @@
+package plugin
+
+import (
+	"database/sql"
+	"encoding/json"
+	"reflect"
+	"slices"
+	"strings"
+	"time"
+)
+
+const matchedGameNamespace = "games.tic-tac-toe"
+
+// Game rules and their public projection belong to the Games worker. This
+// envelope binds its proposed state to the admitted room and storage revision.
+type matchedGameRecord struct {
+	ProjectID     string          `json:"projectId"`
+	RoomID        string          `json:"roomId"`
+	PluginVersion string          `json:"pluginVersion"`
+	Players       []string        `json:"players"`
+	Revision      int64           `json:"revision"`
+	Game          json.RawMessage `json:"game"`
+}
+
+func isMatchedGame(request WorkerRequest) bool {
+	if request.PluginID != "games" {
+		return false
+	}
+	switch request.Operation {
+	case "games.player.start", "games.player.move", "games.player.snapshot":
+		return true
+	default:
+		return false
+	}
+}
+
+func (r *Registry) matchedGameDependenciesAvailableLocked(project string, manifest Manifest) bool {
+	rooms, arena := 0, 0
+	for _, dependency := range manifest.OptionalDependencies {
+		if !r.invocationDependencyAvailableLocked(project, dependency) {
+			continue
+		}
+		if strings.HasPrefix(dependency, "rooms@") {
+			rooms++
+		}
+		if strings.HasPrefix(dependency, "arena@") {
+			arena++
+		}
+	}
+	return rooms == 1 && arena == 1
+}
+
+func decodeMatchedGame(raw []byte, project, room, version string, players []string) (matchedGameRecord, error) {
+	var record matchedGameRecord
+	var body map[string]any
+	if len(raw) > 8192 || json.Unmarshal(raw, &record) != nil ||
+		record.ProjectID != project || record.RoomID != room || record.PluginVersion != version ||
+		!slices.Equal(record.Players, players) || record.Revision < 0 ||
+		json.Unmarshal(record.Game, &body) != nil || body == nil {
+		return record, ErrInvalidWorkerRequest
+	}
+	return record, nil
+}
+
+func (p legacyStoragePlanner) prepareMatchedGame(request WorkerRequest) (WorkerRequest, func(*WorkerResponse, []observationDelivery) error, error) {
+	if p.storage == nil {
+		return request, nil, ErrStoredResourceMissing
+	}
+	actor := invocationActor(request.accessPrincipal)
+	if request.httpRoute == nil || request.userSessionDigest == "" || actor.Kind != "user" || !actor.Authenticated {
+		return request, nil, ErrActorDenied
+	}
+	var input struct {
+		RoomID           string          `json:"roomId"`
+		Cell             json.RawMessage `json:"cell"`
+		ExpectedRevision *int64          `json:"expectedRevision"`
+	}
+	if json.Unmarshal(request.Payload, &input) != nil || !isValidProjectID(input.RoomID) ||
+		len(input.RoomID) > 128 || request.httpRoute.Params["roomId"] != input.RoomID {
+		return request, nil, ErrInvalidWorkerRequest
+	}
+	room, rawRoom, err := loadMatchedArenaRoom(p.storage, request.ProjectID, input.RoomID)
+	if err != nil {
+		return request, nil, err
+	}
+	if !slices.Contains(room.Members, actor.ID) {
+		return request, nil, ErrStoredResourceMissing
+	}
+	if room.Closed {
+		return request, nil, ErrRoomClosed
+	}
+	if len(room.Members) != 2 {
+		return request, nil, ErrModelConflict
+	}
+	_, rawArena, arenaExists, err := p.storage.stateSnapshot(request.ProjectID, "arena", input.RoomID)
+	if err != nil {
+		return request, nil, err
+	}
+	if !arenaExists {
+		return request, nil, ErrStoredResourceMissing
+	}
+	var arena struct {
+		MatchID string   `json:"matchId"`
+		State   string   `json:"state"`
+		Players []string `json:"players"`
+	}
+	if json.Unmarshal([]byte(rawArena), &arena) != nil || arena.MatchID != input.RoomID ||
+		!slices.Equal(arena.Players, room.Members) {
+		return request, nil, ErrModelConflict
+	}
+	_, previous, exists, err := p.storage.stateSnapshot(request.ProjectID, matchedGameNamespace, input.RoomID)
+	if err != nil {
+		return request, nil, err
+	}
+	start := request.Operation == "games.player.start"
+	move := request.Operation == "games.player.move"
+	if !exists && !start {
+		return request, nil, ErrStoredResourceMissing
+	}
+	if (move || !exists) && arena.State != "active" {
+		return request, nil, ErrModelConflict
+	}
+	var stored matchedGameRecord
+	var snapshot any
+	var revision int64
+	if exists {
+		stored, err = decodeMatchedGame([]byte(previous), request.ProjectID, input.RoomID, request.Version, room.Members)
+		if err != nil {
+			return request, nil, err
+		}
+		snapshot, revision = json.RawMessage(previous), stored.Revision
+	}
+	if move {
+		if input.ExpectedRevision == nil || *input.ExpectedRevision != revision || revision >= 9007199254740991 {
+			return request, nil, ErrModelConflict
+		}
+		revision++
+	}
+	payload := map[string]any{"roomId": input.RoomID, "players": room.Members, "_brainGame": snapshot}
+	if move {
+		payload["cell"], payload["expectedRevision"] = input.Cell, input.ExpectedRevision
+	}
+	request.Payload, err = json.Marshal(payload)
+	if err != nil {
+		return request, nil, err
+	}
+	return request, func(response *WorkerResponse, deliveries []observationDelivery) error {
+		if len(response.Observations) != 0 || len(deliveries) != 0 {
+			return ErrInvalidWorkerRequest
+		}
+		next, err := decodeMatchedGame(response.Payload, request.ProjectID, input.RoomID, request.Version, room.Members)
+		if err != nil || next.Revision != revision {
+			return ErrInvalidWorkerRequest
+		}
+		if exists && !move {
+			var before, after any
+			if json.Unmarshal(stored.Game, &before) != nil || json.Unmarshal(next.Game, &after) != nil || !reflect.DeepEqual(before, after) {
+				return ErrInvalidWorkerRequest
+			}
+		}
+		encoded, err := json.Marshal(next)
+		if err != nil {
+			return err
+		}
+		tx, err := p.storage.db.Begin()
+		if err != nil {
+			return err
+		}
+		defer tx.Rollback()
+		if err := fenceArenaSnapshot(tx, request.ProjectID, "rooms", input.RoomID, rawRoom); err != nil {
+			return err
+		}
+		if err := fenceArenaSnapshot(tx, request.ProjectID, "arena", input.RoomID, rawArena); err != nil {
+			return err
+		}
+		if err := authorizeGameCaller(tx, request, actor.ID, input.RoomID); err != nil {
+			return err
+		}
+		if exists && !move {
+			err = fenceArenaSnapshot(tx, request.ProjectID, matchedGameNamespace, input.RoomID, previous)
+		} else {
+			err = compareAndSwapPluginState(tx, request.ProjectID, matchedGameNamespace, input.RoomID, previous, exists, string(encoded))
+		}
+		if err != nil {
+			return err
+		}
+		if err := tx.Commit(); err != nil {
+			return err
+		}
+		response.Payload = encoded
+		return nil
+	}, nil
+}
+
+func authorizeGameCaller(tx *sql.Tx, request WorkerRequest, player, room string) error {
+	if err := authorizeLivePlayer(tx, request.ProjectID, player, request.userSessionDigest, time.Now().UnixMilli()); err != nil {
+		return err
+	}
+	allowed, err := accessRuleAllowsIn(tx, request.ProjectID, "user:"+player, "games", request.Version, request.Operation, "games.play", room)
+	if err != nil {
+		return err
+	}
+	if !allowed {
+		return ErrActorDenied
+	}
+	return nil
+}

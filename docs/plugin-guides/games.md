@@ -6,9 +6,19 @@ Game-specific rules. [Authoritative manifest](../../plugins/games/plugin.yaml).
 
 Import the Tic-Tac-Toe initialization, move validation, winner/draw, recovery and replay helpers from Games. Reuse the shared PvP primitives instead of copying turn machinery. Game-specific logic does not belong in Rooms.
 
+### Authenticated matched-room Tic-Tac-Toe
+
+After provisioning and starting an Arena for two matched users, use a project-user bearer token and these POST routes:
+
+- `/{project}/games/tic-tac-toe/{roomId}/start`: empty JSON object; initializes the board or returns the existing game.
+- `/{project}/games/tic-tac-toe/{roomId}/move`: `{"cell":0,"expectedRevision":0}`.
+- `/{project}/games/tic-tac-toe/{roomId}/snapshot`: empty JSON object; recovers the board, turn, revision and terminal outcome.
+
+The first matched member plays X, the second O. The server derives the roster and caller, validates turns and vacant cells, and computes winners/draws using the existing TypeScript rules. Each committed move increments the revision. Retry stale requests by fetching the snapshot; restarting does not erase the board. The durable record is bound to the exact Games plugin version. Room closure, membership changes and permission revocation fence commits. Moves require active Arena state.
+
 ## Administrator
 
-Install and grant games.modes to list available modes. The discovery call is read-only and has no game session side effect. Keep game versions compatible with persisted state in your application.
+Install and grant games.modes to list available modes. The discovery call is read-only and has no game session side effect. Enable the exact optional Rooms and Arena dependencies for gameplay. Grant each participant the `games.play` capability with separate room-scoped access rules for `games.player.start`, `games.player.move` and `games.player.snapshot`. Do not grant operator credentials to clients. Retain the pinned Games version until active matches are resolved.
 
 ## Example payloads
 
@@ -18,6 +28,6 @@ Payload snippets are arguments to the declared operation, not standalone HTTP ro
 
 ## Limitations
 
-The discovery route is not a public Tic-Tac-Toe command server; local TypeScript mechanics require a trusted application integration.
+Mode discovery remains metadata-only. The authenticated matched-game routes use the SQLite compatibility store and HTTP polling, not WebSocket game broadcasts. The terminal board records a winner or draw, but does not yet finalize the generic Arena lifecycle, emit completion observations or persist a replay log. No game-specific UI or real two-client packaged verification is included.
 
 The Game modes workspace also exposes read-only `games.mode.describe` with `{"mode":"tic-tac-toe"}` for the built-in rules, board dimensions, player count and move contract. It uses the existing games.modes capability; it is not a persisted game-instance manager.

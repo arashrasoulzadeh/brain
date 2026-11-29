@@ -9,15 +9,23 @@ source_files:
   - index.ts
   - tic-tac-toe.ts
   - recovery.ts
+  - matched-game.ts
 imports:
   - ../sdk-typescript/src/index.js
   - ./index.js
   - ./tic-tac-toe.js
   - ./recovery.js
+  - ./matched-game.js
 plugin_imports:
+  - rooms@0.1.0
+  - arena@0.1.0
 dependencies: []
+optional_dependencies:
+  - rooms@0.1.0
+  - arena@0.1.0
 capabilities:
   - games.modes
+  - games.play
 extension_points:
   - games.rules
 config_schema: {}
@@ -38,6 +46,30 @@ routes:
     helper: sdk.context
     capability: games.modes
 
+  - operation: games.player.start
+    method: POST
+    path: /tic-tac-toe/{roomId}/start
+    auth: user
+    function: startTicTacToe
+    helper: sdk.context
+    capability: games.play
+    resource_field: roomId
+  - operation: games.player.move
+    method: POST
+    path: /tic-tac-toe/{roomId}/move
+    auth: user
+    function: moveTicTacToe
+    helper: sdk.context
+    capability: games.play
+    resource_field: roomId
+  - operation: games.player.snapshot
+    method: POST
+    path: /tic-tac-toe/{roomId}/snapshot
+    auth: user
+    function: snapshotTicTacToe
+    helper: sdk.context
+    capability: games.play
+    resource_field: roomId
 admin:
   version: 1
   pages:
