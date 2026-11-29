@@ -154,3 +154,68 @@ func TestFunctionReadManifestRejectsUnreviewedWrites(t *testing.T) {
 		t.Fatal("write route accepted as a function read")
 	}
 }
+
+func TestLegacyTableFunctionReadUsesBoundedProjectSnapshot(t *testing.T) {
+	m, err := plugin.LoadManifest("../../plugins/tables/plugin.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, storage := accessRegistry(t, m)
+	installAccessTestPlugin(t, r, "alpha", accessManifest(t), &contractWorker{ready: true})
+	for _, projectID := range []string{"alpha", "beta"} {
+		if err := storage.Append(projectID, "test", map[string]any{"owner": projectID}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var calls atomic.Int32
+	installAccessTestPlugin(t, r, "alpha", m, &storageCommitWorker{handle: func(req plugin.WorkerRequest) plugin.WorkerResponse {
+		calls.Add(1)
+		var payload struct {
+			Table string
+			Rows  []struct {
+				Row map[string]any
+			}
+			Page map[string]any
+		}
+		if err := json.Unmarshal(req.Payload, &payload); err != nil || req.ProjectID != "alpha" ||
+			req.Operation != "tables.read" || payload.Table != "test" ||
+			len(payload.Rows) != 1 || payload.Rows[0].Row["owner"] != "alpha" || payload.Page["total_rows"] != float64(1) {
+			t.Errorf("unexpected table snapshot: %s", req.Payload)
+			return plugin.WorkerResponse{Protocol: req.Protocol, ErrorCode: "unexpected snapshot"}
+		}
+		return plugin.WorkerResponse{Protocol: req.Protocol, Success: true, Payload: []byte(`{"rows":[{"row_index":0,"row":{"owner":"alpha"}}],"total_rows":1}`)}
+	}})
+	read, _ := m.Route("tables.read")
+	createAccessRule(t, r, "alpha", "legacy-read", "operator:root", m, read, "test", true)
+	if err := r.GrantResource("alpha", m.ID, m.Version, read.Capability, "test"); err != nil {
+		t.Fatal(err)
+	}
+	allow := func(capability string) error {
+		if capability != "tables.read" {
+			return plugin.ErrGrantDenied
+		}
+		return nil
+	}
+	input := json.RawMessage(`{"table":"test","limit":1}`)
+	result, err := r.InvokeFunctionRead("alpha", "operator:root", "tables.read", input, allow)
+	if err != nil || !result.Success || calls.Load() != 1 {
+		t.Fatalf("legacy function read failed: %v", err)
+	}
+	for _, attempt := range []struct {
+		principal, operation, payload string
+	}{
+		{"operator:root", "tables.read", `{"table":"private","limit":1}`},
+		{"operator:root", "tables.read", `{"table":"test","limit":1,"project_id":"beta"}`},
+		{"operator:root", "tables.read", `{"table":"test","limit":1,"rows":[{}]}`},
+		{"operator:root", "tables.read", `{"table":"test"}`},
+		{"operator:root", "tables.write", `{"table":"test","row":{}}`},
+		{"public", "tables.read", string(input)},
+	} {
+		if _, err := r.InvokeFunctionRead("alpha", attempt.principal, attempt.operation, json.RawMessage(attempt.payload), allow); err == nil {
+			t.Fatalf("admitted denied function call: %s %s", attempt.principal, attempt.operation)
+		}
+	}
+	if _, err := r.InvokeFunctionRead("alpha", "operator:root", "tables.read", input, func(string) error { return plugin.ErrGrantDenied }); err == nil || calls.Load() != 1 {
+		t.Fatal("denied invocation dispatched")
+	}
+}
