@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"bytes"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -10,6 +11,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 const observationPrefix = "@observe/"
@@ -82,13 +84,56 @@ func validateObservationContract(m Manifest, capabilities map[string]bool) error
 	return nil
 }
 
+// decodeObservationFields checks exact object membership before any
+// canonicalization. JSON map unmarshalling alone silently accepts duplicate
+// keys, including escaped spellings of an already-seen field.
+func decodeObservationFields(payload json.RawMessage) (map[string]json.RawMessage, error) {
+	if len(payload) == 0 || len(payload) > maxObservationPayload || !utf8.Valid(payload) {
+		return nil, ErrInvalidWorkerRequest
+	}
+	decoder := json.NewDecoder(bytes.NewReader(payload))
+	open, err := decoder.Token()
+	if err != nil || open != json.Delim('{') {
+		return nil, ErrInvalidWorkerRequest
+	}
+	fields := make(map[string]json.RawMessage)
+	for decoder.More() {
+		token, err := decoder.Token()
+		name, ok := token.(string)
+		if err != nil || !ok || len(fields) >= 32 {
+			return nil, ErrInvalidWorkerRequest
+		}
+		if _, exists := fields[name]; exists {
+			return nil, ErrInvalidWorkerRequest
+		}
+		var value json.RawMessage
+		if err := decoder.Decode(&value); err != nil {
+			return nil, ErrInvalidWorkerRequest
+		}
+		fields[name] = value
+	}
+	closeToken, err := decoder.Token()
+	if err != nil || closeToken != json.Delim('}') {
+		return nil, ErrInvalidWorkerRequest
+	}
+	if _, err := decoder.Token(); err != io.EOF {
+		return nil, ErrInvalidWorkerRequest
+	}
+	return fields, nil
+}
+
 func (m Manifest) acceptsObservation(intent ObservationIntent, source string) bool {
-	if len(intent.Payload) == 0 || len(intent.Payload) > maxObservationPayload {
+	fields, err := decodeObservationFields(intent.Payload)
+	if err != nil {
 		return false
 	}
-	var payload map[string]any
-	if json.Unmarshal(intent.Payload, &payload) != nil || payload == nil {
-		return false
+	payload := make(map[string]any, len(fields))
+	for name, raw := range fields {
+		var value any
+		if json.Unmarshal(raw, &value) != nil {
+			return false
+		}
+		payload[name] = value
 	}
 	for _, event := range m.Events {
 		if event.Name != intent.Event || event.Source != source || len(event.Fields) != len(payload) {
