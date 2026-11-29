@@ -26,16 +26,17 @@ type WorkerRequest struct {
 	HostContext *InvocationContext `json:"-"`
 
 	// Set only by trusted host entry points; never serialized to a worker.
-	accessPrincipal     string
-	originPrincipal     string
-	requireAccessPolicy bool
-	httpRoute           *HTTPRouteMatch
-	functionRead        bool
-	functionTransaction *functionTransactionScope
-	publishedFunction   string
-	durableHostSource   *WorkerRequest
-	userSessionDigest   string
-	callContext         context.Context
+	accessPrincipal         string
+	originPrincipal         string
+	requireAccessPolicy     bool
+	httpRoute               *HTTPRouteMatch
+	functionRead            bool
+	functionTransaction     *functionTransactionScope
+	publishedFunction       string
+	durableHostSource       *WorkerRequest
+	workerObservationSource *WorkerRequest
+	userSessionDigest       string
+	callContext             context.Context
 }
 
 // WithContext binds cancellation and deadlines from a trusted host caller.

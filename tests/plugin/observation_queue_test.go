@@ -74,6 +74,7 @@ func TestDurableObservationDeliverySurvivesRestartAndRetries(t *testing.T) {
 		t.Fatalf("first attempt = %d, %v", count, err)
 	}
 	calls := 0
+	revokeDuringDelivery := false
 	if err := r.BindWorker("project", "analytics", "1", &storageCommitWorker{handle: func(request plugin.WorkerRequest) plugin.WorkerResponse {
 		calls++
 		auth := request.HostContext.Auth
@@ -83,6 +84,11 @@ func TestDurableObservationDeliverySurvivesRestartAndRetries(t *testing.T) {
 		var event plugin.Observation
 		if err := json.Unmarshal(request.Payload, &event); err != nil || event.ID == "" || event.ProjectID != "project" {
 			t.Fatalf("invalid persisted event: %+v %v", event, err)
+		}
+		if revokeDuringDelivery {
+			if err := r.Revoke("project", "rooms", "1", "rooms.join"); err != nil {
+				t.Fatal(err)
+			}
 		}
 		return plugin.WorkerResponse{Protocol: 1, Success: true}
 	}}); err != nil {
@@ -104,6 +110,31 @@ func TestDurableObservationDeliverySurvivesRestartAndRetries(t *testing.T) {
 	other, err := storage.ObservationReceipts("other", "analytics", 10)
 	if err != nil || len(other) != 0 {
 		t.Fatalf("receipt leaked across projects: %+v %v", other, err)
+	}
+	// The publisher may lose its grant after the observer starts running.
+	// Its effect and success receipt must both remain uncommitted.
+	if err := r.BindWorker("project", "rooms", "1", &storageCommitWorker{handle: func(plugin.WorkerRequest) plugin.WorkerResponse {
+		return plugin.WorkerResponse{Protocol: 1, Success: true, Observations: []plugin.ObservationIntent{{Event: "connected", Payload: json.RawMessage(`{"roomId":"room"}`)}}}
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	if response, err := r.InvokeAsOperator(request, "root"); err != nil || !response.Success {
+		t.Fatalf("second publisher call: %+v %v", response, err)
+	}
+	revokeDuringDelivery = true
+	if count, err := r.DrainObservations(now.Add(20*time.Second), 10); err != nil || count != 1 || calls != 2 {
+		t.Fatalf("revoked delivery: %d %v calls=%d", count, err, calls)
+	}
+	state, err := storage.State("project", "analytics", "events")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if events, ok := state["events"].([]any); !ok || len(events) != 1 {
+		t.Fatalf("observer committed after source revocation: %+v", state)
+	}
+	receipts, err = storage.ObservationReceipts("project", "analytics", 10)
+	if err != nil || len(receipts) != 1 {
+		t.Fatalf("revoked observer received a success receipt: %+v %v", receipts, err)
 	}
 }
 

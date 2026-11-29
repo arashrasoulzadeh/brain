@@ -83,6 +83,8 @@ func (r *Registry) DrainObservations(now time.Time, limit int) (int, error) {
 		delivery.Target.originPrincipal = delivery.Publisher.originalPrincipal()
 		if delivery.DurableHost {
 			delivery.Target.durableHostSource = &delivery.Publisher
+		} else if delivery.Source == "" {
+			delivery.Target.workerObservationSource = &delivery.Publisher
 		}
 		event, persist, err := r.validateQueuedObservation(delivery)
 		// Lack of a compatible Neuron is not an observer execution attempt.
