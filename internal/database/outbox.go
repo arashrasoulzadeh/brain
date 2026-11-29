@@ -166,8 +166,27 @@ func (s *Store) FinishChange(ctx context.Context, sequence int64, token string, 
 	if err := validateDeliveryOutcome(outcome); err != nil {
 		return err
 	}
+	if authorizeCommit == nil {
+		return ErrUnavailable
+	}
+	var deadline time.Time
 	return s.WithinProject(ctx, false, func(ctx context.Context, tx *sql.Tx, ns Namespace) error {
 		outbox, err := qualifiedRelation(ns, "_brain_outbox")
+		if err != nil {
+			return err
+		}
+		// Acquire the exclusive row lock before sampling the remaining
+		// lease. A wait on another transaction must not extend its authority.
+		var locked int64
+		err = tx.QueryRowContext(ctx, "SELECT sequence FROM "+outbox+
+			" WHERE sequence=$1 AND lease_token=$2::uuid AND delivery_state='leased' AND lease_until>pg_catalog.clock_timestamp() FOR UPDATE", sequence, token).Scan(&locked)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrDeliveryLease
+		}
+		if err != nil {
+			return err
+		}
+		deadline, err = liveChangeLeaseDeadline(ctx, tx, outbox, sequence, token)
 		if err != nil {
 			return err
 		}
@@ -177,7 +196,7 @@ next_attempt_at=CASE WHEN $3='retry' AND attempts<8 THEN pg_catalog.statement_ti
 lease_token=NULL,lease_until=NULL,
 finished_at=CASE WHEN $3='delivered' OR $3='dead' OR attempts>=8 THEN pg_catalog.statement_timestamp() ELSE NULL END,
 failure_code=NULLIF($4,'')
-WHERE sequence=$1 AND lease_token=$2::uuid AND delivery_state='leased' AND lease_until>pg_catalog.statement_timestamp()`, sequence, token, outcome.Status, outcome.Code)
+WHERE sequence=$1 AND lease_token=$2::uuid AND delivery_state='leased' AND lease_until>pg_catalog.clock_timestamp()`, sequence, token, outcome.Status, outcome.Code)
 		if err != nil {
 			return err
 		}
@@ -189,7 +208,15 @@ WHERE sequence=$1 AND lease_token=$2::uuid AND delivery_state='leased' AND lease
 			return ErrDeliveryLease
 		}
 		return nil
-	}, authorizeCommit)
+	}, func() error {
+		if err := authorizeCommit(); err != nil {
+			return err
+		}
+		if !time.Now().Before(deadline) {
+			return ErrDeliveryLease
+		}
+		return nil
+	})
 }
 
 // PurgeDelivered removes only acknowledged events older than the requested

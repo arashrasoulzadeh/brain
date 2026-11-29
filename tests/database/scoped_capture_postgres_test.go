@@ -290,5 +290,15 @@ func verifyLeaseExpiryDuringAuthorization(t *testing.T, ctx context.Context, adm
 		t.Fatalf("lease expired during commit authorization but invalidation was admitted: checks=%d result=%#v err=%v", calls, result, err)
 	}
 	reclaim()
+	deadline = shortLease()
+	calls = 0
+	err = store.FinishChange(delivery, event.Sequence, event.Token, database.DeliveryOutcome{Status: "delivered"}, func() error {
+		calls++
+		return expire(deadline)
+	})
+	if !errors.Is(err, database.ErrDeliveryLease) || calls != 1 {
+		t.Fatalf("lease expired during finish authorization but acknowledgment was admitted: checks=%d err=%v", calls, err)
+	}
+	reclaim()
 	return event
 }
