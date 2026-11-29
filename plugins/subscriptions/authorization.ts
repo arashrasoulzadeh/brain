@@ -61,9 +61,11 @@ export class SubscriptionTicketIssuer {
     ttlMs = 30_000,
   ): SubscriptionTicket {
     validateProjectId(projectId, "invalid subscription ticket");
-    if (!channel || !operation || !Number.isFinite(now) || ttlMs <= 0)
+    const expiresAt = now + ttlMs;
+    if (!channel || !operation || !Number.isFinite(now) || !Number.isFinite(ttlMs) || ttlMs <= 0 ||
+        !Number.isFinite(expiresAt) || expiresAt <= now)
       throw new Error("invalid subscription ticket");
-    const ticket = { ticket: randomUUID(), projectId, channel, operation, expiresAt: now + ttlMs };
+    const ticket = { ticket: randomUUID(), projectId, channel, operation, expiresAt };
     this.tickets.set(ticket.ticket, ticket);
     return { ...ticket };
   }
@@ -84,9 +86,11 @@ export class SubscriptionTicketValidator {
     const found = this.tickets.get(ticket);
     if (
       !found ||
+      found.ticket !== ticket ||
       found.projectId !== projectId ||
       found.channel !== channel ||
       found.operation !== operation ||
+      !Number.isFinite(found.expiresAt) ||
       now >= found.expiresAt
     )
       throw new Error("invalid subscription ticket");

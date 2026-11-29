@@ -50,7 +50,7 @@ test("subscription ticket lifetime must be finite and strictly advance the clock
   tickets.set(ticket.ticket, { ...ticket, ticket: "different-key" });
   assert.throws(() => validator.validate(ticket.ticket, "alpha", channel, "subscriptions.open", 1001), /invalid subscription ticket/);
   tickets.set(ticket.ticket, { ...ticket });
-  for (const args of [
+  for (const [token, projectId, name, operation, now] of [
     ["", "alpha", channel, "subscriptions.open", 1001],
     [ticket.ticket, "alpha", "", "subscriptions.open", 1001],
     [ticket.ticket, "alpha", channel, "", 1001],
@@ -59,7 +59,7 @@ test("subscription ticket lifetime must be finite and strictly advance the clock
     [ticket.ticket, "alpha", channel, "other.operation", 1001],
     [ticket.ticket, "alpha", channel, "subscriptions.open", 1100],
   ] as const) {
-    assert.throws(() => validator.validate(...args), /invalid subscription ticket/);
+    assert.throws(() => validator.validate(token, projectId, name, operation, now), /invalid subscription ticket/);
   }
   const copy = validator.validate(ticket.ticket, "alpha", channel, "subscriptions.open", 1001);
   copy.expiresAt = Infinity;
