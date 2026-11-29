@@ -123,6 +123,26 @@ func TestDurableHostObservationHandoff(t *testing.T) {
 		}
 	}
 	now := time.Now().Add(time.Second)
+	// A stored row must not redirect execution or acknowledgment using an
+	// embedded target identity that differs from its durable primary key.
+	if _, err := db.Exec("UPDATE plugin_observation_queue SET target_plugin='forged' WHERE target_plugin='sink'"); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := r.DrainObservations(now, 10); !errors.Is(err, plugin.ErrInvalidWorkerRequest) || n != 0 || calls != 0 {
+		t.Fatalf("mismatched durable queue identity dispatched: %d %d %v", n, calls, err)
+	}
+	if _, err := db.Exec("UPDATE plugin_observation_queue SET target_plugin='sink' WHERE target_plugin='forged'"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("UPDATE plugin_observation_queue SET attempts=-1 WHERE target_plugin='sink'"); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := r.DrainObservations(now, 10); !errors.Is(err, plugin.ErrInvalidWorkerRequest) || n != 0 || calls != 0 {
+		t.Fatalf("invalid retry state dispatched: %d %d %v", n, calls, err)
+	}
+	if _, err := db.Exec("UPDATE plugin_observation_queue SET attempts=0 WHERE target_plugin='sink'"); err != nil {
+		t.Fatal(err)
+	}
 	if n, err := r.DrainObservations(now, 10); err != nil || n != 2 || calls != 2 {
 		t.Fatalf("delivery: %d %d %v", n, calls, err)
 	}

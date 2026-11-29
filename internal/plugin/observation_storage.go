@@ -65,21 +65,29 @@ SELECT ?,?,?,?,?,0,? WHERE
 }
 
 func (s *SQLiteStorage) dueObservations(now time.Time, limit int) ([]observationDelivery, error) {
-	rows, err := s.db.Query(`SELECT delivery_json,attempts FROM plugin_observation_queue WHERE due_at<=? ORDER BY due_at, observation_id LIMIT ?`, now.UnixMilli(), limit)
+	rows, err := s.db.Query(`SELECT project_id,target_plugin,target_version,observation_id,delivery_json,attempts FROM plugin_observation_queue WHERE due_at<=? ORDER BY due_at,observation_id,project_id,target_plugin,target_version LIMIT ?`, now.UnixMilli(), limit)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	deliveries := make([]observationDelivery, 0, limit)
 	for rows.Next() {
-		var encoded string
+		var projectID, pluginID, version, observationID, encoded string
 		var attempts int
-		if err := rows.Scan(&encoded, &attempts); err != nil {
+		if err := rows.Scan(&projectID, &pluginID, &version, &observationID, &encoded, &attempts); err != nil {
 			return nil, err
 		}
 		var delivery observationDelivery
 		if err := json.Unmarshal([]byte(encoded), &delivery); err != nil {
 			return nil, err
+		}
+		// Never dispatch a payload under a different queue identity or
+		// consume corrupt retry state. Validate the entire selected batch
+		// before returning any work to the caller.
+		if delivery.Target.ProjectID != projectID || delivery.Publisher.ProjectID != projectID ||
+			delivery.Target.PluginID != pluginID || delivery.Target.Version != version ||
+			delivery.ID != observationID || attempts < 0 || attempts >= maxObservationAttempts {
+			return nil, ErrInvalidWorkerRequest
 		}
 		delivery.Attempts = attempts
 		deliveries = append(deliveries, delivery)
