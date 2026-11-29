@@ -18,5 +18,42 @@ async function verify() {
   let rejected = false;
   try { client.database.table("_brain_idempotency"); } catch { rejected = true; }
   if (!rejected) throw new Error("internal table admitted");
+  calls.length = 0;
+  const fields = { score: "12345678901234567890.123" };
+  const id = "record";
+  const version = "9007199254740993";
+  const rows = [{ id, version, fields }];
+  await users.get(id, ["id"]);
+  await users.update(id, version, fields, "update");
+  await users.upsert(id, version, fields, "upsert");
+  await users.delete(id, version, "delete");
+  await users.bulkInsert([{ fields }], "bulk-insert");
+  await users.bulkUpdate(rows, "bulk-update");
+  await users.bulkDelete([{ id, version }], "bulk-delete");
+  await client.database.transaction([{ operation: "records.update", payload: { table: "users", id, version, fields } }], "transaction");
+  const mutationCalls = [
+    { operation: "get", payload: { table: "users", id, columns: ["id"] } },
+    { operation: "update", payload: { table: "users", id, version, fields, idempotency_key: "update" } },
+    { operation: "upsert", payload: { table: "users", id, version, fields, idempotency_key: "upsert" } },
+    { operation: "delete", payload: { table: "users", id, version, idempotency_key: "delete" } },
+    { operation: "bulk_insert", payload: { table: "users", rows: [{ fields }], idempotency_key: "bulk-insert" } },
+    { operation: "bulk_update", payload: { table: "users", rows, idempotency_key: "bulk-update" } },
+    { operation: "bulk_delete", payload: { table: "users", rows: [{ id, version }], idempotency_key: "bulk-delete" } },
+    { operation: "transaction", payload: { operations: [{ operation: "records.update", payload: { table: "users", id, version, fields } }], idempotency_key: "transaction" } },
+  ].map(({ operation, payload }) => ({ operation: `database.records.${operation}`, projectId: "dev", payload }));
+  if (JSON.stringify(calls) !== JSON.stringify(mutationCalls)) throw new Error("operator mutation contract changed");
+  for (const invalid of ["", "1users", "users/path", "a".repeat(64), "_brain_private"]) {
+    for (const create of [() => client.database.table(invalid), () => client.database.publicTable(invalid), () => client.database.userTable(invalid)]) {
+      let denied = false;
+      try { create(); } catch { denied = true; }
+      if (!denied) throw new Error("invalid table admitted");
+    }
+  }
+  for (const create of [() => client.database.publicTable("users\n"), () => client.database.userTable("users\n")]) {
+    let denied = false;
+    try { create(); } catch { denied = true; }
+    if (!denied) throw new Error("trailing newline admitted");
+  }
+  if (calls.length !== mutationCalls.length) throw new Error("invalid name reached transport");
 }
 void verify();
