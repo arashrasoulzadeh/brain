@@ -36,123 +36,7 @@ jobs:
           status=0
           go test -count=1 -covermode=atomic -coverpkg=./internal/...,./cmd/... -coverprofile=coverage/go-unit.out ./... || status=$?
           # Measure the actual native database paths, not skipped integration tests.
-          BRAIN_TEST_POSTGRES_DSN=postgres://postgres:integration-fixture@127.0.0.1:5432/postgres?sslmode=disable go test -p 1 -count=1 -v -covermode=atomic -coverpkg=./internal/...,./cmd/... -coverprofile=coverage/go-postgres.out ./tests/database ./tests/plugin -run '^Test(PostgresNativeRecords|DatabaseWatchPostgresHandoff|DatabasePublishedFunctionPostgres)
-          go tool covdata textfmt -i="$BRAIN_CLI_COVERDIR" -o=coverage/cli.out
-          test -s coverage/cli.out
-          test "$(wc -l < coverage/cli.out)" -gt 1
-          # Exercise the packaged server and isolated workers, not just Go mocks.
-          BRAIN_PRODUCTION_COVERDIR="$PWD/coverage/production" timeout 300s bash scripts/test-production-runtime.sh || status=$?
-          go tool covdata textfmt -i=coverage/production -o=coverage/production.out
-          test -s coverage/production.out
-          test "$(wc -l < coverage/production.out)" -gt 1
-          python scripts/merge-go-coverage.py --output coverage/go.out coverage/go-unit.out coverage/cli.out coverage/production.out coverage/go-postgres.out
-          if test -s coverage/go.out; then
-            go tool cover -func=coverage/go.out | tee coverage/go-summary.txt
-            go tool cover -html=coverage/go.out -o coverage/go.html
-          fi
-          exit "$status"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: go-coverage
-          path: coverage/
-      - name: Test Go coverage accounting
-        run: python -m unittest discover -s tests/coverage -p 'test_*.py'
-      - name: Require every measured statement to execute
-        run: python scripts/check-go-coverage.py coverage/go.out
-  typescript-integration-coverage:
-    uses: ./.github/workflows/admin-browser.yml
-    with:
-      collect_v8: true
-  typescript-coverage:
-    needs: typescript-integration-coverage
-    runs-on: ubuntu-24.04
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-      - run: npm ci
-      - run: npm ci --prefix admin-nextjs
-      - name: Install pinned DOM test runtime
-        run: npm install --prefix "$RUNNER_TEMP/brain-test-tools" --no-save --ignore-scripts jsdom@26.1.0
-      - uses: actions/download-artifact@v4
-        with:
-          name: typescript-browser-v8
-          path: coverage/raw
-      - name: Measure plugin, client, admin and worker coverage
-        env:
-          BRAIN_TEST_TOOLS: ${{ runner.temp }}/brain-test-tools
-        run: |
-          mkdir -p coverage/raw
-          status=0
-          node --test tests/coverage/source-inventory.test.mjs
-          node tests/coverage/source-inventory.mjs inventory coverage/typescript-source-inventory.json > coverage/erased-types.txt
-          exclusions=()
-          while IFS= read -r path; do exclusions+=(--exclude="$path"); done < coverage/erased-types.txt
-          NODE_V8_COVERAGE="$PWD/coverage/raw" npm run test:ts || status=$?
-          NODE_V8_COVERAGE="$PWD/coverage/raw" node_modules/.bin/tsx --tsconfig tests/admin-ui/tsconfig.json --test tests/admin-ui/*.test.mjs || status=$?
-          python scripts/prepare-v8-coverage.py coverage/raw coverage/c8-input
-          npx --yes --package=c8@10.1.3 c8 report --temp-directory=coverage/c8-input --all \
-            --src=plugins --src=clients/javascript/src --src=admin-nextjs/app --src=scripts \
-            --include='plugins/**/*.ts' --include='plugins/**/*.mjs' --include='clients/javascript/src/**/*.ts' --include='admin-nextjs/app/**/*.ts' --include='admin-nextjs/app/**/*.tsx' --include='scripts/**/*.mjs' \
-            --exclude='**/*.d.ts' "${exclusions[@]}" --reporter=text --reporter=json-summary --reporter=html
-          node tests/coverage/source-inventory.mjs verify coverage/coverage-summary.json
-          exit "$status"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: typescript-coverage
-          path: coverage/
-      - name: Require 100% in every measured source file
-        run: |
-          exclusions=()
-          while IFS= read -r path; do exclusions+=(--exclude="$path"); done < coverage/erased-types.txt
-          npx --yes --package=c8@10.1.3 c8 check-coverage --temp-directory=coverage/c8-input --all \
-            --src=plugins --src=clients/javascript/src --src=admin-nextjs/app --src=scripts \
-            --include='plugins/**/*.ts' --include='plugins/**/*.mjs' --include='clients/javascript/src/**/*.ts' --include='admin-nextjs/app/**/*.ts' --include='admin-nextjs/app/**/*.tsx' --include='scripts/**/*.mjs' \
-            --exclude='**/*.d.ts' "${exclusions[@]}" --per-file --lines=100 --functions=100 --branches=100 --statements=100
-  flutter-coverage:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: clients/flutter
-    steps:
-      - uses: actions/checkout@v4
-      - uses: subosito/flutter-action@v2
-        with:
-          channel: stable
-          cache: true
-      - run: flutter pub get
-      - run: flutter test --coverage ../../tests/flutter
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: flutter-coverage
-          path: clients/flutter/coverage/
-      - run: python ../../scripts/check-lcov.py coverage/lcov.info lib
-  kotlin-coverage:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: clients/android
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.10.2'
-      - run: gradle test jacocoTestReport jacocoTestCoverageVerification
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: kotlin-coverage
-          path: clients/android/build/reports/
- | tee coverage/go-postgres.log || status=$?
+          BRAIN_TEST_POSTGRES_DSN=postgres://postgres:integration-fixture@127.0.0.1:5432/postgres?sslmode=disable go test -p 1 -count=1 -v -covermode=atomic -coverpkg=./internal/...,./cmd/... -coverprofile=coverage/go-postgres.out ./tests/database ./tests/plugin -run '^Test(PostgresNativeRecords|DatabaseWatchPostgresHandoff|DatabasePublishedFunctionPostgres)$' | tee coverage/go-postgres.log || status=$?
           for name in TestPostgresNativeRecords TestDatabaseWatchPostgresHandoff TestDatabasePublishedFunctionPostgres; do
             grep -q "^--- PASS: $name (" coverage/go-postgres.log || status=1
           done
@@ -167,7 +51,7 @@ jobs:
           go tool covdata textfmt -i=coverage/production -o=coverage/production.out
           test -s coverage/production.out
           test "$(wc -l < coverage/production.out)" -gt 1
-          python scripts/merge-go-coverage.py --output coverage/go.out coverage/go-unit.out coverage/cli.out coverage/production.out
+          python scripts/merge-go-coverage.py --output coverage/go.out coverage/go-unit.out coverage/cli.out coverage/production.out coverage/go-postgres.out
           if test -s coverage/go.out; then
             go tool cover -func=coverage/go.out | tee coverage/go-summary.txt
             go tool cover -html=coverage/go.out -o coverage/go.html
