@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `34deca04` — 2026-11-30 01:48:30 +0330 — feat(matchmaking): enforce ticket expiry and single active player ticket
+  Files: docs/http-api.md,docs/plugin-guides/matchmaking.md internal/plugin/legacy_admin_inventory.go,internal/plugin/legacy_matchmaking_storage.go internal/plugin/legacy_storage_adapter.go,internal/plugin/registry_workers.go internal/plugin/storage_boundary_test.go,plugins/matchmaking/routes.ts plugins/sdk-typescript/src/manifest-operations.generated.d.ts,scripts/build-docs.py scripts/docs_navigation.py,tests/documentation/test_docs_navigation.py tests/matchmaking/player-routes.test.ts,tests/plugin/matchmaking_player_routes_test.go tests/plugin/storage_failure_coverage_test.go,todo.md
+- `e6bdac1f` — 2026-11-29 22:12:11 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `dab98643` — 2026-11-30 01:42:00 +0330 — feat(matchmaking): expose authenticated player-owned ticket routes
   Files: docs/http-api.md,docs/plugin-guides/matchmaking.md internal/plugin/legacy_storage_adapter.go,internal/plugin/legacy_table_admin.go plugins/matchmaking/index.ts,plugins/matchmaking/plugin.yaml plugins/matchmaking/routes.ts,tests/matchmaking/player-routes.test.ts tests/plugin/matchmaking_player_routes_test.go,todo.md
 - `2f996ccd` — 2026-11-29 22:08:10 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: tests/database/postgres_test.go
 - `9bb789a4` — 2026-11-29 15:49:39 +0330 — fix(database): fence delivery dispatch with just-in-time lease renewal
   Files: internal/database/delivery_runner.go
-- `3b762ddc` — 2026-11-29 15:49:27 +0330 — test(database): require just-in-time renewal before delivery dispatch
-  Files: tests/database/delivery_runner_test.go
-- `5af0624c` — 2026-11-29 12:19:03 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
