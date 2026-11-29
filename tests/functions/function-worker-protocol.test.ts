@@ -174,6 +174,11 @@ test("function worker bounds plugin calls and rejects malformed host replies", (
   const rejected = runWorker(read, { responses: [{ hostResponse: { id: 1, error: "denied by broker" } }] });
   assert.equal(output(rejected), "denied by broker");
   assert.equal(calls(rejected).length, 1);
+  // A user-defined toJSON can change a captured JSON.stringify result,
+  // but it must not turn malformed serialization into a host operation.
+  const malformed = runWorker("export default async (_, context) => { Object.prototype.toJSON = () => null; try { await context.execute('database.records.list', {}); } catch (error) { return error.message; } };");
+  assert.equal(output(malformed), "Invalid plugin operation");
+  assert.deepEqual(calls(malformed), []);
   const invalidOperation = "export default async (_, context) => { const result = []; for (const operation of [7, '', 'x'.repeat(129)]) { try { await context.execute(operation); } catch (error) { result.push(error.message); } } return result; };";
   const invalid = runWorker(invalidOperation);
   assert.deepEqual(output(invalid), ["Plugin operation must be a string", "Invalid plugin operation", "Invalid plugin operation"]);
@@ -200,4 +205,15 @@ test("function worker fails closed on imports, code generation, handler failure 
   ]) {
     failure(runWorker(source));
   }
+});
+
+test("published function host-call grace period remains bounded", () => {
+  const frames = runWorker("export default async (_, context) => { await context.execute('database.records.list', { table: 'items' }); return new Promise(() => {}); };", {
+    responses: [response(1, { rows: [] })],
+  });
+  assert.deepEqual(calls(frames), [{ id: 1, operation: "database.records.list", input: { table: "items" } }]);
+  const result = terminal(frames);
+  assert.equal(result.success, false);
+  assert.equal(result.errorCode, "function execution failed");
+  assert.equal(result.payload, undefined);
 });
