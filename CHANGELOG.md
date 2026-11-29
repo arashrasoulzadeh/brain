@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `c1fe2cc1` — 2026-11-30 02:06:20 +0330 — feat(rooms): provision matched player memberships atomically
+  Files: docs/http-api.md,docs/plugin-guides/matchmaking.md docs/plugin-guides/rooms.md,internal/plugin/invocation_context.go internal/plugin/legacy_matched_room_storage.go,internal/plugin/legacy_storage_adapter.go internal/plugin/legacy_table_admin.go,internal/plugin/registry_workers.go internal/plugin/user_session.go,plugins/rooms/index.ts plugins/rooms/plugin.yaml,plugins/rooms/routes.ts plugins/sdk-typescript/src/manifest-operations.generated.d.ts,tests/plugin/matchmaking_pair_test.go tests/rooms/matched-room.test.ts,todo.md
+- `82296946` — 2026-11-29 22:31:56 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `e958b41e` — 2026-11-30 02:01:43 +0330 — fix(matchmaking): revalidate every matched player's session and grant at commit
   Files: docs/plugin-guides/matchmaking.md,internal/plugin/access_management.go internal/plugin/legacy_matchmaking_authorization.go,internal/plugin/legacy_matchmaking_pair.go internal/plugin/user_session.go,tests/plugin/matchmaking_pair_test.go todo.md
 - `b79e1c71` — 2026-11-29 22:25:37 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: tests/database/observation_handoff_postgres_test.go
 - `c8a1b8e6` — 2026-11-29 15:54:56 +0330 — feat(database): add observation storage to existing project provisioning
   Files: internal/database/provision.go
-- `a60a951e` — 2026-11-29 15:54:48 +0330 — feat(database): atomically admit project observation handoffs and fanout
-  Files: internal/database/observation_handoff.go
-- `e25d4833` — 2026-11-29 15:54:12 +0330 — feat(database): provision isolated host observation queue tables
-  Files: internal/database/observation_queue_schema.go
