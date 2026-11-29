@@ -41,7 +41,7 @@ export function open(context: PluginContext, input: unknown) {
   const stored = storedSubscription(payload);
   if (stored) {
     const ticket = stored.allocation;
-    if (!ticket || ticket.projectId !== context.project.id || ticket.channel !== channel || ticket.operation !== "subscriptions.open" || !ticket.ticket || ticket.expiresAt <= Date.now()) throw new Error("invalid stored ticket allocation");
+    if (!ticket || ticket.projectId !== context.project.id || ticket.channel !== channel || ticket.operation !== "subscriptions.open" || typeof ticket.ticket !== "string" || !ticket.ticket || !Number.isFinite(ticket.expiresAt) || ticket.expiresAt <= Date.now()) throw new Error("invalid stored ticket allocation");
     context.plugins.observe.fire("opened", {});
     return { ...ticket, cursor: stored.stream.sequence };
   }
