@@ -52,3 +52,12 @@ test("Neuron recovery is system-scoped even without an active project", () => {
   assert.equal(menu.flatMap(group => group.items).find(item => item.icon === "workers")?.href, "/_system/ui/workers");
   assert.equal(menu.flatMap(group => group.items).find(item => item.icon === "workers")?.label, "Neurons");
 });
+
+test("legacy and relational database workspaces coexist without duplicate extension links", () => {
+  const tables = { ...page, pluginID: "tables", page: { ...page.page, title: "Database", legacy_route: "database" } };
+  const relational = { ...page, pluginID: "database", href: "/one/ui/extensions/database/0.1.0/records", page: { ...page.page, title: "Relational Database", legacy_route: "relational-database" } };
+  const menu = adminMenu([], [tables, relational], "", "one");
+  assert.deepEqual(menu.find(group => group.label === "Plugin workspaces")?.items.map(item => item.href), ["/one/ui/database", "/one/ui/relational-database"]);
+  assert.equal(menu.some(group => group.label === "Extensions"), false);
+  assert.deepEqual(adminMenu([], [tables, relational], "", "two"), []);
+});
