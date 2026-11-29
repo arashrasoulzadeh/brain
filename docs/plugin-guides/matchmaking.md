@@ -4,7 +4,7 @@ Queue and ticket assignment. [Authoritative manifest](../../plugins/matchmaking/
 
 ## Developer
 
-Use id as the actual ticket resource. Queue creates a ticket, assign and cancel change its persisted status, and status reads the host-owned snapshot. Never treat ticket metadata supplied by the caller as durable state.
+Use id as the actual ticket resource. Queue creates a new ticket, assign and cancel transition a queued ticket to a terminal state, and status reads the host-owned snapshot. Ticket IDs are single-use: duplicate queue requests and changes to terminal tickets conflict. Use a new ID to queue again. A competing write that commits first wins; a stale plan cannot overwrite it, even across host processes. After a conflict, read status instead of blindly retrying the mutation. Never treat ticket metadata supplied by the caller as durable state.
 
 ## Administrator
 

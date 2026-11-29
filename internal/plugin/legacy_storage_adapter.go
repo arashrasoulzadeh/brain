@@ -191,24 +191,48 @@ func prepareLegacyStorageEffect(storage *SQLiteStorage, request WorkerRequest) (
 			payload["data"], payload["published"], payload["metadata"] = data, published, meta
 		}
 	case "matchmaking":
-		state, err := storage.State(request.ProjectID, "matchmaking", key)
+		// Freeze the admitted snapshot so a competing cancellation or assignment
+		// cannot be overwritten by a worker that planned its write earlier.
+		state, previous, exists, err := storage.stateSnapshot(request.ProjectID, "matchmaking", key)
 		if err != nil {
 			return request, nil, err
 		}
+		if exists {
+			if state == nil || state["id"] != key {
+				return request, nil, ErrModelSchema
+			}
+			switch state["status"] {
+			case "queued", "assigned", "cancelled":
+			default:
+				return request, nil, ErrModelSchema
+			}
+		}
 		if request.Operation == "matchmaking.queue" {
+			if exists {
+				return request, nil, ErrModelConflict
+			}
 			state = map[string]any{"id": key, "status": "queued"}
 		}
 		if state == nil {
 			return request, nil, ErrStoredResourceMissing
 		}
-		if request.Operation == "matchmaking.cancel" {
-			state["status"] = "cancelled"
-		} else if request.Operation == "matchmaking.assign" {
-			state["status"] = "assigned"
+		if request.Operation == "matchmaking.cancel" || request.Operation == "matchmaking.assign" {
+			if state["status"] != "queued" {
+				return request, nil, ErrModelConflict
+			}
+			if request.Operation == "matchmaking.cancel" {
+				state["status"] = "cancelled"
+			} else {
+				state["status"] = "assigned"
+			}
 		}
 		if request.Operation != "matchmaking.status" {
+			next, err := json.Marshal(state)
+			if err != nil {
+				return request, nil, err
+			}
 			commit = func(db sqliteExecutor) error {
-				return putSQLiteState(db, request.ProjectID, "matchmaking", key, state)
+				return compareAndSwapPluginState(db, request.ProjectID, "matchmaking", key, previous, exists, string(next))
 			}
 		}
 		payload["ticket"] = state
