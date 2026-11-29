@@ -3,6 +3,30 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `b0dceff0` — 2026-11-29 13:58:02 +0330 — Merge pull request #80 from arashrasoulzadeh/fix/legacy-snapshot-validation
+  Files: 
+- `cbfdfdfd` — 2026-11-29 13:57:57 +0330 — Merge pull request #79 from arashrasoulzadeh/fix/database-lease-expiry-fence
+  Files: 
+- `aebe865c` — 2026-11-29 13:57:29 +0330 — Merge pull request #78 from arashrasoulzadeh/fix/auth-session-cancellation
+  Files: 
+- `3b8cc388` — 2026-11-29 13:57:25 +0330 — Merge pull request #77 from arashrasoulzadeh/test/database-handoff-recovery
+  Files: 
+- `5b58eddc` — 2026-11-29 13:02:27 +0330 — fix(database): validate bounded legacy snapshot objects and replay
+  Files: internal/database/import.go,tests/database/import_test.go tests/database/legacy_snapshot_postgres_test.go,tests/database/postgres_test.go
+- `b2c937f1` — 2026-11-29 12:58:49 +0330 — fix(database): recheck delivery lease at acknowledgment commit
+  Files: internal/database/outbox.go,tests/database/scoped_capture_postgres_test.go
+- `98ee7f9b` — 2026-11-29 12:53:32 +0330 — fix(database): fence expired change leases after authorization
+  Files: internal/database/change_handoff.go,internal/database/change_invalidation.go internal/database/outbox.go,tests/database/scoped_capture_postgres_test.go
+- `4cce5a4c` — 2026-11-29 12:36:01 +0330 — fix(auth): preserve request cancellation across identity resolution
+  Files: internal/admin/functions.go,internal/plugin/user_session.go internal/plugin/websocket_gateway.go
+- `c1741c2c` — 2026-11-29 12:35:09 +0330 — test(auth): reproduce dropped HTTP cancellation during session resolution
+  Files: tests/plugin/user_session_cancellation_test.go
+- `a4193d06` — 2026-11-29 12:30:23 +0330 — test(database): exercise native HTTP watches and function write invalidations
+  Files: tests/plugin/database_published_function_postgres_test.go,tests/plugin/database_published_function_runtime_test.go
+- `4dfc2c00` — 2026-11-29 12:21:31 +0330 — test(database): verify receipt recovery and revoked watch delivery against PostgreSQL
+  Files: tests/plugin/access_management_test.go,tests/plugin/database_watch_postgres_test.go
+- `26b3727a` — 2026-11-28 22:27:04 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `d5024d28` — 2026-11-29 01:56:53 +0330 — Merge pull request #75 from arashrasoulzadeh/fix/backend-release-verification
   Files: 
 - `7670d21e` — 2026-11-29 01:48:35 +0330 — Exercise concurrent PostgreSQL leases and cross-host recovery
@@ -79,27 +103,3 @@ Automatically generated from commits on main.
   Files: tests/plugin/database_published_function_postgres_test.go
 - `3d3483b6` — 2026-11-28 23:16:17 +0330 — Test public lease boundary and document published database permissions and write staging
   Files: docs/database-redesign.md,docs/functions-runtime.md tests/synapse/host_calls_test.go
-- `445ab4e0` — 2026-11-28 23:15:39 +0330 — Expose exact published database grant syntax in the function editor
-  Files: admin-nextjs/app/functions/[name]/view.tsx
-- `b1c30792` — 2026-11-28 23:15:02 +0330 — Permit published database bridge frames in the enrolled Neuron client
-  Files: internal/synapse/grpc_host_client.go
-- `e603ff59` — 2026-11-28 23:14:24 +0330 — Bind published host handlers to durable grants and stage owner mutations until valid results
-  Files: internal/admin/functions.go,internal/admin/published_function_database.go internal/plugin/typescript_worker.go
-- `b52ddf3e` — 2026-11-28 23:13:51 +0330 — Admit only scoped published database host calls through Neuron and Synapse
-  Files: internal/neuron/function_runtime.go,internal/plugin/scheduled_execution.go internal/synapse/host_calls.go,scripts/function-worker.mjs
-- `06e7921b` — 2026-11-28 23:13:18 +0330 — Route published function database calls through original caller RLS and broker checks
-  Files: internal/plugin/access_management.go,internal/plugin/published_function_database.go internal/plugin/registry_workers.go,internal/plugin/worker.go
-- `8ae8e2af` — 2026-11-28 23:12:55 +0330 — Pin exact published database table permissions alongside source and method
-  Files: internal/admin/function_publication.go
-- `ffba94fe` — 2026-11-28 23:12:42 +0330 — Test immutable published database permissions and explicit republishing
-  Files: tests/admin/scheduled_function_test.go
-- `c17dd05e` — 2026-11-28 19:21:09 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `a2b39461` — 2026-11-28 22:47:44 +0330 — Merge pull request #72 from arashrasoulzadeh/fix-local-plugin-reload
-  Files: 
-- `264adc48` — 2026-11-28 22:46:55 +0330 — Exercise actual native dev restart with a stale shared artifact pin
-  Files: tests/development/test_dev_neurons.py
-- `f799d27f` — 2026-11-28 22:45:54 +0330 — Document safe opt-in local plugin reload and immutable release boundaries
-  Files: docs/developers.md
-- `a6d99b8f` — 2026-11-28 22:45:41 +0330 — Gate checkout plugin reload behind explicit managed loopback development mode
-  Files: cmd/brain/dev_neurons.go,cmd/brain/main.go cmd/brain/production_neurons.go
