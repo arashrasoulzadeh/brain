@@ -85,6 +85,7 @@ func TestPostgresNativeRecords(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	verifyServerCredentials(t, ctx, admin, store, alpha, beta)
 	actor := "operator:integration"
 	run := func(id, principal, kind, payload string, guard func() error) (map[string]interface{}, error) {
 		command, err := database.DecodeCommand(kind, []byte(payload))
