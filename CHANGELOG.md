@@ -3,6 +3,36 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `0b92e3d1` — 2026-11-29 14:31:03 +0330 — Merge pull request #83 from arashrasoulzadeh/fix/atomic-analytics-outbox-conflict
+  Files: 
+- `e1f5cd70` — 2026-11-29 14:30:58 +0330 — Merge pull request #82 from arashrasoulzadeh/fix/synapse-credential-lease-bound-host-calls
+  Files: 
+- `c9ef242c` — 2026-11-29 14:30:53 +0330 — Merge pull request #81 from arashrasoulzadeh/fix/critical-outbox-claim-fencing
+  Files: 
+- `f97e8270` — 2026-11-29 14:13:21 +0330 — fix(analytics): fence cross-host stale effects in atomic outbox transaction
+  Files: internal/plugin/legacy_storage_adapter.go
+- `16965435` — 2026-11-29 14:13:19 +0330 — refactor(storage): share exact persisted state snapshot for fenced updates
+  Files: internal/plugin/sqlite_storage.go
+- `94c4a860` — 2026-11-29 14:12:44 +0330 — test(analytics): reproduce stale cross-host effect and outbox conflict
+  Files: tests/plugin/observation_queue_test.go
+- `44f6b237` — 2026-11-29 14:09:00 +0330 — fix(synapse): bind mTLS credential lifetime to dispatched work
+  Files: internal/synapse/grpc_server.go
+- `9480e7d8` — 2026-11-29 14:08:58 +0330 — fix(synapse): revoke nested call contexts when leases terminate
+  Files: internal/synapse/host_calls.go
+- `13e2a480` — 2026-11-29 14:08:56 +0330 — fix(synapse): cap assignment deadlines at worker credential expiry
+  Files: internal/synapse/session.go
+- `703e580f` — 2026-11-29 14:08:13 +0330 — test(synapse): fence real mTLS assignments by authenticated certificate expiry
+  Files: tests/synapse/grpc_nested_test.go
+- `5fa8f291` — 2026-11-29 14:08:10 +0330 — test(synapse): allow controlled certificate expiry in TLS fixtures
+  Files: tests/synapse/tls_test.go
+- `c4898e2d` — 2026-11-29 14:07:48 +0330 — test(synapse): require immediate revocation of nested host call contexts
+  Files: tests/synapse/host_calls_test.go
+- `1a17b4ec` — 2026-11-29 14:04:45 +0330 — fix(database): fence expired outbox claims at commit authorization
+  Files: internal/database/outbox.go
+- `aee3f8a6` — 2026-11-29 14:04:29 +0330 — test(database): reject claims expired during commit authorization
+  Files: tests/database/scoped_capture_postgres_test.go
+- `7b1d159c` — 2026-11-29 10:30:49 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `b0dceff0` — 2026-11-29 13:58:02 +0330 — Merge pull request #80 from arashrasoulzadeh/fix/legacy-snapshot-validation
   Files: 
 - `cbfdfdfd` — 2026-11-29 13:57:57 +0330 — Merge pull request #79 from arashrasoulzadeh/fix/database-lease-expiry-fence
@@ -73,33 +103,3 @@ Automatically generated from commits on main.
   Files: .github/workflows/database.yml
 - `aa7ac0ae` — 2026-11-29 01:06:59 +0330 — Repair workflow YAML and preserve exact native test selectors
   Files: .github/workflows/test.yml
-- `8e484d3b` — 2026-11-29 01:06:02 +0330 — Use a verified project resolver and bounded native host-call wall time
-  Files: internal/neuron/function_warm_pool.go,tests/plugin/database_published_function_postgres_test.go tests/plugin/database_published_function_runtime_test.go
-- `8d19cdce` — 2026-11-29 01:04:37 +0330 — Run combined native published database integration in isolated PostgreSQL CI
-  Files: .github/workflows/database.yml
-- `1ea62fba` — 2026-11-29 01:04:10 +0330 — Complete real HTTP, Cortex, Synapse, Neuron and PostgreSQL publication integration fixture
-  Files: tests/plugin/database_published_function_runtime_test.go
-- `705285fd` — 2026-11-28 23:27:46 +0330 — Reuse real PostgreSQL fixture for opt-in combined native runtime test
-  Files: tests/plugin/database_published_function_postgres_test.go
-- `f2a6edcc` — 2026-11-28 23:21:18 +0330 — Run focused publication and transport checks in database CI and record release gates
-  Files: .github/workflows/database.yml,docs/database-redesign.md roadmap_backend.md
-- `3739d3cf` — 2026-11-28 23:20:34 +0330 — Repair confirmed baseline failures in native restart, workspace inventory and enrollment status
-  Files: internal/synapse/grpc_client.go,tests/development/test_dev_neurons.py tests/plugin/all_manifests_test.go
-- `c1ae5ede` — 2026-11-28 23:19:38 +0330 — Run native published function sandbox regression in macOS CI
-  Files: .github/workflows/test.yml
-- `0d8e83d6` — 2026-11-28 23:19:29 +0330 — Verify published database calls in the actual native function sandbox
-  Files: tests/neuron/function_database_macos_test.go
-- `9b4e388a` — 2026-11-28 23:19:18 +0330 — Exercise actual gRPC nested published database dispatch with original caller identity
-  Files: tests/synapse/grpc_nested_test.go
-- `39ce6103` — 2026-11-28 23:18:41 +0330 — Share the strict function transport boundary and retain local rejection for forbidden calls
-  Files: docs/functions-runtime.md,internal/execution/host_call.go internal/synapse/grpc_host_client.go,internal/synapse/host_calls.go
-- `7517049b` — 2026-11-28 23:18:07 +0330 — Exercise final-response revocation and use POST for staged writes
-  Files: tests/plugin/database_published_function_postgres_test.go
-- `9cc52cc4` — 2026-11-28 23:17:44 +0330 — Fence published reads before returning results and forbid mutations from GET functions
-  Files: internal/admin/published_function_database.go
-- `1f222ac5` — 2026-11-28 23:17:34 +0330 — Recheck published database caller and table authorization before function result release
-  Files: internal/plugin/published_function_database.go
-- `c776f889` — 2026-11-28 23:17:15 +0330 — Exercise published function grants, PostgreSQL owner isolation, staged rollback and replay
-  Files: tests/plugin/database_published_function_postgres_test.go
-- `3d3483b6` — 2026-11-28 23:16:17 +0330 — Test public lease boundary and document published database permissions and write staging
-  Files: docs/database-redesign.md,docs/functions-runtime.md tests/synapse/host_calls_test.go
