@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `e958b41e` — 2026-11-30 02:01:43 +0330 — fix(matchmaking): revalidate every matched player's session and grant at commit
+  Files: docs/plugin-guides/matchmaking.md,internal/plugin/access_management.go internal/plugin/legacy_matchmaking_authorization.go,internal/plugin/legacy_matchmaking_pair.go internal/plugin/user_session.go,tests/plugin/matchmaking_pair_test.go todo.md
+- `b79e1c71` — 2026-11-29 22:25:37 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `9b2fceef` — 2026-11-30 01:55:25 +0330 — feat(matchmaking): commit durable FIFO player pairing atomically
   Files: docs/http-api.md,docs/plugin-guides/matchmaking.md internal/plugin/legacy_admin_inventory.go,internal/plugin/legacy_matchmaking_pair.go internal/plugin/legacy_storage_adapter.go,internal/plugin/registry_workers.go plugins/matchmaking/index.ts,plugins/matchmaking/plugin.yaml plugins/matchmaking/routes.ts,plugins/sdk-typescript/src/manifest-operations.generated.d.ts tests/matchmaking/player-match.test.ts,tests/plugin/matchmaking_pair_test.go todo.md
 - `1282f34b` — 2026-11-29 22:18:43 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: internal/database/observation_handoff.go
 - `e25d4833` — 2026-11-29 15:54:12 +0330 — feat(database): provision isolated host observation queue tables
   Files: internal/database/observation_queue_schema.go
-- `ef065c0f` — 2026-11-29 15:53:55 +0330 — test(database): exercise shared handoff in the native PostgreSQL fixture
-  Files: tests/database/scoped_capture_postgres_test.go
-- `fb520350` — 2026-11-29 15:53:48 +0330 — test(database): specify atomic shared observation handoff and project isolation
-  Files: tests/database/observation_handoff_postgres_test.go
