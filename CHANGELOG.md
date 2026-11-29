@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `b4971e11` — 2026-11-29 17:21:21 +0330 — Merge pull request #94 from arashrasoulzadeh/feat/postgres-observation-claims
+  Files: 
+- `7fa2889b` — 2026-11-29 13:23:32 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `a3b748ce` — 2026-11-29 16:49:55 +0330 — Merge pull request #93 from arashrasoulzadeh/feat/function-legacy-table-reads-and-relational-admin
   Files: 
 - `c99af3b6` — 2026-11-29 16:49:32 +0330 — test(admin): update bundled workspace contract for separate relational alias
@@ -47,6 +51,16 @@ Automatically generated from commits on main.
   Files: tests/plugin/function_read_bridge_test.go
 - `03dfdbb3` — 2026-11-29 12:39:14 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
+- `022b8147` — 2026-11-29 16:04:33 +0330 — feat(database): commit fenced observation results and bounded retries
+  Files: internal/database/observation_finish.go
+- `7a11cdd7` — 2026-11-29 16:04:18 +0330 — feat(database): implement fenced observation claim and renewal
+  Files: internal/database/observation_claims.go
+- `47a8624f` — 2026-11-29 16:03:34 +0330 — feat(database): add observation lease state and durable delivery receipts
+  Files: internal/database/observation_queue_schema.go
+- `d54e3810` — 2026-11-29 16:03:19 +0330 — test(database): run observation claims in PostgreSQL fixture
+  Files: tests/database/scoped_capture_postgres_test.go
+- `e2558c67` — 2026-11-29 16:03:11 +0330 — test(database): specify fenced observation claims and crash recovery
+  Files: tests/database/observation_claims_postgres_test.go
 - `71bcceef` — 2026-11-29 15:59:10 +0330 — Merge pull request #92 from arashrasoulzadeh/feat/postgres-observation-handoff-storage
   Files: 
 - `84cb3263` — 2026-11-29 15:58:54 +0330 — Merge pull request #91 from arashrasoulzadeh/fix/postgres-delivery-lease-renewal
@@ -89,17 +103,3 @@ Automatically generated from commits on main.
   Files: 
 - `edd11a5e` — 2026-11-29 15:40:47 +0330 — Merge pull request #84 from arashrasoulzadeh/fix/documentation-heading-ci
   Files: 
-- `b0a731cc` — 2026-11-29 15:23:29 +0330 — fix(ci): preserve exact shell selector and unique coverage jobs
-  Files: .github/workflows/coverage.yml
-- `279870bb` — 2026-11-29 15:23:00 +0330 — docs(quality): document real PostgreSQL coverage evidence
-  Files: docs/quality.md
-- `898506f7` — 2026-11-29 15:22:57 +0330 — ci(coverage): measure real PostgreSQL integration statements with explicit PASS gates
-  Files: .github/workflows/coverage.yml
-- `0f6cc0ac` — 2026-11-29 15:21:06 +0330 — fix(worker): check original UTF-8 frame size before parsing
-  Files: scripts/typescript-worker.mjs
-- `34e3a785` — 2026-11-29 15:21:03 +0330 — test(worker): enforce original UTF-8 request byte boundary and recovery
-  Files: tests/plugin/manifest-worker-frame-limit.test.ts
-- `8242a6e9` — 2026-11-29 15:20:23 +0330 — fix(subscriptions): reject invalid ticket lifetime and stored identity
-  Files: plugins/subscriptions/routes.ts
-- `8726432e` — 2026-11-29 15:20:21 +0330 — fix(subscriptions): reject invalid ticket lifetime and stored identity
-  Files: plugins/subscriptions/authorization.ts
