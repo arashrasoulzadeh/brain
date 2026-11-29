@@ -146,3 +146,74 @@ test("owner write intent requires authenticated same-principal resource authoriz
   assert.throws(() => preparePublishedWrite({ ...writeContext, auth: { ...writeContext.auth!, can: () => false } }, payload), /authorization/);
   assert.throws(() => preparePublishedWrite(writeContext, { ...payload, table: "other" }), /resource mismatch/);
 });
+
+test("database intent rejects malformed projections, filters and record fields before host dispatch", () => {
+  for (const fields of [null, false, "name", []]) {
+    assert.throws(() => prepare(context, { table: "users", fields }), /invalid record fields/);
+  }
+  for (const filters of [null, {}, Array.from({ length: 33 }, () => ({}))]) {
+    assert.throws(() => prepare(context, { table: "users", filters }), /invalid filters/);
+  }
+  for (const columns of [null, "name", [42], ["a".repeat(64)], Array.from({ length: 129 }, () => "name")]) {
+    assert.throws(() => prepare(context, { table: "users", columns }), /invalid projection/);
+  }
+  assert.throws(() => prepare(context, { table: "users", columns: ["name;drop"] }), /invalid identifier/);
+  for (const limit of ["1", 1.5, 0, 101]) {
+    assert.throws(() => prepare(context, { table: "users", limit }), /page size/);
+  }
+  for (const table of [null, 1, "a".repeat(64), "users/path"]) {
+    assert.throws(() => prepare(context, { table }), /invalid table|invalid identifier/);
+  }
+  assert.throws(() => prepare(context, { table: "users", order_by: Array.from({ length: 5 }, () => ({ column: "name", direction: "asc" })) }), /ordering/);
+  assert.deepEqual(prepare(context, { table: "users", columns: ["id", "name"], filters: [], fields: {}, limit: 100 }), {
+    approved: true, operation: "database.records.list", table: "users",
+  });
+});
+
+test("database admission denies the wrong plugin and ambiguous permission sets", () => {
+  const auth = context.auth!;
+  for (const permissions of [[], [...auth.permissions, ...auth.permissions]]) {
+    assert.throws(() => prepare({ ...context, auth: { ...auth, permissions } }, { table: "users" }), /permission required/);
+  }
+  assert.throws(() => prepare({ ...context, plugin: { ...context.plugin, id: "other" } }, { table: "users" }), /permission required/);
+});
+
+test("published database admission requires the same authenticated user and a nonempty resource", () => {
+  const user = { kind: "user", id: "alpha:alice", authenticated: true, level: "authenticated" } as const;
+  const operation = "database.published.user.list";
+  const capability = "database.published.read";
+  const auth = {
+    actor: user, caller: user,
+    permissions: [{ operation, capability, resource: "users" }],
+    can: (requested: string, resource?: string) => requested === capability && resource === "users",
+  };
+  const readContext: PluginContext = { ...context, execution: { operation }, auth };
+  assert.deepEqual(preparePublishedRead(readContext, { table: "users" }), { approved: true, operation, table: "users" });
+  assert.throws(() => preparePublishedRead({ ...readContext, auth: { ...auth, actor: { ...user, id: "alpha:bob" } } }, { table: "users" }), /authorization/);
+  const inactive = { ...user, authenticated: false };
+  assert.throws(() => preparePublishedRead({ ...readContext, auth: { ...auth, actor: inactive, caller: inactive } }, { table: "users" }), /authorization/);
+  assert.throws(() => preparePublishedRead({ ...readContext, auth: { ...auth, permissions: [{ operation, capability, resource: "" }], can: () => true } }, {}), /authorization/);
+});
+
+test("database bulk and aggregate bounds apply to every supported operation", () => {
+  const withOperation = (operation: string): PluginContext => ({
+    ...context,
+    execution: { operation },
+    auth: { actor, caller: actor, permissions: [{ operation, capability: operation, resource: "users" }], can: (capability, resource) => capability === operation && resource === "users" },
+  });
+  const aggregate = withOperation("database.records.aggregate");
+  for (const metrics of [null, [], Array.from({ length: 9 }, () => ({ function: "count" }))]) {
+    assert.throws(() => prepare(aggregate, { table: "users", metrics }), /metrics/);
+  }
+  for (const max_rows of ["1", 1.5, 0, 1000001]) {
+    assert.throws(() => prepare(aggregate, { table: "users", metrics: [{ function: "count" }], max_rows }), /aggregate limit/);
+  }
+  assert.equal(prepare(aggregate, { table: "users", metrics: [{ function: "count" }] }).approved, true);
+  for (const name of ["bulk_insert", "bulk_update", "bulk_delete"]) {
+    const operation = "database.records." + name;
+    const bulk = withOperation(operation);
+    assert.throws(() => prepare(bulk, { table: "users", rows: null }), /bulk size/);
+    const row = name === "bulk_insert" ? { fields: { name: "Alice" } } : name === "bulk_update" ? { id: "00000000-0000-4000-8000-000000000001", version: "1", fields: { name: "Alice" } } : { id: "00000000-0000-4000-8000-000000000001", version: "1" };
+    assert.deepEqual(prepare(bulk, { table: "users", rows: [row] }), { approved: true, operation, table: "users" });
+  }
+});
