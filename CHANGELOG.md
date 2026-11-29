@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `753d269f` — 2026-11-30 02:59:45 +0330 — fix(games): commit final board and Arena win or draw atomically
+  Files: docs/http-api.md,docs/plugin-guides/arena.md docs/plugin-guides/games.md,internal/plugin/legacy_arena_storage.go internal/plugin/legacy_matched_game_storage.go,plugins/arena/match-results.ts plugins/arena/state-machine.ts,plugins/arena/types.ts plugins/games/matched-game.ts,tests/arena/arena-routes.test.ts tests/plugin/matched_game_test.go,todo.md
+- `0364d656` — 2026-11-29 23:17:13 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `84e6ecdb` — 2026-11-30 02:47:00 +0330 — feat(games): persist authenticated matched-room tic-tac-toe gameplay
   Files: docs/http-api.md,docs/plugin-guides/games.md internal/plugin/legacy_matched_game_storage.go,internal/plugin/legacy_storage_adapter.go internal/plugin/legacy_table_admin.go,internal/plugin/registry_workers.go internal/plugin/user_session.go,plugins/games/index.ts plugins/games/matched-game.ts,plugins/games/plugin.yaml plugins/sdk-typescript/src/manifest-operations.generated.d.ts,tests/games/matched-tic-tac-toe.test.ts tests/plugin/matched_game_test.go,todo.md
 - `db5c1dd6` — 2026-11-29 22:52:23 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `022b8147` — 2026-11-29 16:04:33 +0330 — feat(database): commit fenced observation results and bounded retries
   Files: internal/database/observation_finish.go
-- `7a11cdd7` — 2026-11-29 16:04:18 +0330 — feat(database): implement fenced observation claim and renewal
-  Files: internal/database/observation_claims.go
-- `47a8624f` — 2026-11-29 16:03:34 +0330 — feat(database): add observation lease state and durable delivery receipts
-  Files: internal/database/observation_queue_schema.go
