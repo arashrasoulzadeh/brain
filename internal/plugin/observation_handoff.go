@@ -48,9 +48,9 @@ func (r *Registry) publishDurableHostObservationLocked(ctx context.Context, stor
 	if !durableObservationID.MatchString(id) || len(payload) > maxObservationPayload {
 		return ErrInvalidWorkerRequest
 	}
-	var fields map[string]json.RawMessage
-	if json.Unmarshal(payload, &fields) != nil || fields == nil {
-		return ErrInvalidWorkerRequest
+	fields, err := decodeObservationFields(payload)
+	if err != nil {
+		return err
 	}
 	canonical, err := json.Marshal(fields)
 	if err != nil {

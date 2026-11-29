@@ -43,7 +43,7 @@ func TestObservationsUseCommittedHostProjectAndIsolateObservers(t *testing.T) {
 			}
 		}
 	}
-	committed, failCommit, failPublisher, invalid, failObserver := false, false, false, false, false
+	committed, failCommit, failPublisher, invalid, duplicate, failObserver := false, false, false, false, false, false
 	commitError := errors.New("commit failed")
 	registry.BindInvocationStorage(observationPlanner{commit: func() error {
 		if failCommit {
@@ -59,6 +59,9 @@ func TestObservationsUseCommittedHostProjectAndIsolateObservers(t *testing.T) {
 		intent := plugin.ObservationIntent{Event: "connected", Payload: json.RawMessage(`{"roomId":"room"}`)}
 		if invalid {
 			intent.Payload = json.RawMessage(`{"roomId":"room","projectId":"two"}`)
+		}
+		if duplicate {
+			intent.Payload = json.RawMessage(`{"roomId":"other","\u0072oomId":"room"}`)
 		}
 		return plugin.WorkerResponse{Protocol: 1, Success: !failPublisher, Observations: []plugin.ObservationIntent{intent}}
 	}}
@@ -107,7 +110,11 @@ func TestObservationsUseCommittedHostProjectAndIsolateObservers(t *testing.T) {
 	if _, err := registry.Invoke(request); err != nil || delivered != 1 {
 		t.Fatalf("invalid payload delivered event: %v %d", err, delivered)
 	}
-	invalid, failObserver = false, true
+	invalid, duplicate = false, true
+	if _, err := registry.Invoke(request); err != nil || delivered != 1 {
+		t.Fatalf("ambiguous event fields were delivered: %v %d", err, delivered)
+	}
+	duplicate, failObserver = false, true
 	if response, err := registry.Invoke(request); err != nil || !response.Success || delivered != 2 {
 		t.Fatalf("observer failure changed publisher result: %+v %v %d", response, err, delivered)
 	}
