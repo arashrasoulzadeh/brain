@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"database/sql"
 	"encoding/json"
 	"maps"
 	"strings"
@@ -333,12 +334,20 @@ AND json_extract(fields_json,'$.operation')=?
 AND json_extract(fields_json,'$.capability')=?`
 
 func (s *SQLiteStorage) accessRuleAllows(projectID, principal, id, version, operation, capability, resource string) (bool, error) {
+	return accessRuleAllowsIn(s.db, projectID, principal, id, version, operation, capability, resource)
+}
+
+type accessRuleReader interface {
+	Query(query string, args ...any) (*sql.Rows, error)
+}
+
+func accessRuleAllowsIn(db accessRuleReader, projectID, principal, id, version, operation, capability, resource string) (bool, error) {
 	const query = accessRuleScopeQuery + ` AND (json_extract(fields_json,'$.resource')=? OR json_extract(fields_json,'$.resource')=?)`
 	wildcard := ""
 	if resource != "" {
 		wildcard = "*"
 	}
-	rows, err := s.db.Query(query, projectID, accessPluginID, accessRuleModel, principal, id, version, operation, capability, resource, wildcard)
+	rows, err := db.Query(query, projectID, accessPluginID, accessRuleModel, principal, id, version, operation, capability, resource, wildcard)
 	if err != nil {
 		return false, err
 	}

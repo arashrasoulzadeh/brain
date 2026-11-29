@@ -21,6 +21,9 @@ func (r *Registry) InvokeWithUserSession(request WorkerRequest, token string) (W
 	request.accessPrincipal = "user:" + actor.ID
 	request.originPrincipal = ""
 	request.requireAccessPolicy = true
+	if isMatchmakingPair(request) {
+		request.userSessionDigest = authTokenDigest(token)
+	}
 	if request.PluginID == "database" {
 		if _, auth, published := publishedDatabaseKind(request.Operation); published && auth == "user" {
 			// Serialize with local auth session/account mutations, using the

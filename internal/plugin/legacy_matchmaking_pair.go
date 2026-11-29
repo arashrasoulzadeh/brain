@@ -170,6 +170,12 @@ func (p legacyStoragePlanner) commitMatchmakingPair(request WorkerRequest, scope
 	if !slices.Equal(current, candidates) {
 		return "", ErrModelConflict
 	}
+	if request.userSessionDigest == "" {
+		return "", ErrActorDenied
+	}
+	if err := authorizeMatchmakingMember(tx, request.ProjectID, invocationActor(request.accessPrincipal).ID, request.userSessionDigest, request.Version, "matchmaking.player.match", callerID, now); err != nil {
+		return "", err
+	}
 	players := make([]string, 0, size)
 	ticketIDs := make([]string, 0, size)
 	for _, candidate := range candidates {
@@ -183,6 +189,9 @@ func (p legacyStoragePlanner) commitMatchmakingPair(request WorkerRequest, scope
 			ticket["id"] != candidate.ID || ticket["status"] != "queued" || ticket["scope"] != scope ||
 			ticket["pluginVersion"] != request.Version || deadline <= now || slices.Contains(players, owner) {
 			return "", ErrModelConflict
+		}
+		if err := authorizeMatchmakingMember(tx, request.ProjectID, owner, "", request.Version, "matchmaking.player.queue", candidate.ID, now); err != nil {
+			return "", err
 		}
 		players = append(players, owner)
 		ticketIDs = append(ticketIDs, candidate.ID)

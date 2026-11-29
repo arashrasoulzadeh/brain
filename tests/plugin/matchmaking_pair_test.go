@@ -1,6 +1,8 @@
 package plugin_test
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"slices"
@@ -42,7 +44,8 @@ func TestDurablePlayerPairingFIFOAndAtomicCommit(t *testing.T) {
 	put(project, "expired", ticket("expired", "alpha:expired", "casual", matchmaking.Version, now-70000, now-1))
 	put("beta", "foreign-project", ticket("foreign-project", "beta:bob", "casual", matchmaking.Version, now-5000, deadline))
 	var candidates []string
-	badIntent, cancelPeer := false, false
+	badIntent, cancelPeer, revokePeer := false, false, false
+	var peerRevision string
 	worker := &storageCommitWorker{handle: func(req plugin.WorkerRequest) plugin.WorkerResponse {
 		var payload struct {
 			ID         string
@@ -59,6 +62,9 @@ func TestDurablePlayerPairingFIFOAndAtomicCommit(t *testing.T) {
 		}
 		if badIntent {
 			ids = []string{"alice", "foreign-scope"}
+		}
+		if revokePeer {
+			revokeAccessRule(t, r, project, "charlie-queue", peerRevision)
 		}
 		if cancelPeer {
 			state, err := storage.State(project, "matchmaking", "bob")
@@ -84,6 +90,22 @@ func TestDurablePlayerPairingFIFOAndAtomicCommit(t *testing.T) {
 		t.Fatal("missing player match route")
 	}
 	createAccessRule(t, r, project, "alice-match", "user:alpha:alice", matchmaking, route, "*", true)
+	queueRoute, _ := matchmaking.Route("matchmaking.player.queue")
+	for _, user := range []string{"alice", "bob", "charlie"} {
+		if user != "alice" {
+			digest := sha256.Sum256([]byte(user + "-token"))
+			if err := storage.PutState(project, "auth.sessions", hex.EncodeToString(digest[:]), map[string]any{"projectId": project, "username": user, "expiresAt": time.Now().Add(time.Hour).UnixMilli()}); err != nil {
+				t.Fatal(err)
+			}
+			if err := storage.PutState(project, "auth.accounts", user, map[string]any{"username": user, "userId": project + ":" + user, "passwordHash": "$argon2id$fixture"}); err != nil {
+				t.Fatal(err)
+			}
+		}
+		revision := createAccessRule(t, r, project, user+"-queue", "user:alpha:"+user, matchmaking, queueRoute, user, true)
+		if user == "charlie" {
+			peerRevision = revision
+		}
+	}
 	invoke := func(id string) (map[string]any, error) {
 		t.Helper()
 		match, ok := r.MatchHTTPRoute(project, "POST", "/matchmaking/player/match")
@@ -129,6 +151,37 @@ func TestDurablePlayerPairingFIFOAndAtomicCommit(t *testing.T) {
 	state, err := storage.State(project, "matchmaking", "alice")
 	if err != nil || state["status"] != "queued" || state["matchId"] != nil {
 		t.Fatalf("partial pairing committed: %+v %v", state, err)
+	}
+	revokePeer = true
+	if _, err := invoke("alice"); !errors.Is(err, plugin.ErrActorDenied) {
+		t.Fatalf("revoked peer paired: %v", err)
+	}
+	revokePeer = false
+	state, err = storage.State(project, "matchmaking", "alice")
+	if err != nil || state["status"] != "queued" || state["matchId"] != nil {
+		t.Fatalf("partial pairing after revocation: %+v %v", state, err)
+	}
+	createAccessRule(t, r, project, "charlie-queue-restored", "user:alpha:charlie", matchmaking, queueRoute, "charlie", true)
+	peerDigest := sha256.Sum256([]byte("charlie-token"))
+	peerSession := func(expiresAt int64) {
+		t.Helper()
+		if err := storage.PutState(project, "auth.sessions", hex.EncodeToString(peerDigest[:]), map[string]any{"projectId": project, "username": "charlie", "expiresAt": expiresAt}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	peerSession(now - 1)
+	if _, err := invoke("alice"); !errors.Is(err, plugin.ErrActorDenied) {
+		t.Fatalf("expired peer paired: %v", err)
+	}
+	peerSession(time.Now().Add(time.Hour).UnixMilli())
+	if err := storage.PutState(project, "auth.accounts", "charlie", map[string]any{"username": "charlie", "userId": "alpha:charlie", "suspended": true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := invoke("alice"); !errors.Is(err, plugin.ErrActorDenied) {
+		t.Fatalf("suspended peer paired: %v", err)
+	}
+	if err := storage.PutState(project, "auth.accounts", "charlie", map[string]any{"username": "charlie", "userId": "alpha:charlie", "passwordHash": "$argon2id$fixture"}); err != nil {
+		t.Fatal(err)
 	}
 	view, err = invoke("alice")
 	if err != nil || view["status"] != "assigned" || !slices.Equal(candidates, []string{"alice", "charlie"}) {
