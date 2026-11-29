@@ -17,6 +17,9 @@ func verifyScopedCapture(t *testing.T, ctx context.Context, admin *sql.DB, store
 	t.Helper()
 	t.Run("observation_handoff_storage", func(t *testing.T) {
 		verifyObservationHandoffStorage(t, ctx, admin, store, projectID, otherProject)
+		if !t.Failed() {
+			verifyObservationClaims(t, ctx, admin, store, otherProject)
+		}
 	})
 	allow := func() error { return nil }
 	actor := "operator:integration"
