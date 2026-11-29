@@ -11,17 +11,37 @@ permissions:
 jobs:
   go-coverage:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: integration-fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
       - name: Measure host statement coverage
+        shell: bash
         run: |
           mkdir -p coverage/cli
           export BRAIN_CLI_COVERDIR="$PWD/coverage/cli"
           status=0
           go test -count=1 -covermode=atomic -coverpkg=./internal/...,./cmd/... -coverprofile=coverage/go-unit.out ./... || status=$?
+          # Measure the actual native database paths, not skipped integration tests.
+          BRAIN_TEST_POSTGRES_DSN=postgres://postgres:integration-fixture@127.0.0.1:5432/postgres?sslmode=disable go test -p 1 -count=1 -v -covermode=atomic -coverpkg=./internal/...,./cmd/... -coverprofile=coverage/go-postgres.out ./tests/database ./tests/plugin -run '^Test(PostgresNativeRecords|DatabaseWatchPostgresHandoff|DatabasePublishedFunctionPostgres)$' | tee coverage/go-postgres.log || status=$?
+          for name in TestPostgresNativeRecords TestDatabaseWatchPostgresHandoff TestDatabasePublishedFunctionPostgres; do
+            grep -q "^--- PASS: $name (" coverage/go-postgres.log || status=1
+          done
+          test -s coverage/go-postgres.out
+          test "$(wc -l < coverage/go-postgres.out)" -gt 1
           # Include actual coverage from instrumented subprocess CLI integration tests.
           go tool covdata textfmt -i="$BRAIN_CLI_COVERDIR" -o=coverage/cli.out
           test -s coverage/cli.out
@@ -31,7 +51,7 @@ jobs:
           go tool covdata textfmt -i=coverage/production -o=coverage/production.out
           test -s coverage/production.out
           test "$(wc -l < coverage/production.out)" -gt 1
-          python scripts/merge-go-coverage.py --output coverage/go.out coverage/go-unit.out coverage/cli.out coverage/production.out
+          python scripts/merge-go-coverage.py --output coverage/go.out coverage/go-unit.out coverage/cli.out coverage/production.out coverage/go-postgres.out
           if test -s coverage/go.out; then
             go tool cover -func=coverage/go.out | tee coverage/go-summary.txt
             go tool cover -html=coverage/go.out -o coverage/go.html
