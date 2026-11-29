@@ -8,8 +8,10 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -113,7 +115,13 @@ func TestDatabaseWatchPostgresHandoff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, storage := accessRegistry(t, m, auth)
+	storagePath := filepath.Join(t.TempDir(), "watch.sqlite")
+	r, storage := accessRegistryAtPath(t, storagePath, m, auth)
+	receipts, err := sql.Open("sqlite", storagePath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer receipts.Close()
 	seedVerifiedSession(t, storage, projectID)
 	installAccessTestPlugin(t, r, projectID, accessManifest(t), &contractWorker{ready: true})
 	installAccessTestPlugin(t, r, projectID, auth, &storageCommitWorker{handle: func(req plugin.WorkerRequest) plugin.WorkerResponse {
@@ -245,8 +253,56 @@ func TestDatabaseWatchPostgresHandoff(t *testing.T) {
 	poll(open.Revision, false)
 	list(0)
 	id := insert(projectID+":alice", "visible")
-	drain(1)
+	// Fail the PostgreSQL acknowledgment after the SQLite handoff has
+	// committed. This models host loss in that exact cross-store window
+	// without sleeping or terminating a worker in the middle of a test.
+	outbox := schema + `."_brain_outbox"`
+	var sequence int64
+	if err := admin.QueryRowContext(ctx, "SELECT sequence FROM "+outbox+" WHERE record_id=$1", id).Scan(&sequence); err != nil {
+		t.Fatal(err)
+	}
+	constraint := fmt.Sprintf("ALTER TABLE %s ADD CONSTRAINT fixture_reject_finish CHECK (sequence <> %d OR delivery_state <> 'delivered')", outbox, sequence)
+	if _, err := admin.ExecContext(ctx, constraint); err != nil {
+		t.Fatal(err)
+	}
+	if count, err := r.DrainDatabaseObservations(ctx, projectID, m.Version); err == nil || count != 0 {
+		t.Fatalf("failed acknowledgment was accepted: count=%d err=%v", count, err)
+	}
+	var state string
+	var attempts int
+	if err := admin.QueryRowContext(ctx, "SELECT delivery_state,attempts FROM "+outbox+" WHERE sequence=$1", sequence).Scan(&state, &attempts); err != nil || state != "leased" || attempts != 1 {
+		t.Fatalf("failed acknowledgment did not preserve the lease: %s %d %v", state, attempts, err)
+	}
+	var receiptID string
+	var reclaimAfter int64
+	if err := receipts.QueryRowContext(ctx, "SELECT observation_id,reclaim_after FROM plugin_observation_handoffs WHERE project_id=? AND publisher='database' AND source_sequence=?", projectID, sequence).Scan(&receiptID, &reclaimAfter); err != nil || len(receiptID) != 64 || reclaimAfter != 0 {
+		t.Fatalf("committed handoff receipt missing: %q %d %v", receiptID, reclaimAfter, err)
+	}
 	visible := poll(open.Revision, true)
+	// Reclamation must retain and defer a receipt while its upstream
+	// event can still be leased, even if a watch already saw the change.
+	drain(0)
+	if err := receipts.QueryRowContext(ctx, "SELECT reclaim_after FROM plugin_observation_handoffs WHERE project_id=? AND publisher='database' AND observation_id=?", projectID, receiptID).Scan(&reclaimAfter); err != nil || reclaimAfter <= time.Now().UnixMilli() {
+		t.Fatalf("nonterminal receipt was not deferred: %d %v", reclaimAfter, err)
+	}
+	if _, err := admin.ExecContext(ctx, "ALTER TABLE "+outbox+" DROP CONSTRAINT fixture_reject_finish"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := admin.ExecContext(ctx, "UPDATE "+outbox+" SET lease_until=pg_catalog.clock_timestamp()-interval '1 second' WHERE sequence=$1", sequence); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := receipts.ExecContext(ctx, "UPDATE plugin_observation_handoffs SET reclaim_after=0 WHERE project_id=? AND publisher='database' AND observation_id=?", projectID, receiptID); err != nil {
+		t.Fatal(err)
+	}
+	drain(1)
+	if err := admin.QueryRowContext(ctx, "SELECT delivery_state,attempts FROM "+outbox+" WHERE sequence=$1", sequence).Scan(&state, &attempts); err != nil || state != "delivered" || attempts != 2 {
+		t.Fatalf("expired acknowledgment did not recover: %s %d %v", state, attempts, err)
+	}
+	var remaining int
+	if err := receipts.QueryRowContext(ctx, "SELECT count(*) FROM plugin_observation_handoffs WHERE project_id=? AND publisher='database' AND observation_id=?", projectID, receiptID).Scan(&remaining); err != nil || remaining != 0 {
+		t.Fatalf("terminal receipt was not reclaimed: %d %v", remaining, err)
+	}
+	// The retry must not rotate the already-committed watch generation.
 	// A lost poll response must not consume the revision.
 	if retry := poll(open.Revision, true); retry.Revision != visible.Revision {
 		t.Fatal("poll retry changed revision")
@@ -272,12 +328,30 @@ func TestDatabaseWatchPostgresHandoff(t *testing.T) {
 	if _, err := invoke("database.published.user.watch.poll", map[string]string{"table": table.Name, "ticket": second.Ticket, "after": second.Revision}); !errors.Is(err, plugin.ErrActorDenied) {
 		t.Fatalf("expired session admitted: %v", err)
 	}
+	assertUnchanged := func(ticket, revision string) {
+		t.Helper()
+		digest := sha256.Sum256([]byte(ticket))
+		var generation string
+		err := receipts.QueryRowContext(ctx, "SELECT generation FROM plugin_database_watches WHERE project_id=? AND ticket_digest=?", projectID, hex.EncodeToString(digest[:])).Scan(&generation)
+		if errors.Is(err, sql.ErrNoRows) {
+			return // Removing a revoked watch is also safe.
+		}
+		if err != nil || generation != revision {
+			t.Fatalf("revoked watch received an invalidation: %v", err)
+		}
+	}
+	insert(projectID+":alice", "expired-session-change")
+	drain(1)
+	assertUnchanged(second.Ticket, second.Revision)
 	seedVerifiedSession(t, storage, projectID)
 	third := watch("database.published.user.watch.open", map[string]string{"table": table.Name})
 	revokeAccessRule(t, r, projectID, "database-published-user-list", readRevision)
 	if _, err := invoke("database.published.user.watch.poll", map[string]string{"table": table.Name, "ticket": third.Ticket, "after": third.Revision}); !errors.Is(err, plugin.ErrActorDenied) {
 		t.Fatalf("revoked published read admitted: %v", err)
 	}
+	insert(projectID+":alice", "revoked-policy-change")
+	drain(1)
+	assertUnchanged(third.Ticket, third.Revision)
 
 	// Independent database pools model two Brain hosts using the same
 	// project outbox. Test competing leases, revocation and host loss
