@@ -194,6 +194,12 @@ func verifyScopedCapture(t *testing.T, ctx context.Context, admin *sql.DB, store
 	if err := store.WithLeasedChange(delivery, moved, allow, func(context.Context) error { return denied }); !errors.Is(err, denied) {
 		t.Fatalf("failed handoff was acknowledged: %v", err)
 	}
+	moved = verifyLeaseExpiryDuringAuthorization(t, ctx, admin, store, delivery, schema, projectID, moved)
+	for index := range leases {
+		if leases[index].Sequence == moved.Sequence {
+			leases[index] = moved
+		}
+	}
 	migrate(3, "scope-revoked", &database.ReadExposure{Mode: "private"}, nil)
 	if err := store.WithPublishedWatch(userWatchContext, table.Name, allow, unexpectedWatch); !errors.Is(err, database.ErrScopeRequired) {
 		t.Fatalf("revoked publication admitted a watch: %v", err)
@@ -227,4 +233,72 @@ func verifyScopedCapture(t *testing.T, ctx context.Context, admin *sql.DB, store
 	if err := store.WithTerminalChange(delivery, moved.Sequence, stableID, func() error { return denied }, release); !errors.Is(err, denied) || releases != 1 {
 		t.Fatalf("revoked cleanup was admitted: %d %v", releases, err)
 	}
+}
+
+func verifyLeaseExpiryDuringAuthorization(t *testing.T, ctx context.Context, admin *sql.DB, store *database.Store, delivery context.Context, schema, projectID string, event database.ChangeLease) database.ChangeLease {
+	t.Helper()
+	outbox := schema + `."_brain_outbox"`
+	allow := func() error { return nil }
+	shortLease := func() time.Time {
+		t.Helper()
+		var deadline time.Time
+		if err := admin.QueryRowContext(ctx, "UPDATE "+outbox+" SET lease_until=pg_catalog.clock_timestamp()+interval '2 seconds' WHERE sequence=$1 RETURNING lease_until", event.Sequence).Scan(&deadline); err != nil {
+			t.Fatal(err)
+		}
+		return deadline
+	}
+	expire := func(deadline time.Time) error {
+		// Use PostgreSQL's clock rather than assuming host clocks agree.
+		_, err := admin.ExecContext(ctx, "SELECT pg_catalog.pg_sleep_until($1::timestamptz)", deadline.Add(10*time.Millisecond))
+		return err
+	}
+	reclaim := func() {
+		t.Helper()
+		next, err := store.ClaimChanges(delivery, 1, time.Minute, allow)
+		if err != nil || len(next) != 1 || next[0].Sequence != event.Sequence || next[0].Token == event.Token || next[0].Attempt != event.Attempt+1 {
+			t.Fatalf("expired lease did not recover with a new fence: %v", err)
+		}
+		event = next[0]
+	}
+	deadline := shortLease()
+	event.LeaseUntil = deadline
+	calls, handoffs := 0, 0
+	err := store.WithLeasedChange(delivery, event, func() error {
+		calls++
+		if calls == 2 {
+			return expire(deadline)
+		}
+		return nil
+	}, func(context.Context) error {
+		handoffs++
+		return nil
+	})
+	if !errors.Is(err, database.ErrDeliveryLease) || calls != 2 || handoffs != 0 {
+		t.Fatalf("lease expired during authorization but handoff was admitted: checks=%d handoffs=%d err=%v", calls, handoffs, err)
+	}
+	reclaim()
+	deadline = shortLease()
+	calls = 0
+	result, err := store.PrepareInvalidation(delivery, event.Sequence, event.Token, "user:"+projectID+":alice", func(string) error {
+		calls++
+		if calls == 2 {
+			return expire(deadline)
+		}
+		return nil
+	})
+	if !errors.Is(err, database.ErrDeliveryLease) || calls != 2 || result.Table != "" {
+		t.Fatalf("lease expired during commit authorization but invalidation was admitted: checks=%d result=%#v err=%v", calls, result, err)
+	}
+	reclaim()
+	deadline = shortLease()
+	calls = 0
+	err = store.FinishChange(delivery, event.Sequence, event.Token, database.DeliveryOutcome{Status: "delivered"}, func() error {
+		calls++
+		return expire(deadline)
+	})
+	if !errors.Is(err, database.ErrDeliveryLease) || calls != 1 {
+		t.Fatalf("lease expired during finish authorization but acknowledgment was admitted: checks=%d err=%v", calls, err)
+	}
+	reclaim()
+	return event
 }
