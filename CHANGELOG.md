@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `48e75e84` — 2026-11-30 02:22:11 +0330 — feat(arena): expose authorized player snapshots and sequence recovery
+  Files: docs/http-api.md,docs/plugin-guides/arena.md internal/plugin/legacy_arena_storage.go,internal/plugin/legacy_matched_arena_storage.go internal/plugin/legacy_storage_adapter.go,internal/plugin/legacy_table_admin.go internal/plugin/user_session.go,plugins/arena/index.ts plugins/arena/plugin.yaml,plugins/arena/state-machine.ts plugins/sdk-typescript/src/manifest-operations.generated.d.ts,tests/arena/arena-routes.test.ts tests/plugin/matchmaking_pair_test.go,todo.md
+- `e697a64a` — 2026-11-29 22:49:19 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `9cc0fc99` — 2026-11-30 02:19:07 +0330 — feat(arena): start matched rooms with authorized durable rosters
   Files: docs/http-api.md,docs/plugin-guides/arena.md internal/plugin/legacy_arena_storage.go,internal/plugin/legacy_matched_arena_storage.go internal/plugin/legacy_matchmaking_authorization.go,internal/plugin/legacy_storage_adapter.go internal/plugin/legacy_table_admin.go,internal/plugin/registry_workers.go internal/plugin/user_session.go,plugins/arena/index.ts plugins/arena/plugin.yaml,plugins/arena/state-machine.ts plugins/sdk-typescript/src/manifest-operations.generated.d.ts,tests/arena/arena-routes.test.ts tests/plugin/matchmaking_pair_test.go,todo.md
 - `5e243a69` — 2026-11-29 22:36:31 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: tests/database/scoped_capture_postgres_test.go
 - `e2558c67` — 2026-11-29 16:03:11 +0330 — test(database): specify fenced observation claims and crash recovery
   Files: tests/database/observation_claims_postgres_test.go
-- `71bcceef` — 2026-11-29 15:59:10 +0330 — Merge pull request #92 from arashrasoulzadeh/feat/postgres-observation-handoff-storage
-  Files: 
-- `84cb3263` — 2026-11-29 15:58:54 +0330 — Merge pull request #91 from arashrasoulzadeh/fix/postgres-delivery-lease-renewal
-  Files: 
