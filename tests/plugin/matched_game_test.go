@@ -101,6 +101,8 @@ func verifyMatchedGameCompletion(t *testing.T, draw bool) {
 			t.Fatal(err)
 		}
 		if req.Operation == "games.player.move" {
+			// A worker cannot forge or truncate the host-owned command history.
+			record["history"] = map[string]any{"fromRevision": 0, "moves": []any{}}
 			record["revision"] = float64(1)
 			record["game"].(map[string]any)["board"].([]any)[0] = "X"
 			record["game"].(map[string]any)["turn"] = players[1]
@@ -161,6 +163,7 @@ func verifyMatchedGameCompletion(t *testing.T, draw bool) {
 		}
 		createAccessRule(t, r, project, "game-"+action, "user:alpha:alice", games, route, roomID, true)
 	}
+	var lastResponse []byte
 	invoke := func(action, body string) error {
 		t.Helper()
 		route, ok := r.MatchHTTPRoute(project, "POST", "/games/tic-tac-toe/"+roomID+"/"+action)
@@ -168,14 +171,39 @@ func verifyMatchedGameCompletion(t *testing.T, draw bool) {
 			t.Fatalf("missing game HTTP route %s", action)
 		}
 		response, err := r.InvokeHTTPRoute(project, route, []byte(body), "valid-session")
-		if err == nil && !response.Success {
-			t.Fatalf("worker failure: %+v", response)
+		if err == nil {
+			if !response.Success {
+				t.Fatalf("worker failure: %+v", response)
+			}
+			lastResponse = response.Payload
 		}
 		return err
 	}
-	if err := invoke("start", `{"roomId":"match-1","players":["forged"]}`); err != nil {
+	assertHistory := func(raw []byte, from int, revisions, cells []int) {
+		t.Helper()
+		var result struct {
+			History struct {
+				FromRevision int `json:"fromRevision"`
+				Moves []struct {
+					Revision int    `json:"revision"`
+					PlayerID string `json:"playerId"`
+					Cell     int    `json:"cell"`
+				} `json:"moves"`
+			} `json:"history"`
+		}
+		if err := json.Unmarshal(raw, &result); err != nil || result.History.FromRevision != from || result.History.Moves == nil || len(result.History.Moves) != len(revisions) {
+			t.Fatalf("invalid history: %s %v", raw, err)
+		}
+		for i, move := range result.History.Moves {
+			if move.Revision != revisions[i] || move.Cell != cells[i] || move.PlayerID != players[0] {
+				t.Fatalf("invalid committed command: %+v", move)
+			}
+		}
+	}
+	if err := invoke("start", `{"roomId":"match-1","players":["forged"],"history":{"fromRevision":9,"moves":[]}}`); err != nil {
 		t.Fatal(err)
 	}
+	assertHistory(lastResponse, 0, nil, nil)
 	const move = `{"roomId":"match-1","cell":0,"expectedRevision":0}`
 	eventMode = "early"
 	if err := invoke("move", move); !errors.Is(err, plugin.ErrInvalidWorkerRequest) {
@@ -197,6 +225,7 @@ func verifyMatchedGameCompletion(t *testing.T, draw bool) {
 	if err := invoke("move", move); err != nil {
 		t.Fatal(err)
 	}
+	assertHistory(lastResponse, 0, []int{0}, []int{0})
 	before := calls
 	if err := invoke("move", move); !errors.Is(err, plugin.ErrModelConflict) || calls != before {
 		t.Fatalf("stale revision reached worker: %v", err)
@@ -210,6 +239,17 @@ func verifyMatchedGameCompletion(t *testing.T, draw bool) {
 	state, err := storage.State(project, "games.tic-tac-toe", roomID)
 	if err != nil || state["revision"] != float64(1) {
 		t.Fatalf("incorrect durable revision: %+v %v", state, err)
+	}
+	assertHistory(lastResponse, 0, []int{0}, []int{0})
+	// Simulate a pre-history game in the draw fixture. Snapshot recovery
+	// preserves the current board and reports the missing prefix explicitly.
+	if draw {
+		delete(state, "history")
+		put("games.tic-tac-toe", state)
+		if err := invoke("snapshot", `{"roomId":"match-1"}`); err != nil {
+			t.Fatal(err)
+		}
+		assertHistory(lastResponse, 1, nil, nil)
 	}
 	arenaState, err := storage.State(project, "arena", roomID)
 	if err != nil || arenaState["gameMode"] != "tic-tac-toe" || arenaState["state"] != "active" {
@@ -283,6 +323,11 @@ func verifyMatchedGameCompletion(t *testing.T, draw bool) {
 	}
 	if err := invoke("snapshot", `{"roomId":"match-1"}`); err != nil {
 		t.Fatal(err)
+	}
+	if draw {
+		assertHistory(lastResponse, 1, []int{1}, []int{1})
+	} else {
+		assertHistory(lastResponse, 0, []int{0, 1}, []int{0, 1})
 	}
 	if err := invoke("move", finalMove); !errors.Is(err, plugin.ErrModelConflict) {
 		t.Fatalf("terminal move admitted: %v", err)

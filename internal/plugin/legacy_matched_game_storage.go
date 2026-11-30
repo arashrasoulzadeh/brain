@@ -14,12 +14,25 @@ const matchedGameNamespace = "games.tic-tac-toe"
 // Game rules and their public projection belong to the Games worker. This
 // envelope binds its proposed state to the admitted room and storage revision.
 type matchedGameRecord struct {
-	ProjectID     string          `json:"projectId"`
-	RoomID        string          `json:"roomId"`
-	PluginVersion string          `json:"pluginVersion"`
-	Players       []string        `json:"players"`
-	Revision      int64           `json:"revision"`
-	Game          json.RawMessage `json:"game"`
+	ProjectID     string              `json:"projectId"`
+	RoomID        string              `json:"roomId"`
+	PluginVersion string              `json:"pluginVersion"`
+	Players       []string            `json:"players"`
+	Revision      int64               `json:"revision"`
+	Game          json.RawMessage     `json:"game"`
+	History       *matchedGameHistory `json:"history,omitempty"`
+}
+
+// Revision is the expected revision before the command, matching PvP replay.
+type matchedGameMove struct {
+	Revision int64  `json:"revision"`
+	PlayerID string `json:"playerId"`
+	Cell     int    `json:"cell"`
+}
+
+type matchedGameHistory struct {
+	FromRevision int64             `json:"fromRevision"`
+	Moves        []matchedGameMove `json:"moves"`
 }
 
 func isMatchedGame(request WorkerRequest) bool {
@@ -60,6 +73,25 @@ func decodeMatchedGame(raw []byte, project, room, version string, players []stri
 		return record, ErrInvalidWorkerRequest
 	}
 	return record, nil
+}
+
+// History is derived from admitted requests, not from worker-provided metadata.
+// Older snapshots without a log have an explicit baseline; never invent moves.
+func restoreMatchedGameHistory(record matchedGameRecord) (*matchedGameHistory, error) {
+	if record.History == nil {
+		return &matchedGameHistory{FromRevision: record.Revision, Moves: []matchedGameMove{}}, nil
+	}
+	history := record.History
+	if history.FromRevision < 0 || history.FromRevision > record.Revision ||
+		history.Moves == nil || len(history.Moves) > 9 || int64(len(history.Moves)) != record.Revision-history.FromRevision {
+		return nil, ErrInvalidWorkerRequest
+	}
+	for i, move := range history.Moves {
+		if move.Revision != history.FromRevision+int64(i) || !slices.Contains(record.Players, move.PlayerID) || move.Cell < 0 || move.Cell > 8 {
+			return nil, ErrInvalidWorkerRequest
+		}
+	}
+	return &matchedGameHistory{FromRevision: history.FromRevision, Moves: slices.Clone(history.Moves)}, nil
 }
 
 func (p legacyStoragePlanner) prepareMatchedGame(request WorkerRequest) (WorkerRequest, func(*WorkerResponse, []observationDelivery) error, error) {
@@ -131,6 +163,10 @@ func (p legacyStoragePlanner) prepareMatchedGame(request WorkerRequest) (WorkerR
 		}
 		snapshot, revision = json.RawMessage(previous), stored.Revision
 	}
+	history, err := restoreMatchedGameHistory(stored)
+	if err != nil {
+		return request, nil, err
+	}
 	if move {
 		var prior struct {
 			Status string `json:"status"`
@@ -168,6 +204,17 @@ func (p legacyStoragePlanner) prepareMatchedGame(request WorkerRequest) (WorkerR
 		}
 		if err := validateMatchedGameCompletionObservation(next, move, response.Observations); err != nil {
 			return err
+		}
+		// The host owns the committed command history. Even a worker response
+		// containing a different log cannot replace the admitted prefix.
+		next.History = &matchedGameHistory{FromRevision: history.FromRevision, Moves: slices.Clone(history.Moves)}
+		if move {
+			var cell *float64
+			if json.Unmarshal(input.Cell, &cell) != nil || cell == nil || *cell < 0 || *cell > 8 ||
+				*cell != float64(int(*cell)) || len(next.History.Moves) >= 9 {
+				return ErrInvalidWorkerRequest
+			}
+			next.History.Moves = append(next.History.Moves, matchedGameMove{Revision: revision - 1, PlayerID: actor.ID, Cell: int(*cell)})
 		}
 		encoded, err := json.Marshal(next)
 		if err != nil {
