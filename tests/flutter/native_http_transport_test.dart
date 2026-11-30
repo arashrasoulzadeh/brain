@@ -104,4 +104,69 @@ void main() {
     expect(count, 3);
     expect(await storage.read(), isNull);
   });
+
+  test('provisions matched room, starts arena and recovers authorized sequence after restart', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final origin = Uri.parse('http://127.0.0.1:${server.port}');
+    final storage = MemoryTokenStorage();
+    final token = List.filled(64, 'a').join();
+    const user = 'dev:guest-0123456789abcdef';
+    const peer = 'dev:guest-fedcba9876543210';
+    const room = 'match-123';
+    final calls = <Map<String, Object?>>[];
+    var foreign = false;
+    var finished = false;
+    server.listen((request) async {
+      final body = jsonDecode(await utf8.decoder.bind(request).join());
+      final path = request.uri.path;
+      Map<String, Object?> value;
+      if (path == '/dev/auth/guest') {
+        value = {'userId': user, 'username': user.split(':').last, 'guest': true,
+          'token': token, 'refreshToken': List.filled(64, 'b').join(),
+          'expiresAt': 2000000, 'refreshExpiresAt': 9000000};
+      } else if (path == '/dev/auth/resume') {
+        value = {'userId': user};
+      } else {
+        calls.add({'path': path, 'body': body, 'authorization': request.headers.value('authorization')});
+        if (path == '/dev/rooms/player/provision') {
+          value = {'roomId': room, 'memberCount': 2, 'created': false};
+        } else {
+          value = {'projectId': foreign ? 'other' : 'dev', 'roomId': room,
+            'players': [user, peer], 'state': finished ? 'finished' : 'active',
+            if (path.endsWith('/start')) 'created': false else 'lastSequence': 7,
+            if (finished) 'result': {'projectId': 'dev', 'roomId': room,
+              'resultId': 'dev:match-123-123', 'winnerIds': [], 'draw': true,
+              'completedAt': '2026-11-30T00:00:00Z'}};
+        }
+      }
+      request.response.write(jsonEncode(value));
+      await request.response.close();
+    });
+    NativePlayerClient client() => NativePlayerClient(NativeHttpTransport(origin, 'dev'), storage, now: () => 1000000);
+    await expectLater(client().provisionRoom('../bad'), throwsArgumentError);
+    expect(await storage.read(), isNull);
+    final provisioned = await client().provisionRoom(room);
+    expect(provisioned.roomId, room);
+    expect(provisioned.memberCount, 2);
+    expect(provisioned.created, isFalse);
+    final started = await client().startArena(room);
+    expect(started.players, [user, peer]);
+    expect(started.created, isFalse);
+    final recovered = await client().arenaSnapshot(room);
+    expect(recovered.lastSequence, 7);
+    expect(recovered.state, 'active');
+    finished = true;
+    final terminal = await client().arenaSnapshot(room);
+    expect(terminal.state, 'finished');
+    expect(terminal.result!.draw, isTrue);
+    expect(terminal.result!.winnerIds, isEmpty);
+    foreign = true;
+    await expectLater(client().arenaSnapshot(room), throwsStateError);
+    expect(calls.take(3), [
+      {'path': '/dev/rooms/player/provision', 'body': {'id': room}, 'authorization': 'Bearer $token'},
+      {'path': '/dev/arena/$room/start', 'body': {}, 'authorization': 'Bearer $token'},
+      {'path': '/dev/arena/$room/snapshot', 'body': {}, 'authorization': 'Bearer $token'},
+    ]);
+  });
 }

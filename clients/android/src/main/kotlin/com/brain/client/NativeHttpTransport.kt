@@ -90,6 +90,22 @@ class AndroidNativeHttpTransport(origin: URI, val projectId: String) : AndroidTr
         return PlayerTicket(id, ticketScope, status!!, expiry, matchId as String?)
     }
 
+    internal suspend fun provisionRoom(roomId: String, token: String): MatchedRoom {
+        requireMatchId(roomId)
+        require(validAccess(token)) { "invalid player session" }
+        return MatchedRoom.parse(post("/rooms/player/provision", mapOf("id" to roomId), token), roomId)
+    }
+
+    internal suspend fun arena(roomId: String, start: Boolean, session: Map<String, Any>): ArenaView {
+        requireMatchId(roomId)
+        val token = session["token"] as? String
+        val userId = session["userId"] as? String
+        require(validAccess(token) && userId != null) { "invalid player session" }
+        val action = if (start) "start" else "snapshot"
+        return ArenaView.parse(post("/arena/$roomId/$action", emptyMap(), token),
+            projectId, roomId, userId, start)
+    }
+
     private suspend fun post(path: String, payload: Map<String, String>, token: String?): Map<String, Any> =
         withContext(Dispatchers.IO) {
             val encoded = JSONObject(payload).toString().toRequestBody("application/json".toMediaType())
