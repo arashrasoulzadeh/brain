@@ -184,7 +184,7 @@ func verifyMatchedGameCompletion(t *testing.T, draw bool) {
 		var result struct {
 			History struct {
 				FromRevision int `json:"fromRevision"`
-				Moves []struct {
+				Moves        []struct {
 					Revision int    `json:"revision"`
 					PlayerID string `json:"playerId"`
 					Cell     int    `json:"cell"`
