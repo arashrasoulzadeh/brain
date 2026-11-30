@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `05bebe56` — 2026-11-30 16:01:21 +0330 — feat(games): push authorized committed snapshots to game watch sockets
+  Files: docs/http-api.md,docs/plugin-guides/games.md internal/plugin/legacy_matched_game_storage.go,internal/plugin/registry_workers.go internal/plugin/websocket_gateway.go,internal/plugin/websocket_registry.go plugins/games/index.ts,plugins/games/matched-game.ts plugins/games/plugin.yaml,plugins/sdk-typescript/src/manifest-operations.generated.d.ts tests/games/matched-tic-tac-toe.test.ts,tests/plugin/matched_game_test.go
+- `d8e0ae70` — 2026-11-30 11:54:11 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `decf95e3` — 2026-11-30 15:23:57 +0330 — feat(games): admit authenticated game moves and snapshots on WebSocket gateway
   Files: docs/http-api.md,docs/plugin-guides/games.md internal/plugin/legacy_matched_game_storage.go,plugins/games/index.ts plugins/games/matched-game.ts,plugins/games/plugin.yaml plugins/sdk-typescript/src/manifest-operations.generated.d.ts,tests/games/matched-tic-tac-toe.test.ts tests/plugin/matched_game_test.go
 - `12239831` — 2026-11-30 11:52:38 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: tests/admin/admin-registry.test.ts
 - `773b6ae1` — 2026-11-29 16:21:43 +0330 — docs(admin): explain explicit inventory policy selection
   Files: docs/admin-pages/extensions.md
-- `c5414ad1` — 2026-11-29 16:21:32 +0330 — docs(database): describe separate relational workspace and offline schema boundary
-  Files: docs/plugin-guides/database.md
-- `164bd472` — 2026-11-29 16:21:19 +0330 — docs(functions): document legacy and native database reads and pagination
-  Files: docs/functions-runtime.md
