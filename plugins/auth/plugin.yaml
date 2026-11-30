@@ -38,6 +38,7 @@ capabilities:
   - auth.session
   - auth.guest
   - auth.resume
+  - auth.refresh
   - auth.admin.read
   - auth.admin.manage
 extension_points:
@@ -83,6 +84,13 @@ routes:
     function: identity
     helper: sdk.request
     capability: auth.session
+  - operation: auth.refresh
+    method: POST
+    path: /refresh
+    auth: public
+    function: refreshGuest
+    helper: sdk.request
+    capability: auth.refresh
   - operation: auth.resume
     method: POST
     path: /resume

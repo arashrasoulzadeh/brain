@@ -123,3 +123,87 @@ func TestDurableAuthStorageRedactsAndRevokes(t *testing.T) {
 		t.Fatalf("forged credential state admitted: %v", err)
 	}
 }
+
+func TestGuestRefreshSurvivesExpiryAndRevocationFencesCommit(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "refresh.sqlite")
+	storage, err := OpenSQLiteStorage(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	planner := legacyStoragePlanner{storage: storage}
+	plan := func(project, operation, payload string) (func(*WorkerResponse, []observationDelivery) error, error) {
+		_, commit, err := planner.prepareAuthStorage(WorkerRequest{Protocol: 1, ProjectID: project, PluginID: "auth", Version: "0.1.0", Operation: operation, Payload: []byte(payload)})
+		return commit, err
+	}
+	commitResponse := func(commit func(*WorkerResponse, []observationDelivery) error, value any) error {
+		payload, err := json.Marshal(value)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return commit(&WorkerResponse{Success: true, Payload: payload}, nil)
+	}
+	const username = "guest-0123456789abcdef"
+	access := strings.Repeat("a", 64)
+	refresh := strings.Repeat("b", 64)
+	next := strings.Repeat("c", 64)
+	now := time.Now()
+	refreshExpiry := now.Add(30 * time.Hour).UnixMilli()
+	create, err := plan("alpha", "auth.guest", "{}")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := commitResponse(create, map[string]any{"result": map[string]any{"token": access, "username": username, "userId": "alpha:" + username, "guest": true, "refreshToken": refresh}, "expiresAt": now.Add(time.Hour).UnixMilli(), "refreshExpiresAt": refreshExpiry}); err != nil {
+		t.Fatal(err)
+	}
+	if err := storage.PutState("alpha", authSessionsNamespace, authTokenDigest(access), map[string]any{"projectId": "alpha", "username": username, "expiresAt": now.Add(-time.Hour).UnixMilli()}); err != nil {
+		t.Fatal(err)
+	}
+	if err := storage.Close(); err != nil {
+		t.Fatal(err)
+	}
+	storage, err = OpenSQLiteStorage(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer storage.Close()
+	planner.storage = storage
+	input := `{"refreshToken":"` + refresh + `"}`
+	if _, err := plan("beta", "auth.refresh", input); !errors.Is(err, errAuthSession) {
+		t.Fatalf("cross-project recovery: %v", err)
+	}
+	if _, err := plan("alpha", "auth.resume", `{"token":"` + refresh + `"}`); !errors.Is(err, errAuthSession) {
+		t.Fatalf("recovery credential admitted as access token: %v", err)
+	}
+	page, err := storage.authAccountPage("alpha", "", time.Now().UnixMilli())
+	if err != nil || len(page.Rows) != 1 || page.Rows[0].Username != username || page.Rows[0].ActiveSessions != 0 {
+		t.Fatalf("recoverable guest missing: %+v %v", page, err)
+	}
+	renew, err := plan("alpha", "auth.refresh", input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	output := map[string]any{"result": map[string]any{"token": next, "username": username, "userId": "alpha:" + username, "guest": true}, "expiresAt": now.Add(time.Hour).UnixMilli()}
+	if err := commitResponse(renew, output); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := plan("alpha", "auth.resume", `{"token":"` + next + `"}`); err != nil {
+		t.Fatal(err)
+	}
+	stale, err := plan("alpha", "auth.refresh", input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	revoke, err := plan("alpha", "auth.admin.sessions.revoke", `{"username":"` + username + `"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := commitResponse(revoke, map[string]any{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := commitResponse(stale, output); !errors.Is(err, errAuthSession) {
+		t.Fatalf("revoked recovery committed: %v", err)
+	}
+	if _, err := plan("alpha", "auth.refresh", input); !errors.Is(err, errAuthSession) {
+		t.Fatalf("revoked recovery admitted: %v", err)
+	}
+}

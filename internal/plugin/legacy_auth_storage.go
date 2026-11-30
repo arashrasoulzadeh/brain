@@ -11,6 +11,7 @@ import (
 
 const authAccountsNamespace = "auth.accounts"
 const authSessionsNamespace = "auth.sessions"
+const authRefreshNamespace = "auth.refresh"
 
 var errAuthCredentials = errors.New("invalid credentials")
 var errAuthSession = errors.New("invalid session")
@@ -46,6 +47,14 @@ func authTokenDigest(token string) string {
 	return hex.EncodeToString(digest[:])
 }
 
+func validAuthCredential(value string) bool {
+	if len(value) != 64 {
+		return false
+	}
+	_, err := hex.DecodeString(value)
+	return err == nil && value == strings.ToLower(value)
+}
+
 func authUsername(value string) bool {
 	return len(value) <= 128 && isValidProjectID(value)
 }
@@ -78,6 +87,10 @@ func (s *SQLiteStorage) authAccountSearch(project, after, search, kind string, n
 		SELECT json_extract(value_json,'$.username') AS username, COUNT(*) AS n
 		FROM plugin_state WHERE project_id=? AND namespace='auth.sessions' AND json_extract(value_json,'$.expiresAt')>?
 		GROUP BY username
+	), guests AS (
+		SELECT username FROM active WHERE substr(username,1,6)='guest-'
+		UNION
+		SELECT json_extract(value_json,'$.username') FROM plugin_state WHERE project_id=? AND namespace='auth.refresh' AND json_extract(value_json,'$.expiresAt')>?
 	), accounts AS (
 		SELECT state_key AS username, json_extract(value_json,'$.userId') AS user_id, COALESCE(json_extract(value_json,'$.suspended'),0) AS suspended
 		FROM plugin_state WHERE project_id=? AND namespace='auth.accounts'
@@ -85,14 +98,14 @@ func (s *SQLiteStorage) authAccountSearch(project, after, search, kind string, n
 		SELECT accounts.username,accounts.user_id,0 AS guest,COALESCE(active.n,0) AS sessions,accounts.suspended
 		FROM accounts LEFT JOIN active ON accounts.username=active.username
 		UNION ALL
-		SELECT active.username,? || ':' || active.username,1,active.n,0
-		FROM active LEFT JOIN accounts ON active.username=accounts.username
-		WHERE accounts.username IS NULL AND substr(active.username,1,6)='guest-'
+		SELECT guests.username,? || ':' || guests.username,1,COALESCE(active.n,0),0
+		FROM guests LEFT JOIN accounts ON guests.username=accounts.username LEFT JOIN active ON guests.username=active.username
+		WHERE accounts.username IS NULL AND substr(guests.username,1,6)='guest-'
 	)
 	SELECT username,user_id,guest,sessions,suspended FROM users WHERE username>?
 		AND (instr(lower(username),lower(?))>0 OR instr(lower(user_id),lower(?))>0)
 		AND (?='' OR (?='registered' AND guest=0) OR (?='guest' AND guest=1) OR (?='suspended' AND suspended=1))
-		ORDER BY username LIMIT ?`, project, now, project, project, after, search, search, kind, kind, kind, kind, limit+1)
+		ORDER BY username LIMIT ?`, project, now, project, now, project, project, after, search, search, kind, kind, kind, kind, limit+1)
 	if err != nil {
 		return result, err
 	}
@@ -127,6 +140,7 @@ func (p legacyStoragePlanner) prepareAuthStorage(request WorkerRequest) (WorkerR
 	var username, token string
 	var account *durableAuthAccount
 	var session *durableAuthSession
+	var recovery *durableAuthSession
 	var page authAccountPage
 	var sessionSummary authSessionSummary
 	var err error
@@ -190,6 +204,20 @@ func (p legacyStoragePlanner) prepareAuthStorage(request WorkerRequest) (WorkerR
 			}
 		}
 	case "auth.guest":
+	case "auth.refresh":
+		token, _ = input["refreshToken"].(string)
+		if len(input) != 1 || !validAuthCredential(token) {
+			return request, nil, errAuthSession
+		}
+		recovery, err = readAuthState[durableAuthSession](p.storage, project, authRefreshNamespace, authTokenDigest(token))
+		if err != nil {
+			return request, nil, err
+		}
+		if recovery == nil || recovery.ProjectID != project || !authUsername(recovery.Username) || !strings.HasPrefix(recovery.Username, "guest-") || recovery.ExpiresAt <= time.Now().UnixMilli() {
+			return request, nil, errAuthSession
+		}
+		username = recovery.Username
+		payload["refreshToken"], private["refresh"] = token, recovery
 	case "auth.admin.accounts":
 		after, ok := input["after"].(string)
 		if (input["after"] != nil && !ok) || len(after) > 1000 {
@@ -268,15 +296,17 @@ func (p legacyStoragePlanner) prepareAuthStorage(request WorkerRequest) (WorkerR
 				return compareAndSwapPluginState(db, project, authAccountsNamespace, username, "", false, string(data))
 			}
 			public = map[string]string{"username": username, "userId": project + ":" + username}
-		case "auth.signin", "auth.guest":
+		case "auth.signin", "auth.guest", "auth.refresh":
 			var result struct {
 				Result struct {
-					Token    string `json:"token"`
-					Username string `json:"username"`
-					UserID   string `json:"userId"`
-					Guest    bool   `json:"guest"`
+					Token        string `json:"token"`
+					Username     string `json:"username"`
+					UserID       string `json:"userId"`
+					Guest        bool   `json:"guest"`
+					RefreshToken string `json:"refreshToken"`
 				} `json:"result"`
-				ExpiresAt int64 `json:"expiresAt"`
+				ExpiresAt        int64 `json:"expiresAt"`
+				RefreshExpiresAt int64 `json:"refreshExpiresAt"`
 			}
 			if json.Unmarshal(response.Payload, &result) != nil {
 				return ErrInvalidWorkerRequest
@@ -289,12 +319,27 @@ func (p legacyStoragePlanner) prepareAuthStorage(request WorkerRequest) (WorkerR
 			if _, err := hex.DecodeString(result.Result.Token); err != nil {
 				return ErrInvalidWorkerRequest
 			}
-			if request.Operation == "auth.guest" {
-				username = result.Result.Username
-				if !strings.HasPrefix(username, "guest-") || !result.Result.Guest || result.Result.UserID != project+":"+username {
+			if request.Operation == "auth.guest" || request.Operation == "auth.refresh" {
+				if request.Operation == "auth.guest" {
+					username = result.Result.Username
+				}
+				if result.Result.Username != username || !strings.HasPrefix(username, "guest-") || !result.Result.Guest || result.Result.UserID != project+":"+username {
 					return ErrInvalidWorkerRequest
 				}
-				public = map[string]any{"token": result.Result.Token, "username": username, "userId": project + ":" + username, "guest": true}
+				view := map[string]any{"token": result.Result.Token, "username": username, "userId": project + ":" + username, "guest": true, "expiresAt": result.ExpiresAt}
+				if request.Operation == "auth.guest" {
+					if !validAuthCredential(result.Result.RefreshToken) || result.Result.RefreshToken == result.Result.Token ||
+						result.RefreshExpiresAt <= result.ExpiresAt || result.RefreshExpiresAt > now+int64(30*24*time.Hour/time.Millisecond) {
+						return ErrInvalidWorkerRequest
+					}
+					view["refreshToken"], view["refreshExpiresAt"] = result.Result.RefreshToken, result.RefreshExpiresAt
+				} else {
+					if result.Result.RefreshToken != "" || result.RefreshExpiresAt != 0 || result.Result.Token == token {
+						return ErrInvalidWorkerRequest
+					}
+					view["refreshExpiresAt"] = recovery.ExpiresAt
+				}
+				public = view
 			} else {
 				if result.Result.Username != username || result.Result.Guest {
 					return ErrInvalidWorkerRequest
@@ -311,6 +356,37 @@ func (p legacyStoragePlanner) prepareAuthStorage(request WorkerRequest) (WorkerR
 					var suspended bool
 					if err := db.QueryRow(`SELECT COALESCE(json_extract(value_json,'$.suspended'),0) FROM plugin_state WHERE project_id=? AND namespace=? AND state_key=?`, project, authAccountsNamespace, username).Scan(&suspended); err != nil || suspended {
 						return errAuthCredentials
+					}
+				}
+				if request.Operation == "auth.refresh" {
+					// Acquire the write transaction and fence against a concurrent
+					// revoke or expiry before replacing the access credential.
+					checked, err := db.Exec(`UPDATE plugin_state SET value_json=value_json WHERE project_id=? AND namespace=? AND state_key=? AND json_extract(value_json,'$.projectId')=? AND json_extract(value_json,'$.username')=? AND json_extract(value_json,'$.expiresAt')=? AND json_extract(value_json,'$.expiresAt')>?`, project, authRefreshNamespace, authTokenDigest(token), project, username, recovery.ExpiresAt, time.Now().UnixMilli())
+					if err != nil {
+						return err
+					}
+					count, err := checked.RowsAffected()
+					if err != nil {
+						return err
+					}
+					if count != 1 {
+						return errAuthSession
+					}
+					if _, err := db.Exec(`DELETE FROM plugin_state WHERE project_id=? AND namespace=? AND json_extract(value_json,'$.username')=?`, project, authSessionsNamespace, username); err != nil {
+						return err
+					}
+				}
+				if request.Operation == "auth.guest" {
+					// Access and recovery digests are issued atomically.
+					record, err := json.Marshal(durableAuthSession{ProjectID: project, Username: username, ExpiresAt: result.RefreshExpiresAt})
+					if err != nil {
+						return err
+					}
+					if err := compareAndSwapPluginState(db, project, authRefreshNamespace, authTokenDigest(result.Result.RefreshToken), "", false, string(record)); err != nil {
+						return err
+					}
+					if _, err := db.Exec(`DELETE FROM plugin_state WHERE project_id=? AND namespace=? AND json_extract(value_json,'$.expiresAt')<=?`, project, authRefreshNamespace, now); err != nil {
+						return err
 					}
 				}
 				// Opportunistically remove expired session records.
@@ -383,6 +459,9 @@ func (p legacyStoragePlanner) prepareAuthStorage(request WorkerRequest) (WorkerR
 				}
 				count, err := deleted.RowsAffected()
 				if err != nil {
+					return err
+				}
+				if _, err := db.Exec(`DELETE FROM plugin_state WHERE project_id=? AND namespace=? AND json_extract(value_json,'$.username')=?`, project, authRefreshNamespace, username); err != nil {
 					return err
 				}
 				public = map[string]any{"username": username, "revoked": count}

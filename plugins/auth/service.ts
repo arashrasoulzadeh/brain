@@ -1,7 +1,8 @@
+import { randomBytes } from "node:crypto";
 import { createRequestDispatcher, requireOperator, requireProjectInput, validateProjectId, type PluginFunction, type PluginContext, type RpcRequest } from "../sdk-typescript/src/index.js";
 import { createAuthState, type Account, type AuthSession, type AuthState } from "./state.js";
 import { AccountSignup, AccountSignin, projectUserID } from "./accounts.js";
-import { AccountSessionReader, GuestSessionIssuer, sessionTokenDigest } from "./sessions.js";
+import { AccountSessionReader, GuestSessionIssuer, sessionTokenDigest, newSession } from "./sessions.js";
 
 export function createAuthOperations(state: AuthState = createAuthState()) {
   const signup = new AccountSignup(state);
@@ -28,6 +29,7 @@ const transientDispatch = createRequestDispatcher(functions());
 type DurableAuthInput = {
   account?: Account;
   session?: AuthSession;
+  refresh?: AuthSession;
   page?: { rows: { username: string; userId: string; guest: boolean; activeSessions: number; suspended?: boolean }[]; next: string };
   sessions?: { username: string; activeSessions: number; earliestExpiry?: number; latestExpiry?: number };
 };
@@ -72,6 +74,18 @@ async function dispatchDurable(name: string, rpc: RpcRequest, context?: PluginCo
     return { username, revoked: 0 };
   }
   const state = createAuthState();
+  if (name === "refreshGuest") {
+    const refresh = stored.refresh;
+    if (context.execution.operation !== "auth.refresh" || !refresh || refresh.projectId !== project ||
+        typeof refresh.username !== "string" || !/^guest-[a-f0-9]{16}$/.test(refresh.username) ||
+        !Number.isSafeInteger(refresh.expiresAt) || refresh.expiresAt <= Date.now() ||
+        typeof payload.refreshToken !== "string" || !/^[a-f0-9]{64}$/.test(payload.refreshToken))
+      throw new Error("invalid guest recovery");
+    const now = Date.now();
+    const session = newSession(state, project, refresh.username, now);
+    context.plugins.observe.fire("session.established", { guest: true });
+    return { result: { ...session, userId: projectUserID(project, refresh.username), guest: true }, expiresAt: now + state.sessionTtlMs };
+  }
   if (stored.account) {
     if (stored.account.userId !== project + ":" + stored.account.username) throw new Error("invalid account state");
     state.accounts.set(project, new Map([[stored.account.username, stored.account]]));
@@ -90,6 +104,9 @@ async function dispatchDurable(name: string, rpc: RpcRequest, context?: PluginCo
     const token = (result as { token?: string }).token;
     const session = typeof token === "string" ? state.sessions.get(sessionTokenDigest(token)) : undefined;
     if (!session) throw new Error("session state missing");
+    if (name === "guest") {
+      return { result: { ...(result as object), refreshToken: randomBytes(32).toString("hex") }, expiresAt: session.expiresAt, refreshExpiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000 };
+    }
     return { result, expiresAt: session.expiresAt };
   }
   return result;

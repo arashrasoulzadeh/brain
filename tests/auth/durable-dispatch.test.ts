@@ -48,6 +48,29 @@ test("durable authentication restores only the host-provided account and session
   assert.ok(guest.expiresAt > Date.now());
 });
 
+test("guest refresh requires an unexpired host-owned recovery record", async () => {
+  const guest = await dispatchRequest("guest", durable("auth.guest", {}, {}), authContext("auth.guest")) as {
+    result: { token: string; username: string; userId: string; refreshToken: string }; expiresAt: number; refreshExpiresAt: number;
+  };
+  assert.match(guest.result.refreshToken, /^[a-f0-9]{64}$/);
+  assert.notEqual(guest.result.refreshToken, guest.result.token);
+  assert.ok(guest.refreshExpiresAt > guest.expiresAt);
+  const refresh = { projectId, username: guest.result.username, expiresAt: guest.refreshExpiresAt };
+  const input = { refreshToken: guest.result.refreshToken };
+  const events: string[] = [];
+  const renewed = await dispatchRequest("refreshGuest", durable("auth.refresh", input, { refresh }), authContext("auth.refresh", "", "", anonymous, events)) as {
+    result: { token: string; userId: string }; expiresAt: number;
+  };
+  assert.equal(renewed.result.userId, guest.result.userId);
+  assert.notEqual(renewed.result.token, guest.result.token);
+  assert.deepEqual(events, ["session.established"]);
+  for (const invalid of [undefined, {...refresh, projectId: "foreign"}, {...refresh, username: "registered"}, {...refresh, expiresAt: 0}]) {
+    await assert.rejects(async () => dispatchRequest("refreshGuest", durable("auth.refresh", input, { refresh: invalid }), authContext("auth.refresh")), /invalid guest recovery/);
+  }
+  await assert.rejects(async () => dispatchRequest("refreshGuest", durable("auth.refresh", input, { refresh })), /host project context required/);
+  assert.throws(() => dispatchRequest("refreshGuest", pluginRequest("auth", projectId, "auth", "1", "auth.refresh", input)), /not exported/);
+});
+
 test("durable auth rejects missing context, corrupt snapshots and unadmitted admin operations", async () => {
   await assert.rejects(async () => dispatchRequest("guest", durable("auth.guest", {}, {})), /host project context required/);
   for (const snapshot of [null, 1, []]) {

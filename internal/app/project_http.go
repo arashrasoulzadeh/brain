@@ -200,8 +200,8 @@ func PluginHTTPHandler(service *admin.LifecycleService, sessions *operator.Store
 		}
 		if route.PluginID == "auth" {
 			w.Header().Set("Cache-Control", "no-store")
-			if route.Operation == "auth.resume" && r.URL.RawQuery != "" {
-				http.Error(w, "auth resume requires a JSON body", http.StatusBadRequest)
+			if (route.Operation == "auth.resume" || route.Operation == "auth.refresh") && r.URL.RawQuery != "" {
+				http.Error(w, "auth recovery requires a JSON body", http.StatusBadRequest)
 				return
 			}
 		}
