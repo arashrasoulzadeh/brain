@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `7ce268a6` — 2026-11-30 16:41:09 +0330 — Persist fixed-lifetime guest recovery credentials
+  Files: docs/plugin-guides/auth.md,internal/app/project_http.go internal/plugin/legacy_auth_storage.go,internal/plugin/legacy_auth_storage_test.go plugins/auth/plugin.yaml,plugins/auth/service.ts plugins/sdk-typescript/src/manifest-operations.generated.d.ts,scripts/test-runtime-api.mjs tests/auth/durable-dispatch.test.ts
+- `0e489b37` — 2026-11-30 13:03:12 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `424ef047` — 2026-11-30 16:33:00 +0330 — Add guest bootstrap and durable session resume endpoint
   Files: clients/javascript/src/guest-auth.ts,clients/javascript/src/index.ts docs/browser-quickstart.md,docs/plugin-guides/auth.md internal/app/project_http.go,internal/plugin/legacy_auth_storage.go internal/plugin/legacy_auth_storage_test.go,plugins/auth/plugin.yaml plugins/sdk-typescript/src/manifest-operations.generated.d.ts,scripts/test-runtime-api.mjs tests/client/guest-auth-client.test.ts
 - `91cb06e9` — 2026-11-30 12:56:36 +0000 — docs: update changelog [skip ci]
@@ -98,8 +102,4 @@ Automatically generated from commits on main.
 - `3e69001f` — 2026-11-29 13:51:32 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
 - `b4971e11` — 2026-11-29 17:21:21 +0330 — Merge pull request #94 from arashrasoulzadeh/feat/postgres-observation-claims
-  Files: 
-- `7fa2889b` — 2026-11-29 13:23:32 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `a3b748ce` — 2026-11-29 16:49:55 +0330 — Merge pull request #93 from arashrasoulzadeh/feat/function-legacy-table-reads-and-relational-admin
   Files: 
