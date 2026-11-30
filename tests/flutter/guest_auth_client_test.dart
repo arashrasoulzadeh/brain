@@ -84,4 +84,27 @@ void main() {
     await storage.write('broken');
     await expectLater(client.restoreOrCreate(), throwsFormatException);
   });
+  test('rejects invalid initial and renewed credentials, mismatched resume', () async {
+    final storage = MemoryTokenStorage();
+    now = 1000000;
+    for (final value in <Object?>[
+      {...response(access, now - 1, first: true)},
+      {...response(access, expires, first: true), 'userId': 'other:$username'},
+      {...response(access, expires, first: true), 'userId': 'dev:registered'},
+      {...response(access, expires, first: true), 'refreshToken': access},
+    ]) {
+      final transport = NativeTransport((operation, project, payload) async => value, 'dev');
+      await expectLater(FlutterGuestAuthClient(transport, storage, now: () => now).restoreOrCreate(), throwsStateError);
+      expect(await storage.read(), isNull);
+    }
+    await storage.write(jsonEncode(response(access, expires, first: true)));
+    final mismatch = NativeTransport((operation, project, payload) async =>
+        {'userId': 'dev:guest-ffffffffffffffff'}, 'dev');
+    await expectLater(FlutterGuestAuthClient(mismatch, storage, now: () => now).restoreOrCreate(), throwsStateError);
+    now = expires + 1;
+    final old = NativeTransport((operation, project, payload) async => response(renewed, now - 1), 'dev');
+    await expectLater(FlutterGuestAuthClient(old, storage, now: () => now).restoreOrCreate(), throwsStateError);
+    final defaultClock = FlutterGuestAuthClient(old, storage);
+    await expectLater(defaultClock.restoreOrCreate(), throwsStateError);
+  });
 }

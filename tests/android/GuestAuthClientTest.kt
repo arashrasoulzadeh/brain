@@ -103,4 +103,64 @@ class GuestAuthClientTest {
         assertEquals(saved, storage.record)
         assertFailsWith<IllegalArgumentException> { AndroidGuestAuthClient("../dev", AndroidTransport { _, _, _ -> error("unused") }, storage) }
     }
+    @Test
+    fun firstLaunchValidationAndResumeIdentity() {
+        val storage = Storage()
+        var now = 1L
+        fun client(value: Any) = AndroidGuestAuthClient("dev", AndroidTransport { _, _, _ -> value }, storage) { now }
+        val valid = response(access, expiry, true)
+        for (invalid in listOf(
+            valid + ("token" to 3),
+            valid + ("token" to "z".repeat(64)),
+            valid + ("userId" to 7),
+            valid + ("userId" to "other:$username"),
+            valid + ("userId" to "dev:registered"),
+            valid + ("guest" to false),
+            valid + ("username" to "wrong"),
+            valid + ("refreshToken" to 3),
+            valid + ("refreshToken" to access),
+            valid + ("expiresAt" to "invalid"),
+            valid + ("expiresAt" to 0),
+            valid + ("expiresAt" to 1),
+            valid + ("refreshExpiresAt" to expiry)
+        )) {
+            assertFailsWith<IllegalArgumentException> { runImmediate { client(invalid).restoreOrCreate() } }
+            assertEquals(null, storage.record)
+        }
+        storage.record = valid
+        assertFailsWith<IllegalArgumentException> {
+            runImmediate { client(mapOf("userId" to "dev:guest-ffffffffffffffff")).restoreOrCreate() }
+        }
+        now = expiry + 1
+        for (invalid in listOf(
+            response(access, now + expiry),
+            response(renewed, now - 1),
+            response(renewed, now + expiry) + ("refreshExpiresAt" to recoveryExpiry + 1),
+        )) {
+            assertFailsWith<IllegalArgumentException> { runImmediate { client(invalid).restoreOrCreate() } }
+            assertEquals(valid, storage.record)
+        }
+        val expired = valid + ("refreshExpiresAt" to 1L) + ("expiresAt" to now + 1)
+        storage.record = expired
+        assertEquals(userId, runImmediate { client(mapOf("userId" to userId)).restoreOrCreate() }["userId"])
+        val defaultClock = AndroidGuestAuthClient("dev", AndroidTransport { _, _, _ -> error("unused") }, storage)
+        assertFailsWith<IllegalArgumentException> { runImmediate { defaultClock.restoreOrCreate() } }
+    }
+
+    @Test
+    fun concurrentInitializationIsRejectedAndStorageFailureDoesNotLockClient() {
+        val storage = Storage()
+        lateinit var client: AndroidGuestAuthClient
+        client = AndroidGuestAuthClient("dev", AndroidTransport { _, _, _ ->
+            assertFailsWith<IllegalStateException> { runImmediate { client.restoreOrCreate() } }
+            response(access, expiry, true)
+        }, storage) { 1L }
+        assertEquals(access, runImmediate { client.restoreOrCreate() }["token"])
+        val broken = object : GuestCredentialStorage {
+            override suspend fun read(): Map<String, Any>? = null
+            override suspend fun write(record: Map<String, Any>) { error("disk unavailable") }
+        }
+        val failing = AndroidGuestAuthClient("dev", AndroidTransport { _, _, _ -> response(access, expiry, true) }, broken) { 1L }
+        repeat(2) { assertFailsWith<IllegalStateException> { runImmediate { failing.restoreOrCreate() } } }
+    }
 }
