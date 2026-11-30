@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `d943f8b9` — 2026-11-30 12:40:44 +0330 — feat(analytics): capture durable game completion observations
+  Files: docs/plugin-guides/analytics.md,docs/plugin-guides/games.md internal/plugin/legacy_storage_adapter.go,plugins/analytics/index.ts plugins/analytics/plugin.yaml,tests/analytics/coverage-edges.test.ts tests/plugin/matched_game_test.go
+- `bf41361e` — 2026-11-30 09:08:14 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `9971e3e7` — 2026-11-30 12:37:55 +0330 — feat(games): enqueue terminal match observations atomically
   Files: docs/plugin-guides/games.md,internal/plugin/legacy_matched_game_storage.go plugins/games/matched-game.ts,plugins/games/plugin.yaml tests/games/matched-tic-tac-toe.test.ts,tests/plugin/matched_game_test.go
 - `21d06a19` — 2026-11-29 23:29:59 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: internal/plugin/admin_inventory.go
 - `e4d1098f` — 2026-11-29 16:17:26 +0330 — test(database): specify authorized searchable native table inventory
   Files: tests/plugin/database_watch_postgres_test.go
-- `14c99071` — 2026-11-29 16:15:09 +0330 — feat(tables): allow scoped paginated operator function reads
-  Files: plugins/tables/plugin.yaml
-- `4de05b0a` — 2026-11-29 16:15:02 +0330 — test(functions): cover bounded legacy table reads and denial boundaries
-  Files: tests/plugin/function_read_bridge_test.go
