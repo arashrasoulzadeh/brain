@@ -6,9 +6,11 @@ Project accounts and sessions. [Authoritative manifest](../../plugins/auth/plugi
 
 Use signup/signin with username and password, guest for a guest session, and session/identity with a session token. Durable usernames follow the project identifier grammar and may not use the reserved guest- prefix. Password hashes and session digests are persisted server-side; do not return or log them.
 
+For first-launch clients, use `POST /{project}/auth/guest` with `{}`, then persist the returned token in application-owned protected credential storage. On restart use `POST /{project}/auth/resume` with `{"token":"<user-token>"}`. The latter returns only the verified `userId`; the project is resolved by the host. It uses the same durable identity lookup as `auth.identity`, without an operator session. Never send tokens in query strings. Both routes return no-store responses. A rejected recovery must not silently replace the saved identity: the existing sessions expire after 24 hours and may be revoked; durable refresh is not implemented.
+
 ## Administrator
 
-Enable the declared auth operations, grant only necessary access, and use Accounts and sessions to list redacted records or revoke a username's sessions. For enrolled user invocation, grant host auth.identity and the user's target operation; do not confuse operator and user credentials.
+Enable the declared auth operations, grant only necessary access (including public rules for auth.guest and auth.resume when the access provider is installed), and use Accounts and sessions to list redacted records or revoke a username's sessions. For enrolled user invocation, grant host auth.identity and the user's target operation; do not confuse operator and user credentials.
 
 ## Example payloads
 

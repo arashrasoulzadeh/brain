@@ -198,6 +198,13 @@ func PluginHTTPHandler(service *admin.LifecycleService, sessions *operator.Store
 			http.Error(w, "forbidden", http.StatusForbidden)
 			return
 		}
+		if route.PluginID == "auth" {
+			w.Header().Set("Cache-Control", "no-store")
+			if route.Operation == "auth.resume" && r.URL.RawQuery != "" {
+				http.Error(w, "auth resume requires a JSON body", http.StatusBadRequest)
+				return
+			}
+		}
 		fields := make(map[string]json.RawMessage)
 		for key, values := range r.URL.Query() {
 			if len(values) != 1 {

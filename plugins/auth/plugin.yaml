@@ -37,6 +37,7 @@ capabilities:
   - auth.signin
   - auth.session
   - auth.guest
+  - auth.resume
   - auth.admin.read
   - auth.admin.manage
 extension_points:
@@ -82,6 +83,13 @@ routes:
     function: identity
     helper: sdk.request
     capability: auth.session
+  - operation: auth.resume
+    method: POST
+    path: /resume
+    auth: public
+    function: identity
+    helper: sdk.request
+    capability: auth.resume
   - operation: auth.guest
     method: POST
     path: /guest

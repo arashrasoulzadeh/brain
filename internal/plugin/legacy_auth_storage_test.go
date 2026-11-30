@@ -80,6 +80,16 @@ func TestDurableAuthStorageRedactsAndRevokes(t *testing.T) {
 	if string(identity.Payload) != `{"userId":"alpha:alice"}` {
 		t.Fatalf("identity: %s", identity.Payload)
 	}
+	resumed := execute("alpha", "auth.resume", string(payload), `{"userId":"alpha:alice"}`)
+	if string(resumed.Payload) != `{"userId":"alpha:alice"}` {
+		t.Fatalf("resume: %s", resumed.Payload)
+	}
+	if _, _, err := plan("beta", "auth.resume", string(payload)); !errors.Is(err, errAuthSession) {
+		t.Fatalf("foreign resume admitted: %v", err)
+	}
+	if _, _, err := plan("alpha", "auth.resume", `{"token":"wrong","userId":"alpha:alice"}`); !errors.Is(err, ErrInvalidWorkerRequest) {
+		t.Fatalf("caller identity admitted: %v", err)
+	}
 	prepared, commit, err := plan("alpha", "auth.admin.accounts", "{}")
 	if err != nil {
 		t.Fatal(err)
@@ -104,6 +114,9 @@ func TestDurableAuthStorageRedactsAndRevokes(t *testing.T) {
 	}
 	if _, _, err := plan("alpha", "auth.session", string(payload)); !errors.Is(err, errAuthSession) {
 		t.Fatalf("revoked session admitted: %v", err)
+	}
+	if _, _, err := plan("alpha", "auth.resume", string(payload)); !errors.Is(err, errAuthSession) {
+		t.Fatalf("revoked resume admitted: %v", err)
 	}
 	forged := WorkerRequest{ProjectID: "alpha", PluginID: "auth", Payload: []byte(`{"_brainAuth":{}}`)}
 	if err := validatePayloadProject(forged); !errors.Is(err, ErrInvalidWorkerRequest) {

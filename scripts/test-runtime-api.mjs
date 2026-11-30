@@ -226,6 +226,26 @@ const closedJoin = await fetch(base+"/ci-project/admin/actions",{method:"POST",h
 assert.ok(!closedJoin.ok || !(await closedJoin.json()).Success,"closed room accepted join");
 const roomRows = await action("plugin.admin.inventory",{plugin_id:"rooms",page_id:"operations",search:managedRoom,limit:10});
 assert.deepEqual(roomRows.rows,[{key:managedRoom,status:"closed",member_count:1}]);
+// First launch and restart recovery through the real public HTTP routes.
+const guestURL = base + "/ci-project/auth/guest";
+const resumeURL = base + "/ci-project/auth/resume";
+const publicAuth = (url, payload) => fetch(url, {method:"POST", headers:{"content-type":"application/json"}, body:JSON.stringify(payload), redirect:"error"});
+const guestResponse = await publicAuth(guestURL, {});
+assert.equal(guestResponse.status, 200);
+assert.equal(guestResponse.headers.get("cache-control"), "no-store");
+const guest = await guestResponse.json();
+assert.match(guest.token, /^[a-f0-9]{64}$/);
+assert.equal(guest.guest, true);
+assert.equal(guest.userId, "ci-project:" + guest.username);
+const resumedGuest = await publicAuth(resumeURL, {token:guest.token});
+assert.equal(resumedGuest.status, 200);
+assert.equal(resumedGuest.headers.get("cache-control"), "no-store");
+assert.deepEqual(await resumedGuest.json(), {userId:guest.userId});
+assert.equal((await publicAuth(resumeURL + "?token=invalid", {})).status, 400);
+assert.ok(!(await publicAuth(resumeURL, {token:"invalid"})).ok);
+assert.ok(!(await publicAuth(resumeURL, {token:guest.token, userId:"ci-project:other"})).ok);
+await invoke("auth","auth.admin.sessions.revoke",{username:guest.username});
+assert.ok(!(await publicAuth(resumeURL, {token:guest.token})).ok);
 await invoke("matchmaking","matchmaking.queue",{id:"ci-ticket"});
 const tickets = await action("plugin.admin.inventory",{plugin_id:"matchmaking",page_id:"operations",search:"ci-ticket",limit:10});
 assert.deepEqual(tickets.rows,[{key:"ci-ticket",status:"queued"}]);

@@ -22,6 +22,22 @@ The separate [admin client](../clients/javascript/src/admin.ts) provides `adminL
 
 Run the JavaScript and plugin tests from the root with `npm ci`, `npm run typecheck` and `npm run test:ts`.
 
+## First-launch guest and restart recovery
+
+`GuestAuthClient` uses the declared public HTTP guest and resume routes. Supply a protected, persistent `GuestCredentialStorage` adapter whose read/write keys are the provided origin/project scope, and use the immutable project ID. Do not store bearer credentials in browser localStorage or embed operator credentials. The SDK does not implement a production browser secure-storage or HttpOnly cookie gateway.
+
+```ts
+import { GuestAuthClient, type GuestCredentialStorage } from "./clients/javascript/src/index.js";
+
+function createGuestAuth(storage: GuestCredentialStorage) {
+  return new GuestAuthClient(location.origin, "dev", storage);
+}
+// At launch: const session = await auth.restoreOrCreate();
+// GameClient session provider: async () => (await auth.restoreOrCreate()).token
+```
+
+A saved token is verified before use. Concurrent launch calls on one client share a request. Network errors, denied recovery, malformed responses and failed storage writes are surfaced, not silently replaced by another player. Existing tokens expire after 24 hours; this is restart recovery within the session lifetime, not refresh or account recovery after expiration. Multiple tabs/processes require application-level coordination.
+
 ## Authenticated Tic-Tac-Toe and reconnect
 
 Once the authenticated matchmaking, room and Arena flow has assigned a room, use the browser SDK's dedicated HTTP and socket client. It talks to the actual declared routes, not generic RPC. Serve the app from the API origin (HTTPS, or loopback HTTP for development). Each player needs room-scoped start, move, snapshot, connect and watch access rules.
@@ -40,4 +56,4 @@ const watching = game.watch(renderLatestSnapshot, controller.signal);
 // Handle watching rejection (authorization denied, invalid response, retry exhaustion).
 ```
 
-The watch opens a fresh single-use ticket with the current bearer on each reconnect, sends no application frames, suppresses duplicate revisions and rejects rollback or cross-project snapshots. Transient reconnect failures use bounded exponential backoff; policy denials stop the watch. Moves are never automatically retried: after an ambiguous failure, fetch a snapshot and check its revision/history before deciding whether to submit another move. The session provider owns secure storage and renewal; this SDK does not create guest accounts, refresh credentials itself, or perform matchmaking. Native Flutter and Android reconnect parity is still outstanding.
+The watch opens a fresh single-use ticket with the current bearer on each reconnect, sends no application frames, suppresses duplicate revisions and rejects rollback or cross-project snapshots. Transient reconnect failures use bounded exponential backoff; policy denials stop the watch. Moves are never automatically retried: after an ambiguous failure, fetch a snapshot and check its revision/history before deciding whether to submit another move. The session provider owns secure storage and renewal; the game SDK does not itself create guest accounts, refresh credentials, or perform matchmaking. Native Flutter and Android reconnect parity is still outstanding.

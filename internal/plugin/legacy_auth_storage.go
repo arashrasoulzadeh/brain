@@ -159,7 +159,10 @@ func (p legacyStoragePlanner) prepareAuthStorage(request WorkerRequest) (WorkerR
 			}
 			private["account"] = account
 		}
-	case "auth.session", "auth.identity":
+	case "auth.session", "auth.identity", "auth.resume":
+		if request.Operation == "auth.resume" && len(input) != 1 {
+			return request, nil, ErrInvalidWorkerRequest
+		}
 		token, _ = input["token"].(string)
 		if token == "" || len(token) > 1024 {
 			return request, nil, errAuthSession
@@ -182,7 +185,7 @@ func (p legacyStoragePlanner) prepareAuthStorage(request WorkerRequest) (WorkerR
 				return request, nil, errAuthSession
 			}
 			// Identity lookup needs only the public identity, not a hash.
-			if request.Operation == "auth.identity" {
+			if request.Operation == "auth.identity" || request.Operation == "auth.resume" {
 				private["account"] = durableAuthAccount{Username: account.Username, UserID: account.UserID}
 			}
 		}
@@ -316,7 +319,7 @@ func (p legacyStoragePlanner) prepareAuthStorage(request WorkerRequest) (WorkerR
 				}
 				return compareAndSwapPluginState(db, project, authSessionsNamespace, digest, "", false, string(data))
 			}
-		case "auth.session", "auth.identity":
+		case "auth.session", "auth.identity", "auth.resume":
 			// Recheck the stored credential before exposing the verified identity.
 			current, err := readAuthState[durableAuthSession](p.storage, project, authSessionsNamespace, authTokenDigest(token))
 			if err != nil {
@@ -329,7 +332,7 @@ func (p legacyStoragePlanner) prepareAuthStorage(request WorkerRequest) (WorkerR
 			if json.Unmarshal(response.Payload, &identity) != nil || len(identity) != 1 {
 				return ErrInvalidWorkerRequest
 			}
-			if request.Operation == "auth.identity" {
+			if request.Operation == "auth.identity" || request.Operation == "auth.resume" {
 				if identity["userId"] != project+":"+username {
 					return ErrInvalidWorkerRequest
 				}
