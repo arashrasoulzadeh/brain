@@ -171,7 +171,7 @@ func TestGuestRefreshSurvivesExpiryAndRevocationFencesCommit(t *testing.T) {
 	if _, err := plan("beta", "auth.refresh", input); !errors.Is(err, errAuthSession) {
 		t.Fatalf("cross-project recovery: %v", err)
 	}
-	if _, err := plan("alpha", "auth.resume", `{"token":"` + refresh + `"}`); !errors.Is(err, errAuthSession) {
+	if _, err := plan("alpha", "auth.resume", `{"token":"`+refresh+`"}`); !errors.Is(err, errAuthSession) {
 		t.Fatalf("recovery credential admitted as access token: %v", err)
 	}
 	page, err := storage.authAccountPage("alpha", "", time.Now().UnixMilli())
@@ -186,14 +186,14 @@ func TestGuestRefreshSurvivesExpiryAndRevocationFencesCommit(t *testing.T) {
 	if err := commitResponse(renew, output); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := plan("alpha", "auth.resume", `{"token":"` + next + `"}`); err != nil {
+	if _, err := plan("alpha", "auth.resume", `{"token":"`+next+`"}`); err != nil {
 		t.Fatal(err)
 	}
 	stale, err := plan("alpha", "auth.refresh", input)
 	if err != nil {
 		t.Fatal(err)
 	}
-	revoke, err := plan("alpha", "auth.admin.sessions.revoke", `{"username":"` + username + `"}`)
+	revoke, err := plan("alpha", "auth.admin.sessions.revoke", `{"username":"`+username+`"}`)
 	if err != nil {
 		t.Fatal(err)
 	}
