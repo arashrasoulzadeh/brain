@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `621b5ed2` — 2026-11-30 12:41:04 +0330 — test(observations): preserve valid queue identity in rollback fixture
+  Files: internal/plugin/observation_failure_matrix_test.go
+- `52b6a2c0` — 2026-11-30 09:10:56 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `d943f8b9` — 2026-11-30 12:40:44 +0330 — feat(analytics): capture durable game completion observations
   Files: docs/plugin-guides/analytics.md,docs/plugin-guides/games.md internal/plugin/legacy_storage_adapter.go,plugins/analytics/index.ts plugins/analytics/plugin.yaml,tests/analytics/coverage-edges.test.ts tests/plugin/matched_game_test.go
 - `bf41361e` — 2026-11-30 09:08:14 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: internal/plugin/relational_admin_inventory.go
 - `615d743a` — 2026-11-29 16:18:39 +0330 — feat(database): filter native table inventory before pagination
   Files: internal/database/catalog.go
-- `aaf111b8` — 2026-11-29 16:18:16 +0330 — feat(admin): support explicit read-only inventory policy route
-  Files: internal/plugin/admin_inventory.go
-- `e4d1098f` — 2026-11-29 16:17:26 +0330 — test(database): specify authorized searchable native table inventory
-  Files: tests/plugin/database_watch_postgres_test.go
