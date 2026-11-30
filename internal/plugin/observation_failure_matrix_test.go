@@ -68,14 +68,16 @@ func TestCoverageObservationQueuePermanentFailureRollback(t *testing.T) {
 	r := NewRegistry(1)
 	r.bindObservationStorage(s)
 	now := time.Now()
-	delivery := observationDelivery{ID: "bad", Target: WorkerRequest{ProjectID: "coverage", PluginID: "observer", Version: "1", Payload: []byte("{")}}
+	// Keep the durable row identity valid so this test reaches the permanent
+	// malformed-payload failure and exercises transactional deletion.
+	delivery := observationDelivery{ID: "bad", Publisher: WorkerRequest{ProjectID: "coverage", PluginID: "publisher", Version: "1"}, Target: WorkerRequest{ProjectID: "coverage", PluginID: "observer", Version: "1", Payload: []byte("{")}}
 	if err := s.enqueueObservation(delivery, now); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.db.Exec("CREATE TRIGGER reject_delivery_delete BEFORE DELETE ON plugin_observation_queue BEGIN SELECT RAISE(ABORT,'test failure'); END"); err != nil {
 		t.Fatal(err)
 	}
-	if count, err := r.DrainObservations(now, 1); count != 0 || err == nil {
+	if count, err := r.DrainObservations(now, 1); count != 0 || err == nil || errors.Is(err, ErrInvalidWorkerRequest) {
 		t.Fatalf("failed deletion reported as completed: %d %v", count, err)
 	}
 	if _, err := s.db.Exec("DROP TRIGGER reject_delivery_delete"); err != nil {
