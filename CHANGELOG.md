@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `a307d9c6` — 2026-11-30 15:22:27 +0330 — style(tests): format matched-game replay fixture
+  Files: tests/plugin/matched_game_test.go
+- `43b1d0c5` — 2026-11-30 09:14:07 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `bd7b8c8c` — 2026-11-30 12:43:52 +0330 — feat(games): persist authenticated move replay history with board state
   Files: docs/http-api.md,docs/plugin-guides/games.md internal/plugin/legacy_matched_game_storage.go,tests/plugin/matched_game_test.go
 - `6d2c1a09` — 2026-11-30 09:11:14 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: tests/admin/admin-menu.test.ts
 - `509537dc` — 2026-11-29 16:20:51 +0330 — feat(admin): type explicit inventory operation metadata
   Files: admin-nextjs/app/lib/admin-types.ts
-- `10015a22` — 2026-11-29 16:20:24 +0330 — feat(database): expose relational workspace, selectable inventory and structured schema inspection
-  Files: plugins/database/plugin.yaml
-- `2b46642a` — 2026-11-29 16:20:08 +0330 — test(admin): require distinct relational workspace and reviewed inventory policy
-  Files: tests/plugin/database_broker_test.go
