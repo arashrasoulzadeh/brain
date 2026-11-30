@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `bd7b8c8c` — 2026-11-30 12:43:52 +0330 — feat(games): persist authenticated move replay history with board state
+  Files: docs/http-api.md,docs/plugin-guides/games.md internal/plugin/legacy_matched_game_storage.go,tests/plugin/matched_game_test.go
+- `6d2c1a09` — 2026-11-30 09:11:14 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `621b5ed2` — 2026-11-30 12:41:04 +0330 — test(observations): preserve valid queue identity in rollback fixture
   Files: internal/plugin/observation_failure_matrix_test.go
 - `52b6a2c0` — 2026-11-30 09:10:56 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: plugins/database/plugin.yaml
 - `2b46642a` — 2026-11-29 16:20:08 +0330 — test(admin): require distinct relational workspace and reviewed inventory policy
   Files: tests/plugin/database_broker_test.go
-- `fa9ff9a4` — 2026-11-29 16:18:56 +0330 — feat(admin): provide native PostgreSQL table inventory through existing policy adapter
-  Files: internal/plugin/relational_admin_inventory.go
-- `615d743a` — 2026-11-29 16:18:39 +0330 — feat(database): filter native table inventory before pagination
-  Files: internal/database/catalog.go
