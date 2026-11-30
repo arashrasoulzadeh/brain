@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `ed359a4b` — 2026-11-30 16:26:23 +0330 — fix(client): constrain game bearer transport and track remaining verification
+  Files: clients/javascript/src/game.ts,tests/client/game-client.test.ts todo.md
+- `4560bf7d` — 2026-11-30 12:55:21 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `8b5ef013` — 2026-11-30 16:25:09 +0330 — feat(client): add browser game watch reconnect and revision recovery
   Files: clients/javascript/src/game.ts,clients/javascript/src/index.ts docs/browser-quickstart.md,docs/sdk-reference.md tests/client/game-client.test.ts
 - `6fdb6a22` — 2026-11-30 12:33:10 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: tests/plugin/all_manifests_test.go
 - `4794141b` — 2026-11-29 16:49:21 +0330 — fix(database): apply Go formatting reported by CI
   Files: internal/database/catalog.go
-- `7a06faab` — 2026-11-29 16:24:30 +0330 — test(database): verify exact native inventory scope without access plugin
-  Files: tests/plugin/database_watch_postgres_test.go
-- `06235414` — 2026-11-29 16:24:11 +0330 — fix(admin): require exact scoped inventory grants in unmanaged operator projects
-  Files: internal/plugin/admin_inventory.go
