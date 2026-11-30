@@ -3,6 +3,14 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `42df6084` — 2026-11-30 22:08:24 +0330 — Merge native matched-room and Arena recovery
+  Files: 
+- `394f2ccb` — 2026-11-30 22:08:05 +0330 — fix(tests): encode complete native arena HTTP fixture
+  Files: tests/android/NativeHttpTransportTest.kt
+- `80ffaf36` — 2026-11-30 19:13:57 +0330 — feat(clients): provision matched rooms and recover native arena state
+  Files: clients/android/README.md,clients/android/src/main/kotlin/com/brain/client/MatchedArena.kt clients/android/src/main/kotlin/com/brain/client/NativeHttpTransport.kt,clients/android/src/main/kotlin/com/brain/client/PlayerClient.kt clients/flutter/lib/matched_arena.dart,clients/flutter/lib/native_http_transport.dart docs/flutter-quickstart.md,tests/android/NativeHttpTransportTest.kt tests/flutter/native_http_transport_test.dart
+- `4a68d300` — 2026-11-30 15:41:44 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `6a334248` — 2026-11-30 17:35:07 +0330 — feat(clients): add native guest HTTP and authenticated matchmaking transports
   Files: clients/android/README.md,clients/android/build.gradle.kts clients/android/src/main/kotlin/com/brain/client/NativeHttpTransport.kt,clients/android/src/main/kotlin/com/brain/client/PlayerClient.kt clients/flutter/lib/native_http_transport.dart,docs/flutter-quickstart.md tests/android/NativeHttpTransportTest.kt,tests/flutter/native_http_transport_test.dart
 - `8cde56dd` — 2026-11-30 13:56:05 +0000 — docs: update changelog [skip ci]
@@ -94,12 +102,4 @@ Automatically generated from commits on main.
 - `c1fe2cc1` — 2026-11-30 02:06:20 +0330 — feat(rooms): provision matched player memberships atomically
   Files: docs/http-api.md,docs/plugin-guides/matchmaking.md docs/plugin-guides/rooms.md,internal/plugin/invocation_context.go internal/plugin/legacy_matched_room_storage.go,internal/plugin/legacy_storage_adapter.go internal/plugin/legacy_table_admin.go,internal/plugin/registry_workers.go internal/plugin/user_session.go,plugins/rooms/index.ts plugins/rooms/plugin.yaml,plugins/rooms/routes.ts plugins/sdk-typescript/src/manifest-operations.generated.d.ts,tests/plugin/matchmaking_pair_test.go tests/rooms/matched-room.test.ts,todo.md
 - `82296946` — 2026-11-29 22:31:56 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `e958b41e` — 2026-11-30 02:01:43 +0330 — fix(matchmaking): revalidate every matched player's session and grant at commit
-  Files: docs/plugin-guides/matchmaking.md,internal/plugin/access_management.go internal/plugin/legacy_matchmaking_authorization.go,internal/plugin/legacy_matchmaking_pair.go internal/plugin/user_session.go,tests/plugin/matchmaking_pair_test.go todo.md
-- `b79e1c71` — 2026-11-29 22:25:37 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `9b2fceef` — 2026-11-30 01:55:25 +0330 — feat(matchmaking): commit durable FIFO player pairing atomically
-  Files: docs/http-api.md,docs/plugin-guides/matchmaking.md internal/plugin/legacy_admin_inventory.go,internal/plugin/legacy_matchmaking_pair.go internal/plugin/legacy_storage_adapter.go,internal/plugin/registry_workers.go plugins/matchmaking/index.ts,plugins/matchmaking/plugin.yaml plugins/matchmaking/routes.ts,plugins/sdk-typescript/src/manifest-operations.generated.d.ts tests/matchmaking/player-match.test.ts,tests/plugin/matchmaking_pair_test.go todo.md
-- `1282f34b` — 2026-11-29 22:18:43 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
