@@ -20,6 +20,39 @@ type WebSocketRegistry struct {
 type webSocketConnectionEntry struct {
 	projectID  string
 	connection WebSocketConnection
+	watchKey   socketWatchKey
+	wake       chan struct{}
+}
+
+// Only a trusted, admitted socket can register a watch. Notifications carry
+// no data or credentials and coalesce until the reader obtains a new snapshot.
+type socketWatchKey struct {
+	project, plugin, version, resource string
+}
+
+func (r *WebSocketRegistry) watch(id string, key socketWatchKey) (<-chan struct{}, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	entry, ok := r.connections[id]
+	if !ok || entry.projectID != key.project || entry.wake != nil {
+		return nil, ErrActorDenied
+	}
+	entry.watchKey, entry.wake = key, make(chan struct{}, 1)
+	r.connections[id] = entry
+	return entry.wake, nil
+}
+
+func (r *WebSocketRegistry) notify(key socketWatchKey) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, entry := range r.connections {
+		if entry.wake != nil && entry.watchKey == key {
+			select {
+			case entry.wake <- struct{}{}:
+			default:
+			}
+		}
+	}
 }
 
 func NewWebSocketRegistry() *WebSocketRegistry {

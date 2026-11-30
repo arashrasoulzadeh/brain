@@ -1,6 +1,6 @@
 import { deepEqual, equal, throws } from "node:assert/strict";
 import { test } from "node:test";
-import { startTicTacToe, moveTicTacToe, snapshotTicTacToe, connectTicTacToe } from "../../plugins/games/index.js";
+import { startTicTacToe, moveTicTacToe, snapshotTicTacToe, connectTicTacToe, watchTicTacToe } from "../../plugins/games/index.js";
 import type { PluginContext } from "../../plugins/sdk-typescript/src/index.js";
 
 const players = ["alpha:alice", "alpha:bob"];
@@ -64,4 +64,13 @@ test("socket admission restores only an existing game for an authorized member",
   throws(() => connectTicTacToe(context(players[1], "games.player.connect"), base), /invalid stored game/);
   throws(() => connectTicTacToe(context("alpha:outsider", "games.player.connect"), input), /membership required/);
   throws(() => connectTicTacToe(context(players[0], "games.player.snapshot"), input), /authorization required/);
+});
+
+test("game watch projects the current state only for admitted members", () => {
+  const base = { roomId: "match-1", players, _brainGame: null };
+  const state = startTicTacToe(context(players[0], "games.player.start"), base);
+  const input = { ...base, _brainGame: state };
+  deepEqual(watchTicTacToe(context(players[1], "games.player.watch"), input), state);
+  throws(() => watchTicTacToe(context("alpha:outsider", "games.player.watch"), input), /membership required/);
+  throws(() => watchTicTacToe(context(players[0], "games.player.move"), input), /authorization required/);
 });

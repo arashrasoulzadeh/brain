@@ -163,12 +163,12 @@ func verifyMatchedGameCompletion(t *testing.T, draw bool) {
 	createAccessRule(t, r, project, "game-observer", "plugin:"+games.ID+"@"+games.Version, sink, plugin.Route{Operation: "@observe/games/finished", Capability: observationCapability}, "games.finished", true)
 	identity, _ := auth.Route("auth.identity")
 	createAccessRule(t, r, project, "auth-host", "host", auth, identity, "", true)
-	for _, action := range []string{"start", "move", "snapshot", "connect"} {
+	for _, action := range []string{"start", "move", "snapshot", "connect", "watch"} {
 		route, ok := games.Route("games.player." + action)
 		if !ok || route.Auth != "user" {
 			t.Fatalf("missing game route %s", action)
 		}
-		if (action == "move" || action == "snapshot") && route.WebSocketAdmission != "games.player.connect" {
+		if (action == "move" || action == "snapshot" || action == "watch") && route.WebSocketAdmission != "games.player.connect" {
 			t.Fatalf("missing socket admission for %s", action)
 		}
 		createAccessRule(t, r, project, "game-"+action, "user:alpha:alice", games, route, roomID, true)
@@ -376,10 +376,11 @@ func verifyMatchedGameCompletion(t *testing.T, draw bool) {
 	}
 	// The production ticket and socket transport can recover a terminal game
 	// with a new connection, without changing its durable result.
-	assertMatchedGameSocketSnapshot(t, r, project, roomID, lastResponse)
+	assertMatchedGameSocketSnapshot(t, r, project, roomID, lastResponse, false)
+	assertMatchedGameSocketSnapshot(t, r, project, roomID, lastResponse, true)
 }
 
-func assertMatchedGameSocketSnapshot(t *testing.T, r *plugin.Registry, projectID, roomID string, expected []byte) {
+func assertMatchedGameSocketSnapshot(t *testing.T, r *plugin.Registry, projectID, roomID string, expected []byte, watch bool) {
 	t.Helper()
 	gateway := plugin.NewWebSocketGateway(r)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
@@ -389,7 +390,11 @@ func assertMatchedGameSocketSnapshot(t *testing.T, r *plugin.Registry, projectID
 	defer server.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, server.URL+"/"+projectID+"/ws", strings.NewReader(`{"path":"/games/tic-tac-toe/`+roomID+`/snapshot"}`))
+	action := "snapshot"
+	if watch {
+		action = "watch"
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, server.URL+"/"+projectID+"/ws", strings.NewReader(`{"path":"/games/tic-tac-toe/`+roomID+`/`+action+`"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -412,8 +417,10 @@ func assertMatchedGameSocketSnapshot(t *testing.T, r *plugin.Registry, projectID
 		t.Fatal(err)
 	}
 	defer conn.CloseNow()
-	if err := conn.Write(ctx, websocket.MessageText, []byte(`{}`)); err != nil {
-		t.Fatal(err)
+	if !watch {
+		if err := conn.Write(ctx, websocket.MessageText, []byte(`{}`)); err != nil {
+			t.Fatal(err)
+		}
 	}
 	kind, data, err := conn.Read(ctx)
 	if err != nil || kind != websocket.MessageText || string(data) != string(expected) {

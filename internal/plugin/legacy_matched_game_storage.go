@@ -40,7 +40,7 @@ func isMatchedGame(request WorkerRequest) bool {
 		return false
 	}
 	switch request.Operation {
-	case "games.player.start", "games.player.move", "games.player.snapshot", "games.player.connect":
+	case "games.player.start", "games.player.move", "games.player.snapshot", "games.player.connect", "games.player.watch":
 		return true
 	default:
 		return false

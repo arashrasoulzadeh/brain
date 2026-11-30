@@ -83,6 +83,15 @@ routes:
     capability: games.play
     resource_field: roomId
     websocket_admission: games.player.connect
+  - operation: games.player.watch
+    method: POST
+    path: /tic-tac-toe/{roomId}/watch
+    auth: user
+    function: watchTicTacToe
+    helper: sdk.context
+    capability: games.play
+    resource_field: roomId
+    websocket_admission: games.player.connect
 admin:
   version: 1
   pages:

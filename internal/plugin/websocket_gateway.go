@@ -3,6 +3,7 @@ package plugin
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
@@ -238,6 +239,10 @@ func (g *webSocketGateway) connect(w http.ResponseWriter, r *http.Request, proje
 	// project, version, resource and worker membership before invocation.
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
+	if binding.call.PluginID == "games" && binding.call.Operation == "games.player.watch" {
+		g.watchGame(ctx, conn, id, binding)
+		return
+	}
 	for {
 		readCtx, done := context.WithTimeout(ctx, 30*time.Second)
 		kind, data, err := conn.Read(readCtx)
@@ -276,6 +281,66 @@ func (g *webSocketGateway) connect(w http.ResponseWriter, r *http.Request, proje
 		done()
 		if err != nil {
 			return
+		}
+	}
+}
+
+// A read-only game watch shares the existing ticket and lifecycle transport.
+// Register before the initial read to avoid a lost commit between admission
+// and snapshot. Only an independently authorized snapshot crosses the wire.
+func (g *webSocketGateway) watchGame(ctx context.Context, conn *websocket.Conn, id string, binding webSocketTicketBinding) {
+	call := binding.call
+	wake, err := g.registry.webSockets.watch(id, socketWatchKey{call.ProjectID, call.PluginID, call.Version, call.Resource})
+	if err != nil {
+		return
+	}
+	ctx = conn.CloseRead(ctx)
+	// Periodic authorization and snapshot recovery also cover missed local
+	// notifications and writes from another host using the same store.
+	tick := time.NewTicker(5 * time.Second)
+	defer tick.Stop()
+	var lastRevision int64 = -1
+	for {
+		match, err := g.admit(ctx, binding)
+		if err != nil {
+			_ = conn.Close(websocket.StatusPolicyViolation, "connection denied")
+			return
+		}
+		payload, _ := json.Marshal(map[string]string{match.ResourceField: call.Resource})
+		response, err := g.registry.InvokeHTTPRouteContext(ctx, call.ProjectID, match, payload, binding.session)
+		// A snapshot can race a committed move. Retry on the next notification
+		// or tick rather than disclose stale state or terminate a healthy watch.
+		if err != nil && errors.Is(err, ErrModelConflict) {
+			select {
+			case <-ctx.Done():
+				return
+			case <-wake:
+			case <-tick.C:
+			}
+			continue
+		}
+		var snapshot struct {
+			Revision *int64 `json:"revision"`
+		}
+		if err != nil || !response.Success || response.ErrorCode != "" || len(response.Payload) > socketReadLimit ||
+			json.Unmarshal(response.Payload, &snapshot) != nil || snapshot.Revision == nil || *snapshot.Revision < lastRevision {
+			_ = conn.Close(websocket.StatusPolicyViolation, "snapshot rejected")
+			return
+		}
+		if *snapshot.Revision > lastRevision {
+			writeCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+			err = conn.Write(writeCtx, websocket.MessageText, response.Payload)
+			cancel()
+			if err != nil {
+				return
+			}
+			lastRevision = *snapshot.Revision
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-wake:
+		case <-tick.C:
 		}
 	}
 }

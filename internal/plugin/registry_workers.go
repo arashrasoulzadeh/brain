@@ -300,6 +300,9 @@ func (r *Registry) invokeUsingWorker(request WorkerRequest, observer bool, overr
 		if err := atomicCommit(&response, deliveries); err != nil {
 			return WorkerResponse{}, err
 		}
+		if request.PluginID == "games" && request.Operation == "games.player.move" && request.httpRoute != nil && r.webSockets != nil {
+			r.webSockets.notify(socketWatchKey{request.ProjectID, request.PluginID, request.Version, request.httpRoute.Params[request.httpRoute.ResourceField]})
+		}
 		for _, delivery := range deliveries {
 			r.recordObservation("observation_queued", delivery.Target, delivery.detail())
 		}
