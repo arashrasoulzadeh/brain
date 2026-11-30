@@ -13,3 +13,20 @@ The separate `AndroidDatabaseClient(projectId, AndroidDatabaseTransport)` accept
 ## First-launch guest recovery
 
 Use `AndroidGuestAuthClient("dev", transport, protectedStorage).restoreOrCreate()` with the existing coroutine transport. Map `auth.guest`, `auth.resume` and `auth.refresh` to POST `/{project}/auth/guest`, `/auth/resume` and `/auth/refresh`, respectively. Send JSON over HTTPS (loopback HTTP for development), decode the response to a map with integer millisecond expiry values, and throw on unsuccessful HTTP responses. Supply a `GuestCredentialStorage` adapter that atomically persists the complete map for one API origin and immutable project ID. Never log the map or put it in unencrypted preferences. The client verifies the same guest identity on restart, renews near expiry, rejects overlapping calls and returns only access credentials to gameplay callers. Cross-instance serialization is the application's responsibility. An Android API 23+ adapter is available in [platform/android](platform/android/AndroidKeystoreGuestStorage.kt). Add the file to the consuming Android app source set (the SDK itself remains JVM-only) and construct `AndroidKeystoreGuestStorage(context, "https://brain.example/dev/auth")`. It uses AES-GCM with a non-exportable Android Keystore key, scope-bound authenticated encryption, and an atomic ciphertext file under noBackupFilesDir. Run storage calls off the UI thread in the app. No plaintext fallback is provided. Device build and instrumentation verification are still outstanding.
+
+## Native HTTP and player matchmaking
+
+For a native Android app (API 23+), use the fixed-origin HTTP adapter instead of supplying a request callback:
+
+```kotlin
+val http = AndroidNativeHttpTransport(URI("https://brain.example"), "dev")
+val credentials = AndroidKeystoreGuestStorage(context, http.credentialScope)
+val player = AndroidPlayerClient(http, credentials)
+val session = player.restoreOrCreate()
+// Persist an unpredictable UUID as ticketId before the queue request.
+val ticket = player.queue(ticketId, "casual")
+// After process restart, reconstruct player with the same scope and ticket ID:
+val recovered = player.status(ticketId)
+```
+
+The app needs the Android INTERNET permission and OkHttp/coroutines runtime dependencies. Android supplies org.json; a standalone JVM consumer must supply org.json itself. The adapter runs network and storage work on the IO dispatcher, uses normal TLS validation, allows cleartext only on loopback, rejects redirects, bounds response size and request time, and sends only the recovered access token in the matchmaking Authorization header. Guest credentials are sent only to the declared auth routes. Keep one player client per scope; do not share its credential record with another process or independent refresh client. Call match(ticketId) while queued and cancel(ticketId) to cancel. A conflict or interrupted mutation has an unknown outcome: call status with the same persisted ticket ID before deciding whether to queue again. Do not retry with a new ID automatically. Revoked or expired recovery credentials require explicit application recovery; never silently create a replacement. Room provisioning and socket reconnect are separate operations. Native device and packaged backend acceptance remain outstanding.

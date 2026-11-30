@@ -37,3 +37,21 @@ Import `guest_auth_client.dart` and use the existing native transport. Map `auth
 Use `PlatformSecureTokenStorage(Uri.parse('https://brain.example'), 'dev')` from `platform_secure_token_storage.dart` as the protected storage. It uses a single origin/project-scoped record and refuses web use. A missing native handler or provider error is surfaced instead of creating another player.
 
 For Android API 23+, include [AndroidKeystoreGuestStorage.kt](../clients/android/platform/android/AndroidKeystoreGuestStorage.kt), the Kotlin guest SDK storage interface, and [BrainSecureCredentialsChannel.kt](../clients/flutter/platform/android/BrainSecureCredentialsChannel.kt) in the app's Android source set. Call `registerBrainSecureCredentials(applicationContext, flutterEngine.dartExecutor.binaryMessenger)` once from `configureFlutterEngine`. For iOS, include [BrainSecureCredentialsChannel.swift](../clients/flutter/platform/ios/BrainSecureCredentialsChannel.swift) in Runner and call `registerBrainSecureCredentials(controller.binaryMessenger)` once using its Flutter view controller (or the engine messenger). The Keychain item is device-only and accessible when unlocked. Android writes only authenticated ciphertext in the app's no-backup directory. These app-side handlers are not automatically registered by this contract package; device integration and instrumentation tests remain required. Clearing local storage explicitly discards the recovery credential; it is not server-side revocation.
+
+## Native HTTP guest and matchmaking
+
+Use the native-only adapter on Android/iOS with the existing secure credentials channel registered by the app:
+
+```dart
+final origin = Uri.parse('https://brain.example');
+final http = NativeHttpTransport(origin, 'dev');
+final storage = PlatformSecureTokenStorage(origin, 'dev');
+final player = NativePlayerClient(http, storage);
+final session = await player.restoreOrCreate();
+// Persist an unpredictable ticket ID before queueing.
+final ticket = await player.queue(ticketId, 'casual');
+// On application restart, construct the same client and recover by ticket ID.
+final recovered = await player.status(ticketId);
+```
+
+Import native_http_transport.dart and platform_secure_token_storage.dart from brain_flutter_client. This adapter uses dart:io, not Flutter Web. The Android app requires INTERNET permission; keep the platform TLS defaults. Use one client per origin/project credential scope and await each operation before starting the next. Matchmaking automatically restores or renews the guest session before sending the player bearer. Poll match(ticketId) while queued; use cancel(ticketId) to cancel. Keep the ticket ID in application-owned durable storage, including across ambiguous queue responses. Use status(ticketId) to reconcile conflicts or interrupted mutations rather than replaying automatically. No refresh credential is attached to matchmaking. Expired/revoked recovery, missing secure storage handlers, malformed responses, HTTP errors and offline failures fail closed. Matched-room provisioning and socket reconnect are separate tasks. Native device and packaged server verification remain outstanding.
