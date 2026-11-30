@@ -48,6 +48,9 @@ export class GameClient {
       throw new Error("invalid game room");
     this.route = "/games/tic-tac-toe/" + roomId;
     this.ticketURL = projectHTTPURL(origin, projectId, "/ws");
+    const base = new URL(this.ticketURL);
+    if (base.protocol !== "https:" && !["localhost", "127.0.0.1", "[::1]"].includes(base.hostname))
+      throw new Error("game credentials require HTTPS or loopback HTTP");
     this.request = options.fetch ?? globalThis.fetch.bind(globalThis);
     this.socket = options.socket ?? ((url, protocols) => new WebSocket(url, protocols));
     this.retryBaseMs = options.retryBaseMs ?? 250;
@@ -123,6 +126,7 @@ export class GameClient {
       headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
       body: JSON.stringify(body),
       redirect: "error",
+      credentials: "omit",
       cache: "no-store",
       signal,
     });

@@ -64,6 +64,8 @@ test("game client binds HTTP routes and does not retry failed moves", async () =
   equal(f.calls.length, 4);
   throws(() => f.client.move(9, 0), /invalid game move/);
   throws(() => new GameClient("https://brain.example", "dev", "../room", () => "token"), /invalid game room/);
+  throws(() => new GameClient("http://brain.example", "dev", "match-1", () => "token"), /require HTTPS/);
+  new GameClient("http://127.0.0.1:18082", "dev", "match-1", () => "token");
 });
 
 test("game watch reconnects with fresh tickets and credentials, suppresses duplicate revisions", async () => {
