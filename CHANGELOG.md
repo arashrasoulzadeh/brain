@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `81996545` — 2026-11-30 16:45:59 +0330 — Fix gofmt on guest recovery regression
+  Files: internal/plugin/legacy_auth_storage_test.go
+- `8d1d3f4a` — 2026-11-30 13:12:30 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `46a7d0d7` — 2026-11-30 16:42:18 +0330 — Recover JavaScript guest sessions across access expiry
   Files: clients/javascript/src/guest-auth.ts,docs/browser-quickstart.md tests/client/guest-auth-client.test.ts
 - `7e1b207e` — 2026-11-30 13:11:20 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: .agents/phase-00.md,AGENTS.md README.md,docs/index.md docs/unified-execution-architecture.md,implementation/00-local-foundation.md implementation/01-project-and-plugin-host.md,implementation/02-co-op-arena.md implementation/03-app-data-and-auth.md,implementation/04-go-functions-and-turns.md implementation/05-plugin-ui-and-workflows.md,implementation/06-clients-and-release.md implementation/dynamic-runtime.md,implementation/plugin-context-observations.md phases.md,roadmap_admin.md roadmap_backend.md,roadmap_client.md todo.md
 - `985f151b` — 2026-11-29 21:50:54 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
-- `49e3e678` — 2026-11-30 01:20:42 +0330 — Merge pull request #95 from arashrasoulzadeh/feat/database-server-credential-foundation
-  Files: 
-- `7673d5c8` — 2026-11-29 22:47:42 +0330 — feat(database): add host-only scoped server credential storage
-  Files: docs/database-redesign.md,internal/database/provision.go internal/database/server_credential.go,tests/database/postgres_test.go tests/database/server_credential_postgres_test.go
