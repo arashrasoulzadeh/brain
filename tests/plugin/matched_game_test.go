@@ -1,14 +1,21 @@
 package plugin_test
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
 	"brain/internal/plugin"
+	projectpkg "brain/internal/project"
+
+	"github.com/coder/websocket"
 )
 
 func TestMatchedGameStorageFencesRevisionAndRoom(t *testing.T) {
@@ -156,10 +163,13 @@ func verifyMatchedGameCompletion(t *testing.T, draw bool) {
 	createAccessRule(t, r, project, "game-observer", "plugin:"+games.ID+"@"+games.Version, sink, plugin.Route{Operation: "@observe/games/finished", Capability: observationCapability}, "games.finished", true)
 	identity, _ := auth.Route("auth.identity")
 	createAccessRule(t, r, project, "auth-host", "host", auth, identity, "", true)
-	for _, action := range []string{"start", "move", "snapshot"} {
+	for _, action := range []string{"start", "move", "snapshot", "connect"} {
 		route, ok := games.Route("games.player." + action)
 		if !ok || route.Auth != "user" {
 			t.Fatalf("missing game route %s", action)
+		}
+		if (action == "move" || action == "snapshot") && route.WebSocketAdmission != "games.player.connect" {
+			t.Fatalf("missing socket admission for %s", action)
 		}
 		createAccessRule(t, r, project, "game-"+action, "user:alpha:alice", games, route, roomID, true)
 	}
@@ -200,10 +210,16 @@ func verifyMatchedGameCompletion(t *testing.T, draw bool) {
 			}
 		}
 	}
+	if err := invoke("connect", `{"roomId":"match-1"}`); !errors.Is(err, plugin.ErrStoredResourceMissing) {
+		t.Fatalf("uninitialized game admitted socket: %v", err)
+	}
 	if err := invoke("start", `{"roomId":"match-1","players":["forged"],"history":{"fromRevision":9,"moves":[]}}`); err != nil {
 		t.Fatal(err)
 	}
 	assertHistory(lastResponse, 0, nil, nil)
+	if err := invoke("connect", `{"roomId":"match-1"}`); err != nil || string(lastResponse) != `{"admitted":true}` {
+		t.Fatalf("socket admission: %s %v", lastResponse, err)
+	}
 	const move = `{"roomId":"match-1","cell":0,"expectedRevision":0}`
 	eventMode = "early"
 	if err := invoke("move", move); !errors.Is(err, plugin.ErrInvalidWorkerRequest) {
@@ -357,5 +373,56 @@ func verifyMatchedGameCompletion(t *testing.T, draw bool) {
 	}
 	if n, err := r.DrainObservations(time.Now().Add(2*time.Second), 10); err != nil || n != 0 || delivered != 1 {
 		t.Fatalf("completion replayed after acknowledgment: %d, calls=%d, %v", n, delivered, err)
+	}
+	// The production ticket and socket transport can recover a terminal game
+	// with a new connection, without changing its durable result.
+	assertMatchedGameSocketSnapshot(t, r, project, roomID, lastResponse)
+}
+
+func assertMatchedGameSocketSnapshot(t *testing.T, r *plugin.Registry, projectID, roomID string, expected []byte) {
+	t.Helper()
+	gateway := plugin.NewWebSocketGateway(r)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		ctx := projectpkg.WithProject(req.Context(), projectpkg.Project{ID: projectID, Active: true})
+		gateway.ServeHTTP(w, req.WithContext(ctx))
+	}))
+	defer server.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, server.URL+"/"+projectID+"/ws", strings.NewReader(`{"path":"/games/tic-tac-toe/`+roomID+`/snapshot"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	req.Header.Set("Authorization", "Bearer valid-session")
+	req.Header.Set("Origin", server.URL)
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := server.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	var ticket struct{ Ticket string }
+	if resp.StatusCode != http.StatusOK || json.NewDecoder(resp.Body).Decode(&ticket) != nil || ticket.Ticket == "" {
+		t.Fatalf("game snapshot ticket denied: %d", resp.StatusCode)
+	}
+	conn, _, err := websocket.Dial(ctx, "ws"+strings.TrimPrefix(server.URL, "http")+"/"+projectID+"/ws", &websocket.DialOptions{
+		HTTPHeader: http.Header{"Origin": []string{server.URL}}, Subprotocols: []string{"brain.v1", "ticket." + ticket.Ticket},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.CloseNow()
+	if err := conn.Write(ctx, websocket.MessageText, []byte(`{}`)); err != nil {
+		t.Fatal(err)
+	}
+	kind, data, err := conn.Read(ctx)
+	if err != nil || kind != websocket.MessageText || string(data) != string(expected) {
+		t.Fatalf("socket snapshot mismatch: %s %v", data, err)
+	}
+	if err := conn.Write(ctx, websocket.MessageText, []byte(`{"roomId":"other-room"}`)); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := conn.Read(ctx); websocket.CloseStatus(err) != websocket.StatusPolicyViolation {
+		t.Fatalf("socket accepted resource override: %v", err)
 	}
 }

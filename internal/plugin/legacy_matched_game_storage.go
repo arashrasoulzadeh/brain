@@ -40,7 +40,7 @@ func isMatchedGame(request WorkerRequest) bool {
 		return false
 	}
 	switch request.Operation {
-	case "games.player.start", "games.player.move", "games.player.snapshot":
+	case "games.player.start", "games.player.move", "games.player.snapshot", "games.player.connect":
 		return true
 	default:
 		return false
@@ -255,7 +255,13 @@ func (p legacyStoragePlanner) prepareMatchedGame(request WorkerRequest) (WorkerR
 		if err := tx.Commit(); err != nil {
 			return err
 		}
-		response.Payload = encoded
+		if request.Operation == "games.player.connect" {
+			// Admission only acknowledges the fenced read; it is not a
+			// substitute for a fresh authorized snapshot or move.
+			response.Payload = []byte(`{"admitted":true}`)
+		} else {
+			response.Payload = encoded
+		}
 		return nil
 	}, nil
 }

@@ -57,6 +57,14 @@ routes:
     helper: sdk.context
     capability: games.play
     resource_field: roomId
+  - operation: games.player.connect
+    method: POST
+    path: /tic-tac-toe/{roomId}/connect
+    auth: user
+    function: connectTicTacToe
+    helper: sdk.context
+    capability: games.play
+    resource_field: roomId
   - operation: games.player.move
     method: POST
     path: /tic-tac-toe/{roomId}/move
@@ -65,6 +73,7 @@ routes:
     helper: sdk.context
     capability: games.play
     resource_field: roomId
+    websocket_admission: games.player.connect
   - operation: games.player.snapshot
     method: POST
     path: /tic-tac-toe/{roomId}/snapshot
@@ -73,6 +82,7 @@ routes:
     helper: sdk.context
     capability: games.play
     resource_field: roomId
+    websocket_admission: games.player.connect
 admin:
   version: 1
   pages:

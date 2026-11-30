@@ -69,3 +69,8 @@ export function snapshotTicTacToe(context: PluginContext, input: unknown): GameR
   const { payload, roomId, players } = admit(context, input, "games.player.snapshot");
   return restore(context, roomId, players, payload._brainGame);
 }
+
+export function connectTicTacToe(context: PluginContext, input: unknown): GameRecord {
+  const { payload, roomId, players } = admit(context, input, "games.player.connect");
+  return restore(context, roomId, players, payload._brainGame);
+}

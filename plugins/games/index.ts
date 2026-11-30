@@ -25,7 +25,7 @@ export { serializeTicTacToeState } from "./recovery.js";
 export { reconnectTicTacToe } from "./recovery.js";
 export { hiddenTicTacToeView } from "./recovery.js";
 
-export { startTicTacToe, moveTicTacToe, snapshotTicTacToe } from "./matched-game.js";
+export { startTicTacToe, moveTicTacToe, snapshotTicTacToe, connectTicTacToe } from "./matched-game.js";
 
 export function modes(context: PluginContext, input: unknown) {
   requireProjectInput(context, input);

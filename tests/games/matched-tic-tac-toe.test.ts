@@ -1,6 +1,6 @@
 import { deepEqual, equal, throws } from "node:assert/strict";
 import { test } from "node:test";
-import { startTicTacToe, moveTicTacToe, snapshotTicTacToe } from "../../plugins/games/index.js";
+import { startTicTacToe, moveTicTacToe, snapshotTicTacToe, connectTicTacToe } from "../../plugins/games/index.js";
 import type { PluginContext } from "../../plugins/sdk-typescript/src/index.js";
 
 const players = ["alpha:alice", "alpha:bob"];
@@ -54,4 +54,14 @@ test("full board without a line finishes in a draw", () => {
   equal(state.game.draw, true);
   equal(state.game.winnerId, null);
   equal(state.revision, 9);
+});
+
+test("socket admission restores only an existing game for an authorized member", () => {
+  const base = { roomId: "match-1", players, _brainGame: null };
+  const state = startTicTacToe(context(players[0], "games.player.start"), base);
+  const input = { ...base, _brainGame: state };
+  deepEqual(connectTicTacToe(context(players[1], "games.player.connect"), input), state);
+  throws(() => connectTicTacToe(context(players[1], "games.player.connect"), base), /invalid stored game/);
+  throws(() => connectTicTacToe(context("alpha:outsider", "games.player.connect"), input), /membership required/);
+  throws(() => connectTicTacToe(context(players[0], "games.player.snapshot"), input), /authorization required/);
 });
