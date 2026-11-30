@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `8b5ef013` — 2026-11-30 16:25:09 +0330 — feat(client): add browser game watch reconnect and revision recovery
+  Files: clients/javascript/src/game.ts,clients/javascript/src/index.ts docs/browser-quickstart.md,docs/sdk-reference.md tests/client/game-client.test.ts
+- `6fdb6a22` — 2026-11-30 12:33:10 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `36e5201f` — 2026-11-30 16:02:32 +0330 — test(games): verify two-session socket broadcasts and revocation
   Files: tests/plugin/matched_game_watch_test.go
 - `5e14d47e` — 2026-11-30 12:31:35 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: tests/plugin/database_watch_postgres_test.go
 - `06235414` — 2026-11-29 16:24:11 +0330 — fix(admin): require exact scoped inventory grants in unmanaged operator projects
   Files: internal/plugin/admin_inventory.go
-- `8232637b` — 2026-11-29 16:23:29 +0330 — feat(admin): keep selected table when switching inventory actions
-  Files: admin-nextjs/app/components/admin-renderer.tsx
-- `a056f0ee` — 2026-11-29 16:23:17 +0330 — feat(admin): share inventory selection and bounded form prefill
-  Files: admin-nextjs/app/lib/admin-registry.ts
