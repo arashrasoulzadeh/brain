@@ -43,7 +43,10 @@ func verifyMatchedGameCompletion(t *testing.T, draw bool) {
 	const project = "alpha"
 	const roomID = "match-1"
 	const observationCapability = "observe.games.finished"
-	sink := plugin.Manifest{ID: "game-observer", Version: "1", HostAPI: 1, Capabilities: []string{observationCapability}, Observers: []plugin.ObserverSpec{{Plugin: games.ID, Event: "finished", Function: "record", Capability: observationCapability, Persist: true}}}
+	sink, err := plugin.LoadManifest("../../plugins/analytics/plugin.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
 	path := filepath.Join(t.TempDir(), "matched-game.sqlite")
 	r, storage := accessRegistryAtPath(t, path, auth, games, rooms, arena, sink)
 	db, err := sql.Open("sqlite", path)
@@ -294,6 +297,18 @@ func verifyMatchedGameCompletion(t *testing.T, draw bool) {
 	var fields map[string]any
 	if err := json.Unmarshal(receipts[0].Payload, &fields); err != nil || fields["roomId"] != roomID || fields["revision"] != float64(2) || fields["draw"] != draw || fields["winnerCount"] != float64(len(winners)) {
 		t.Fatalf("completion receipt payload: %+v %v", fields, err)
+	}
+	history, err := storage.State(project, "analytics", "events")
+	if err != nil {
+		t.Fatal(err)
+	}
+	events, ok := history["events"].([]any)
+	if !ok || len(events) != 1 {
+		t.Fatalf("completion not captured in analytics history: %+v", history)
+	}
+	captured, ok := events[0].(map[string]any)
+	if !ok || captured["name"] != "games.finished" || captured["observationId"] != receipts[0].ID || captured["projectId"] != project {
+		t.Fatalf("invalid analytics event: %+v", captured)
 	}
 	if n, err := r.DrainObservations(time.Now().Add(2*time.Second), 10); err != nil || n != 0 || delivered != 1 {
 		t.Fatalf("completion replayed after acknowledgment: %d, calls=%d, %v", n, delivered, err)

@@ -138,7 +138,7 @@ func prepareLegacyStorageEffect(storage *SQLiteStorage, request WorkerRequest) (
 		keyField = "id"
 	case "tables/tables.write", "tables/tables.read", "tables/tables.schema":
 		keyField = "table"
-	case "analytics/analytics.capture", "analytics/@observe/rooms/connected":
+	case "analytics/analytics.capture", "analytics/@observe/rooms/connected", "analytics/@observe/games/finished":
 	default:
 		return request, nil, nil
 	}
@@ -397,11 +397,12 @@ func prepareLegacyStorageEffect(storage *SQLiteStorage, request WorkerRequest) (
 		payload["room"] = state
 	case "analytics":
 		var event map[string]any
-		if request.Operation == "@observe/rooms/connected" {
-			if input["projectId"] != request.ProjectID || input["pluginId"] != "rooms" || input["event"] != "connected" {
+		if strings.HasPrefix(request.Operation, observationPrefix) {
+			source, name, ok := strings.Cut(strings.TrimPrefix(request.Operation, observationPrefix), "/")
+			if !ok || input["projectId"] != request.ProjectID || input["pluginId"] != source || input["event"] != name {
 				return request, nil, ErrInvalidWorkerRequest
 			}
-			event = map[string]any{"projectId": request.ProjectID, "name": "rooms.connected", "fields": input["payload"], "observationId": input["id"]}
+			event = map[string]any{"projectId": request.ProjectID, "name": source + "." + name, "fields": input["payload"], "observationId": input["id"]}
 			payload = input
 		} else {
 			if identity, supplied := input["projectId"]; supplied && identity != request.ProjectID {

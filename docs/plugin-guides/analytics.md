@@ -4,11 +4,11 @@ Scoped event capture. [Authoritative manifest](../../plugins/analytics/plugin.ya
 
 ## Developer
 
-Send a name and bounded scalar fields with analytics.capture. Observe rooms.connected using the declared subscription and trusted event envelope; use event IDs to handle possible redelivery. Do not include credentials or arbitrary records.
+Send a name and bounded scalar fields with analytics.capture. Observe rooms.connected and games.finished using the declared subscriptions and trusted event envelopes; use event IDs to handle possible redelivery. Game completion records contain roomId, revision, winnerCount and draw, not board state or player identifiers. Do not include credentials or arbitrary records.
 
 ## Administrator
 
-Grant analytics.capture and the declared observe.rooms.connected capability when needed. Grant analytics.read for exact-name history and analytics.summary separately for project-wide counts. Existing installations must explicitly grant the new capabilities and satisfy any Access Management rules before the updated admin workspace is eligible. The admin Analytics operations form captures validated events, reads recent matching events and shows event-count aggregates.
+Grant analytics.capture and the declared observe.rooms.connected and observe.games.finished capabilities. To capture game completion, allow the exact Games plugin version to invoke `@observe/games/finished` with capability `observe.games.finished` and resource `games.finished` in Access Management. Existing installations must grant the added capability before enabling the updated plugin. Grant analytics.read for exact-name history and analytics.summary separately for project-wide counts. Existing installations must explicitly grant the new capabilities and satisfy any Access Management rules before the updated admin workspace is eligible. The admin Analytics operations form captures validated events, reads recent matching events and shows event-count aggregates.
 
 ## Example payloads
 

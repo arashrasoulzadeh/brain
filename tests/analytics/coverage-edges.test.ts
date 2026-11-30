@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { AnalyticsRouteSink, analyticsRouteSink, capture, captureForProject, observeRoomConnected, readForProject, validateEvent } from "../../plugins/analytics/index.js";
+import { AnalyticsRouteSink, analyticsRouteSink, capture, captureForProject, observeRoomConnected, observeGameFinished, readForProject, validateEvent } from "../../plugins/analytics/index.js";
 import type { AnalyticsEvent } from "../../plugins/analytics/index.js";
 import type { PluginContext } from "../../plugins/sdk-typescript/src/index.js";
 
@@ -51,4 +51,28 @@ test("analytics reads the host-provided project snapshot", () => {
   assert.throws(() => readForProject(context, { projectId: "beta", result }), /project context mismatch/);
   assert.throws(() => readForProject(context, { projectId: "alpha" }), /snapshot unavailable/);
   assert.throws(() => readForProject(context, { projectId: "alpha", result: [] }), /snapshot unavailable/);
+});
+
+test("analytics captures only valid project-bound game completions without publishing recursively", () => {
+  const context: PluginContext = {
+    project: { id: "alpha", active: true },
+    plugin: { id: "analytics", version: "0.1.0" },
+    execution: { operation: "@observe/games/finished" },
+    plugins: { observe: { fire() { throw new Error("recursive publication"); } } },
+  };
+  const event = { id: "completion", projectId: "alpha", pluginId: "games", version: "0.1.0", event: "finished",
+    payload: { roomId: "match-1", revision: 5, winnerCount: 1, draw: false } };
+  for (const input of [
+    { ...event, projectId: "beta" }, { ...event, pluginId: "rooms" }, { ...event, event: "started" },
+    { ...event, payload: null }, { ...event, payload: { ...event.payload, roomId: "" } },
+    { ...event, payload: { ...event.payload, roomId: 1 } }, { ...event, payload: { ...event.payload, revision: 0 } },
+    { ...event, payload: { ...event.payload, revision: 1.5 } }, { ...event, payload: { ...event.payload, draw: "false" } },
+    { ...event, payload: { ...event.payload, winnerCount: 0 } },
+    { ...event, payload: { ...event.payload, hidden: "secret" } },
+  ]) assert.throws(() => observeGameFinished(context, input), /project context mismatch|invalid game completion/);
+  assert.deepEqual(observeGameFinished(context, event), { captured: true, name: "games.finished" });
+  assert.deepEqual(analyticsRouteSink.events.at(-1), { projectId: "alpha", name: "games.finished", fields: event.payload });
+  const draw = { ...event, payload: { ...event.payload, revision: 9, winnerCount: 0, draw: true } };
+  assert.deepEqual(observeGameFinished(context, draw), { captured: true, name: "games.finished" });
+  assert.deepEqual(analyticsRouteSink.events.at(-1)?.fields, draw.payload);
 });

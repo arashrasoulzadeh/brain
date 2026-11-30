@@ -16,6 +16,7 @@ capabilities:
   - analytics.read
   - analytics.summary
   - observe.rooms.connected
+  - observe.games.finished
 extension_points: []
 config_schema:
   maxFields: int
@@ -24,6 +25,9 @@ event_fields:
   - roomId
   - players
   - reconnected
+  - revision
+  - winnerCount
+  - draw
 events:
   - name: captured
     fields: {name: string}
@@ -32,6 +36,11 @@ observe:
     event: connected
     function: observeRoomConnected
     capability: observe.rooms.connected
+    persist: true
+  - plugin: games
+    event: finished
+    function: observeGameFinished
+    capability: observe.games.finished
     persist: true
 routes:
   - operation: analytics.capture

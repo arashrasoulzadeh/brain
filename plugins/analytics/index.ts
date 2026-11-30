@@ -76,6 +76,18 @@ export function observeRoomConnected(context: PluginContext, input: unknown) {
   return capture({ projectId: context.project.id, name: "rooms.connected", fields: observation.payload });
 }
 
+export function observeGameFinished(context: PluginContext, input: unknown) {
+  requireProjectInput(context, input);
+  const observation = input as Observation<{ roomId: string; revision: number; winnerCount: number; draw: boolean }>;
+  if (!observation || observation.projectId !== context.project.id || observation.pluginId !== "games" || observation.event !== "finished")
+    throw new Error("invalid game completion observation");
+  const fields = observation.payload;
+  if (!fields || typeof fields.roomId !== "string" || !fields.roomId || !Number.isSafeInteger(fields.revision) || fields.revision < 1 ||
+      typeof fields.draw !== "boolean" || fields.winnerCount !== (fields.draw ? 0 : 1) || Object.keys(fields).length !== 4)
+    throw new Error("invalid game completion fields");
+  return capture({ projectId: context.project.id, name: "games.finished", fields }, analyticsRouteSink, ["roomId", "revision", "winnerCount", "draw"]);
+}
+
 export function captureRequest(
   projectId: string,
   pluginId: string,
