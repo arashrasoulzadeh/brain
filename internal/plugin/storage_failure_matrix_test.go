@@ -120,8 +120,9 @@ func TestStorageCoverageAuthCommitAndRollback(t *testing.T) {
 		t.Fatalf("guest admission: %v", err)
 	}
 	payload, err := json.Marshal(map[string]any{
-		"result":    map[string]any{"token": token, "username": "guest-test", "userId": "coverage:guest-test", "guest": true},
-		"expiresAt": time.Now().Add(time.Hour).UnixMilli(),
+		"result":           map[string]any{"token": token, "username": "guest-test", "userId": "coverage:guest-test", "guest": true, "refreshToken": strings.Repeat("b", 64)},
+		"expiresAt":        time.Now().Add(time.Hour).UnixMilli(),
+		"refreshExpiresAt": time.Now().Add(24 * time.Hour).UnixMilli(),
 	})
 	if err != nil {
 		t.Fatal(err)
