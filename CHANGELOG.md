@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `46a7d0d7` — 2026-11-30 16:42:18 +0330 — Recover JavaScript guest sessions across access expiry
+  Files: clients/javascript/src/guest-auth.ts,docs/browser-quickstart.md tests/client/guest-auth-client.test.ts
+- `7e1b207e` — 2026-11-30 13:11:20 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `7ce268a6` — 2026-11-30 16:41:09 +0330 — Persist fixed-lifetime guest recovery credentials
   Files: docs/plugin-guides/auth.md,internal/app/project_http.go internal/plugin/legacy_auth_storage.go,internal/plugin/legacy_auth_storage_test.go plugins/auth/plugin.yaml,plugins/auth/service.ts plugins/sdk-typescript/src/manifest-operations.generated.d.ts,scripts/test-runtime-api.mjs tests/auth/durable-dispatch.test.ts
 - `0e489b37` — 2026-11-30 13:03:12 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: 
 - `7673d5c8` — 2026-11-29 22:47:42 +0330 — feat(database): add host-only scoped server credential storage
   Files: docs/database-redesign.md,internal/database/provision.go internal/database/server_credential.go,tests/database/postgres_test.go tests/database/server_credential_postgres_test.go
-- `3e69001f` — 2026-11-29 13:51:32 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `b4971e11` — 2026-11-29 17:21:21 +0330 — Merge pull request #94 from arashrasoulzadeh/feat/postgres-observation-claims
-  Files: 
