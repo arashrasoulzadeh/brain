@@ -118,7 +118,7 @@ class NativeHttpTransportTest {
         server.createContext("/") { exchange ->
             val path = exchange.requestURI.path
             val body = JSONObject(exchange.requestBody.bufferedReader().use { it.readText() })
-            val response = if (path == "/dev/auth/guest") {
+            val response = (if (path == "/dev/auth/guest") {
                 JSONObject().put("userId", user).put("username", username).put("guest", true)
                     .put("token", token).put("refreshToken", "b".repeat(64))
                     .put("expiresAt", 2_000_000L).put("refreshExpiresAt", 9_000_000L)
@@ -144,7 +144,7 @@ class NativeHttpTransportTest {
                     }
                     view
                 }
-            }.toString().toByteArray()
+            }).toString().toByteArray()
             exchange.sendResponseHeaders(200, response.size.toLong())
             exchange.responseBody.use { it.write(response) }
         }
