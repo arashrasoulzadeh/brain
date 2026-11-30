@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `424ef047` — 2026-11-30 16:33:00 +0330 — Add guest bootstrap and durable session resume endpoint
+  Files: clients/javascript/src/guest-auth.ts,clients/javascript/src/index.ts docs/browser-quickstart.md,docs/plugin-guides/auth.md internal/app/project_http.go,internal/plugin/legacy_auth_storage.go internal/plugin/legacy_auth_storage_test.go,plugins/auth/plugin.yaml plugins/sdk-typescript/src/manifest-operations.generated.d.ts,scripts/test-runtime-api.mjs tests/client/guest-auth-client.test.ts
+- `91cb06e9` — 2026-11-30 12:56:36 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `ed359a4b` — 2026-11-30 16:26:23 +0330 — fix(client): constrain game bearer transport and track remaining verification
   Files: clients/javascript/src/game.ts,tests/client/game-client.test.ts todo.md
 - `4560bf7d` — 2026-11-30 12:55:21 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `a3b748ce` — 2026-11-29 16:49:55 +0330 — Merge pull request #93 from arashrasoulzadeh/feat/function-legacy-table-reads-and-relational-admin
   Files: 
-- `c99af3b6` — 2026-11-29 16:49:32 +0330 — test(admin): update bundled workspace contract for separate relational alias
-  Files: tests/plugin/all_manifests_test.go
-- `4794141b` — 2026-11-29 16:49:21 +0330 — fix(database): apply Go formatting reported by CI
-  Files: internal/database/catalog.go
