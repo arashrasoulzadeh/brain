@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `9971e3e7` — 2026-11-30 12:37:55 +0330 — feat(games): enqueue terminal match observations atomically
+  Files: docs/plugin-guides/games.md,internal/plugin/legacy_matched_game_storage.go plugins/games/matched-game.ts,plugins/games/plugin.yaml tests/games/matched-tic-tac-toe.test.ts,tests/plugin/matched_game_test.go
+- `21d06a19` — 2026-11-29 23:29:59 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `753d269f` — 2026-11-30 02:59:45 +0330 — fix(games): commit final board and Arena win or draw atomically
   Files: docs/http-api.md,docs/plugin-guides/arena.md docs/plugin-guides/games.md,internal/plugin/legacy_arena_storage.go internal/plugin/legacy_matched_game_storage.go,plugins/arena/match-results.ts plugins/arena/state-machine.ts,plugins/arena/types.ts plugins/games/matched-game.ts,tests/arena/arena-routes.test.ts tests/plugin/matched_game_test.go,todo.md
 - `0364d656` — 2026-11-29 23:17:13 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: plugins/tables/plugin.yaml
 - `4de05b0a` — 2026-11-29 16:15:02 +0330 — test(functions): cover bounded legacy table reads and denial boundaries
   Files: tests/plugin/function_read_bridge_test.go
-- `03dfdbb3` — 2026-11-29 12:39:14 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `022b8147` — 2026-11-29 16:04:33 +0330 — feat(database): commit fenced observation results and bounded retries
-  Files: internal/database/observation_finish.go
