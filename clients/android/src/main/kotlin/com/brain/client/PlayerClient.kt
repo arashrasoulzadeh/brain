@@ -25,14 +25,28 @@ class AndroidPlayerClient(
     suspend fun cancel(id: String): PlayerTicket = request("cancel", id)
     suspend fun match(id: String): PlayerTicket = request("match", id)
 
+    suspend fun provisionRoom(matchId: String): MatchedRoom {
+        requireMatchId(matchId)
+        return authenticated { transport.provisionRoom(matchId, it.getValue("token") as String) }
+    }
+
+    suspend fun startArena(roomId: String): ArenaView {
+        requireMatchId(roomId)
+        return authenticated { transport.arena(roomId, true, it) }
+    }
+
+    suspend fun arenaSnapshot(roomId: String): ArenaView {
+        requireMatchId(roomId)
+        return authenticated { transport.arena(roomId, false, it) }
+    }
+
     private suspend fun request(action: String, id: String, scope: String? = null): PlayerTicket {
         requireIdentifier(id)
         if (scope != null) requireIdentifier(scope)
-        return mutex.withLock {
-            withContext(Dispatchers.IO) {
-                val session = guest.restoreOrCreate()
-                transport.player(action, id, scope, session.getValue("token") as String)
-            }
-        }
+        return authenticated { transport.player(action, id, scope, it.getValue("token") as String) }
+    }
+
+    private suspend fun <T> authenticated(action: suspend (Map<String, Any>) -> T): T = mutex.withLock {
+        withContext(Dispatchers.IO) { action(guest.restoreOrCreate()) }
     }
 }

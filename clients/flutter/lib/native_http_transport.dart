@@ -7,6 +7,8 @@ import 'native_transport.dart';
 import 'project_identity.dart';
 import 'secure_token_storage.dart';
 
+part 'matched_arena.dart';
+
 /// Deliberately excludes response bodies and credentials from HTTP errors.
 class NativeHttpException implements Exception {
   const NativeHttpException(this.status);
@@ -59,6 +61,20 @@ class NativeHttpTransport {
       'id': id, if (scope != null) 'scope': scope,
     }, token: token);
     return PlayerTicket._parse(value, action, id, scope);
+  }
+
+  Future<MatchedRoom> _provision(String roomId, String token) async {
+    if (!_validAccess(token)) throw StateError('invalid player session');
+    return MatchedRoom._parse(await _post('/rooms/player/provision', {'id': roomId}, token: token), roomId);
+  }
+
+  Future<ArenaView> _arena(String roomId, bool start, Map<String, Object?> session) async {
+    final token = session['token'];
+    final userId = session['userId'];
+    if (!_validAccess(token) || userId is! String) throw StateError('invalid player session');
+    final action = start ? 'start' : 'snapshot';
+    final value = await _post('/arena/$roomId/$action', {}, token: token as String);
+    return ArenaView._parse(value, projectId, roomId, userId, start);
   }
 
   Future<Map<String, Object?>> _post(String path, Map<String, Object?> body, {String? token}) async {
@@ -152,15 +168,30 @@ class NativePlayerClient {
   Future<PlayerTicket> cancel(String id) => _request('cancel', id, null);
   Future<PlayerTicket> match(String id) => _request('match', id, null);
 
+  Future<MatchedRoom> provisionRoom(String matchId) async {
+    _requireMatchId(matchId);
+    return _authenticated((session) => _http._provision(matchId, session['token'] as String));
+  }
+
+  Future<ArenaView> startArena(String roomId) async {
+    _requireMatchId(roomId);
+    return _authenticated((session) => _http._arena(roomId, true, session));
+  }
+
+  Future<ArenaView> arenaSnapshot(String roomId) async {
+    _requireMatchId(roomId);
+    return _authenticated((session) => _http._arena(roomId, false, session));
+  }
+
   Future<PlayerTicket> _request(String action, String id, String? scope) async {
     if (!_identifier(id) || (scope != null && !_identifier(scope))) {
       throw ArgumentError('invalid matchmaking identifier');
     }
-    return _exclusive(() async {
-      final session = await _guest.restoreOrCreate();
-      return _http._player(action, id, scope, session['token'] as String);
-    });
+    return _authenticated((session) => _http._player(action, id, scope, session['token'] as String));
   }
+
+  Future<T> _authenticated<T>(Future<T> Function(Map<String, Object?>) action) =>
+      _exclusive(() async => action(await _guest.restoreOrCreate()));
 
   Future<T> _exclusive<T>(Future<T> Function() action) async {
     if (_busy) throw StateError('native player operation already in progress');
