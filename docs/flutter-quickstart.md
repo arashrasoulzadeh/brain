@@ -59,3 +59,7 @@ Import native_http_transport.dart and platform_secure_token_storage.dart from br
 ### Matched room and Arena recovery
 
 After a matchmaking ticket is assigned, persist its match ID and call `await player.provisionRoom(matchId)` and `await player.startArena(matchId)`. The host alone supplies the roster. After application restart, call `await player.arenaSnapshot(matchId)` to recover active/interrupted/finished state, your own last acknowledged sequence and any public terminal result. Provisioning and active startup can be retried with the identical match ID; do not restart a terminal arena or treat authorization errors as missing state. These calls use the same protected guest recovery flow and fixed-origin transport. WebSocket and game-state recovery are still separate tasks.
+
+### Native Tic-Tac-Toe commands
+
+Use `await player.startGame(matchId)` after Arena startup, `await player.moveGame(matchId, cell, expectedRevision)` to submit a move, and `await player.gameSnapshot(matchId)` after process restart or an ambiguous command result. The host owns the board, revision, turn, terminal result and history. Treat fromRevision as the earliest recorded command revision; do not reconstruct missing legacy moves. Persist the match ID and obtain the latest snapshot before the next move. HTTP errors are surfaced without automatically replaying a mutation. Realtime watch reconnection remains separate.

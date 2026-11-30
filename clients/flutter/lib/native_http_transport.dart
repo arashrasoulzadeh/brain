@@ -8,6 +8,7 @@ import 'project_identity.dart';
 import 'secure_token_storage.dart';
 
 part 'matched_arena.dart';
+part 'game_snapshot.dart';
 
 /// Deliberately excludes response bodies and credentials from HTTP errors.
 class NativeHttpException implements Exception {
@@ -75,6 +76,23 @@ class NativeHttpTransport {
     final action = start ? 'start' : 'snapshot';
     final value = await _post('/arena/$roomId/$action', {}, token: token as String);
     return ArenaView._parse(value, projectId, roomId, userId, start);
+  }
+
+  Future<GameSnapshot> _game(String roomId, String action, Map<String, int> body, Map<String, Object?> session) async {
+    final token = session['token'];
+    final userId = session['userId'];
+    if (!_validAccess(token) || userId is! String) throw StateError('invalid player session');
+    final value = await _post('/games/tic-tac-toe/$roomId/$action', body, token: token as String);
+    final snapshot = GameSnapshot._parse(value, projectId, roomId, userId);
+    if (action == 'move') {
+      final expected = body['expectedRevision']!;
+      final move = snapshot.moves.isEmpty ? null : snapshot.moves.last;
+      if (snapshot.revision != expected + 1 || move == null || move.revision != expected ||
+          move.playerId != userId || move.cell != body['cell']) {
+        throw StateError('invalid move acknowledgement');
+      }
+    }
+    return snapshot;
   }
 
   Future<Map<String, Object?>> _post(String path, Map<String, Object?> body, {String? token}) async {
@@ -181,6 +199,25 @@ class NativePlayerClient {
   Future<ArenaView> arenaSnapshot(String roomId) async {
     _requireMatchId(roomId);
     return _authenticated((session) => _http._arena(roomId, false, session));
+  }
+
+  Future<GameSnapshot> startGame(String roomId) async {
+    _requireMatchId(roomId);
+    return _authenticated((session) => _http._game(roomId, 'start', {}, session));
+  }
+
+  Future<GameSnapshot> gameSnapshot(String roomId) async {
+    _requireMatchId(roomId);
+    return _authenticated((session) => _http._game(roomId, 'snapshot', {}, session));
+  }
+
+  Future<GameSnapshot> moveGame(String roomId, int cell, int expectedRevision) async {
+    _requireMatchId(roomId);
+    if (cell < 0 || cell > 8 || expectedRevision < 0 || expectedRevision > 9) {
+      throw ArgumentError('invalid game move');
+    }
+    return _authenticated((session) => _http._game(roomId, 'move',
+        {'cell': cell, 'expectedRevision': expectedRevision}, session));
   }
 
   Future<PlayerTicket> _request(String action, String id, String? scope) async {

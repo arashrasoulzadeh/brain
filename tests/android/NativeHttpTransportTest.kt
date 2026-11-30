@@ -180,4 +180,72 @@ class NativeHttpTransportTest {
             server.stop(0)
         }
     }
+
+    @Test
+    fun gameCommandsAndRestartRecoverCommittedRevision() = runBlocking {
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        val token = "a".repeat(64)
+        val username = "guest-0123456789abcdef"
+        val user = "dev:$username"
+        val peer = "dev:guest-fedcba9876543210"
+        val room = "match-123"
+        val revision = java.util.concurrent.atomic.AtomicInteger()
+        val invalid = java.util.concurrent.atomic.AtomicBoolean()
+        val moves = java.util.concurrent.atomic.AtomicInteger()
+        val authorized = java.util.concurrent.atomic.AtomicBoolean(true)
+        server.createContext("/") { exchange ->
+            val path = exchange.requestURI.path
+            val body = JSONObject(exchange.requestBody.bufferedReader().use { it.readText() })
+            var code = 200
+            val response = (when (path) {
+                "/dev/auth/guest" -> JSONObject().put("userId", user).put("username", username)
+                    .put("guest", true).put("token", token).put("refreshToken", "b".repeat(64))
+                    .put("expiresAt", 2_000_000L).put("refreshExpiresAt", 9_000_000L)
+                "/dev/auth/resume" -> JSONObject().put("userId", user)
+                else -> {
+                    if (exchange.requestHeaders.getFirst("Authorization") != "Bearer $token") authorized.set(false)
+                    if (path.endsWith("/move")) {
+                        moves.incrementAndGet()
+                        if (body.optInt("expectedRevision", -1) != revision.get() || body.optInt("cell", -1) != 0) code = 409
+                        else revision.incrementAndGet()
+                    }
+                    val rev = revision.get()
+                    val board = org.json.JSONArray(List<Any>(9) { if (rev == 1 && it == 0) "X" else JSONObject.NULL })
+                    val history = org.json.JSONArray()
+                    if (rev == 1) history.put(JSONObject().put("revision", 0).put("playerId", user).put("cell", 0))
+                    JSONObject().put("projectId", "dev").put("roomId", if (invalid.get()) "match-other" else room)
+                        .put("players", org.json.JSONArray(listOf(user, peer))).put("pluginVersion", "1.0.0")
+                        .put("revision", rev).put("game", JSONObject().put("board", board)
+                            .put("turn", if (rev == 0) user else peer).put("status", "active")
+                            .put("winnerId", JSONObject.NULL).put("draw", false))
+                        .put("history", JSONObject().put("fromRevision", 0).put("moves", history))
+                }
+            }).toString().toByteArray()
+            exchange.sendResponseHeaders(code, response.size.toLong())
+            exchange.responseBody.use { it.write(response) }
+        }
+        server.start()
+        try {
+            val storage = Storage()
+            val transport = AndroidNativeHttpTransport(URI("http://127.0.0.1:${server.address.port}"), "dev")
+            fun client() = AndroidPlayerClient(transport, storage) { 1_000_000L }
+            assertFailsWith<IllegalArgumentException> { client().moveGame(room, 9, 0) }
+            assertNull(storage.record)
+            assertEquals(0, client().startGame(room).revision)
+            val moved = client().moveGame(room, 0, 0)
+            assertEquals(1, moved.revision)
+            assertEquals("X", moved.board[0])
+            assertEquals(peer, moved.turn)
+            assertEquals(user, moved.moves.single().playerId)
+            assertEquals(409, assertFailsWith<NativeHttpException> { client().moveGame(room, 0, 0) }.status)
+            assertEquals(2, moves.get())
+            val recovered = client().gameSnapshot(room)
+            assertEquals(moved, recovered)
+            assertTrue(authorized.get())
+            invalid.set(true)
+            assertFailsWith<IllegalStateException> { client().gameSnapshot(room) }
+        } finally {
+            server.stop(0)
+        }
+    }
 }

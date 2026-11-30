@@ -106,7 +106,24 @@ class AndroidNativeHttpTransport(origin: URI, val projectId: String) : AndroidTr
             projectId, roomId, userId, start)
     }
 
-    private suspend fun post(path: String, payload: Map<String, String>, token: String?): Map<String, Any> =
+    internal suspend fun game(roomId: String, action: String, payload: Map<String, Int>, session: Map<String, Any>): GameSnapshot {
+        requireMatchId(roomId)
+        require(action in setOf("start", "move", "snapshot")) { "unsupported game operation" }
+        val token = session["token"] as? String
+        val userId = session["userId"] as? String
+        require(validAccess(token) && userId != null) { "invalid player session" }
+        val value = post("/games/tic-tac-toe/$roomId/$action", payload, token)
+        val snapshot = GameSnapshot.parse(value, projectId, roomId, userId)
+        if (action == "move") {
+            val expected = payload.getValue("expectedRevision")
+            val move = snapshot.moves.lastOrNull()
+            check(snapshot.revision == expected + 1 && move != null && move.revision == expected &&
+                move.playerId == userId && move.cell == payload.getValue("cell")) { "invalid move acknowledgement" }
+        }
+        return snapshot
+    }
+
+    private suspend fun post(path: String, payload: Map<String, Any>, token: String?): Map<String, Any> =
         withContext(Dispatchers.IO) {
             val encoded = JSONObject(payload).toString().toRequestBody("application/json".toMediaType())
             // One-shot also suppresses protocol-level follow-up replay of POST bodies.

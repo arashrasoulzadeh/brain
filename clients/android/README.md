@@ -34,3 +34,7 @@ The app needs the Android INTERNET permission and OkHttp/coroutines runtime depe
 ### Matched room and Arena recovery
 
 After matchmaking returns an assigned ticket with a match ID, call `player.provisionRoom(matchId)` and `player.startArena(matchId)`. Both are server-idempotent for an open, active match; no player list is supplied by the app. Persist the match ID before provisioning. On restart call `player.arenaSnapshot(matchId)` to read the existing state, roster, own lastSequence and public terminal result. Do not start a terminal arena again. If a provisioning or start response is lost, retry the same ID; a conflict or denial must be surfaced, not bypassed. All calls renew or resume the same guest and use only its access bearer. Socket ticket acquisition and game-state reconnect are separate operations.
+
+### Native Tic-Tac-Toe commands
+
+After provisioning and starting the Arena, call `player.startGame(matchId)`. Use `player.moveGame(matchId, cell, expectedRevision)` for a single move and `player.gameSnapshot(matchId)` to read the current board after process restart or a conflict. Persist only the match identifier and use the recovered revision for the next command. The response includes the public board, players, turn, result and bounded committed command history; a nonzero fromRevision indicates a legacy history baseline. Never automatically replay a failed move, assume a lost response means failure, or send a client-controlled roster. A denied or stale command is reconciled by an authorized snapshot. Realtime watch reconnection is separate.
