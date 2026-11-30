@@ -75,3 +75,67 @@ test("invalid first-launch response and storage failure never return a usable se
   await assert.rejects(valid.restoreOrCreate(), /storage unavailable/);
   assert.equal(writes, 1);
 });
+
+test("persistent recovery renews expired access without changing the player", async () => {
+  const refreshToken = "b".repeat(64);
+  const next = "c".repeat(64);
+  const refreshExpiresAt = Date.now() + 30 * 24 * 60 * 60 * 1000;
+  let saved: string | null = null;
+  const storage: GuestCredentialStorage = {
+    async read() { return saved; },
+    async write(_, credential) { saved = credential; },
+  };
+  const calls: string[] = [];
+  const request: typeof fetch = async (input, init) => {
+    const action = String(input).split("/").at(-1);
+    calls.push(String(action));
+    if (action === "guest") return Response.json({
+      token, username, userId, guest: true, refreshToken, expiresAt: Date.now() + 60_000, refreshExpiresAt,
+    });
+    if (action === "refresh") {
+      assert.deepEqual(JSON.parse(String(init?.body)), { refreshToken });
+      return Response.json({ token: next, username, userId, guest: true, expiresAt: Date.now() + 60_000, refreshExpiresAt });
+    }
+    assert.equal(action, "resume");
+    assert.deepEqual(JSON.parse(String(init?.body)), { token: next });
+    return Response.json({ userId });
+  };
+  const create = () => new GuestAuthClient("https://brain.example", "dev", storage, request);
+  assert.deepEqual(await create().restoreOrCreate(), { token, username, userId, guest: true });
+  assert.equal(JSON.parse(saved!).refreshToken, refreshToken);
+  saved = JSON.stringify({ ...JSON.parse(saved!), expiresAt: Date.now() - 1 });
+  const restarted = create();
+  const renewed = await Promise.all([restarted.restoreOrCreate(), restarted.restoreOrCreate()]);
+  assert.deepEqual(renewed, Array(2).fill({ token: next, username, userId, guest: true }));
+  assert.equal(JSON.parse(saved!).token, next);
+  assert.equal(JSON.parse(saved!).refreshToken, refreshToken);
+  assert.equal(JSON.parse(saved!).refreshExpiresAt, refreshExpiresAt);
+  assert.deepEqual(await create().restoreOrCreate(), renewed[0]);
+  assert.deepEqual(calls, ["guest", "refresh", "resume"]);
+});
+
+test("expired recovery preserves the credential on rejection and ambiguous failure", async () => {
+  const original = JSON.stringify({ token, username, userId, guest: true, refreshToken: "b".repeat(64),
+    expiresAt: Date.now() - 1, refreshExpiresAt: Date.now() + 60_000 });
+  const storage: GuestCredentialStorage = {
+    async read() { return original; },
+    async write() { assert.fail("must not overwrite recovery credential"); },
+  };
+  for (const response of [
+    () => new Response(null, { status: 403 }),
+    () => new Response(null, { status: 503 }),
+    () => { throw new TypeError("offline"); },
+    () => Response.json({ token: "c".repeat(64), username, userId: "other:" + username, guest: true,
+      expiresAt: Date.now() + 60_000, refreshExpiresAt: JSON.parse(original).refreshExpiresAt }),
+  ]) {
+    const client = new GuestAuthClient("https://brain.example", "dev", storage, async input => {
+      assert.ok(String(input).endsWith("/refresh"));
+      return response();
+    });
+    await assert.rejects(client.restoreOrCreate());
+  }
+  const expired = new GuestAuthClient("https://brain.example", "dev", {
+    ...storage, async read() { return JSON.stringify({ ...JSON.parse(original), refreshExpiresAt: Date.now() - 1 }); },
+  }, async () => assert.fail("must not send expired credential"));
+  await assert.rejects(expired.restoreOrCreate(), /guest recovery expired/);
+});

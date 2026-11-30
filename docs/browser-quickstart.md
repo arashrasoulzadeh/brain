@@ -24,7 +24,7 @@ Run the JavaScript and plugin tests from the root with `npm ci`, `npm run typech
 
 ## First-launch guest and restart recovery
 
-`GuestAuthClient` uses the declared public HTTP guest and resume routes. Supply a protected, persistent `GuestCredentialStorage` adapter whose read/write keys are the provided origin/project scope, and use the immutable project ID. Do not store bearer credentials in browser localStorage or embed operator credentials. The SDK does not implement a production browser secure-storage or HttpOnly cookie gateway.
+`GuestAuthClient` uses the declared public HTTP guest, resume and refresh routes. Supply a protected, persistent `GuestCredentialStorage` adapter whose read/write keys are the provided origin/project scope, and use the immutable project ID. Do not store bearer credentials in browser localStorage or embed operator credentials. The SDK does not implement a production browser secure-storage or HttpOnly cookie gateway.
 
 ```ts
 import { GuestAuthClient, type GuestCredentialStorage } from "./clients/javascript/src/index.js";
@@ -36,7 +36,7 @@ function createGuestAuth(storage: GuestCredentialStorage) {
 // GameClient session provider: async () => (await auth.restoreOrCreate()).token
 ```
 
-A saved token is verified before use. Concurrent launch calls on one client share a request. Network errors, denied recovery, malformed responses and failed storage writes are surfaced, not silently replaced by another player. Existing tokens expire after 24 hours; this is restart recovery within the session lifetime, not refresh or account recovery after expiration. Multiple tabs/processes require application-level coordination.
+A saved token is verified before use. Concurrent launch calls on one client share a request. Network errors, denied recovery, malformed responses and failed storage writes are surfaced, not silently replaced by another player. New guests receive a 24-hour access credential and a separate fixed 30-day recovery credential. The SDK atomically persists the complete record, renews access near expiry, validates that the user ID is unchanged, and returns only the gameplay access credential. The recovery secret is reusable until its fixed expiry or administrator revocation; it is not extended by refreshing. A previously saved access-only token remains supported until it expires. Multiple tabs/processes require application-level coordination because refreshing invalidates prior access credentials. Storage failures are surfaced and an expired access token can be renewed again using the unchanged recovery credential.
 
 ## Authenticated Tic-Tac-Toe and reconnect
 

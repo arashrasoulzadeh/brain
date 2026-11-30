@@ -1,11 +1,13 @@
 import { projectHTTPURL } from "./client.js";
 
 export type GuestSession = { token: string; username: string; userId: string; guest: true };
+type SavedGuest = GuestSession & { refreshToken: string; expiresAt: number; refreshExpiresAt: number };
 
 /** Application-owned protected credential storage, scoped by API origin and immutable project ID. */
 export interface GuestCredentialStorage {
   read(scope: string): Promise<string | null>;
-  write(scope: string, token: string): Promise<void>;
+  /** Atomically replace the complete credential record; never expose it to logs. */
+  write(scope: string, credential: string): Promise<void>;
 }
 
 export class GuestAuthClient {
@@ -35,17 +37,55 @@ export class GuestAuthClient {
   private async load(): Promise<GuestSession> {
     const saved = await this.storage.read(this.scope);
     if (saved !== null) {
-      if (!validToken(saved)) throw new Error("invalid saved guest credential");
-      const identity = await this.post("resume", { token: saved });
-      return this.parseIdentity(identity, saved);
+      if (validToken(saved)) {
+        const identity = await this.post("resume", { token: saved });
+        return this.parseIdentity(identity, saved);
+      }
+      const record = this.parseSaved(JSON.parse(saved));
+      const now = Date.now();
+      if (record.expiresAt > now + 30_000 || (record.expiresAt > now && record.refreshExpiresAt <= now)) {
+        const identity = this.parseIdentity(await this.post("resume", { token: record.token }), record.token);
+        if (identity.userId !== record.userId) throw new Error("guest identity changed");
+        return identity;
+      }
+      if (record.refreshExpiresAt <= now) throw new Error("guest recovery expired");
+      const value = await this.post("refresh", { refreshToken: record.refreshToken });
+      if (value.refreshExpiresAt !== record.refreshExpiresAt || value.userId !== record.userId ||
+          value.refreshToken !== undefined || value.token === record.token)
+        throw new Error("invalid guest renewal");
+      const renewed = this.parseSaved({ ...value, refreshToken: record.refreshToken });
+      if (renewed.expiresAt <= now) throw new Error("expired guest renewal");
+      await this.storage.write(this.scope, JSON.stringify(renewed));
+      return this.parseIdentity(renewed, renewed.token);
     }
     const value = await this.post("guest", {});
     if (value.guest !== true || !validToken(value.token))
       throw new Error("invalid guest response");
     const session = this.parseIdentity(value, value.token);
     if (value.username !== session.username) throw new Error("invalid guest username");
-    await this.storage.write(this.scope, session.token);
+    // Support access-only servers and legacy stored tokens without discarding a supplied recovery secret.
+    if (value.refreshToken === undefined && value.expiresAt === undefined && value.refreshExpiresAt === undefined) {
+      await this.storage.write(this.scope, session.token);
+    } else {
+      const record = this.parseSaved(value);
+      if (record.expiresAt <= Date.now() || record.refreshExpiresAt <= record.expiresAt)
+        throw new Error("invalid guest credential expiry");
+      await this.storage.write(this.scope, JSON.stringify(record));
+    }
     return session;
+  }
+
+  private parseSaved(raw: unknown): SavedGuest {
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("invalid saved guest credential");
+    const value = raw as Record<string, unknown>;
+    if (!validToken(value.token) || !validToken(value.refreshToken) || value.token === value.refreshToken ||
+        value.guest !== true || typeof value.expiresAt !== "number" || !Number.isSafeInteger(value.expiresAt) ||
+        value.expiresAt <= 0 || typeof value.refreshExpiresAt !== "number" ||
+        !Number.isSafeInteger(value.refreshExpiresAt) || value.refreshExpiresAt <= 0)
+      throw new Error("invalid saved guest credential");
+    const session = this.parseIdentity(value, value.token);
+    if (value.username !== session.username) throw new Error("invalid guest username");
+    return { ...session, refreshToken: value.refreshToken, expiresAt: value.expiresAt, refreshExpiresAt: value.refreshExpiresAt };
   }
 
   private parseIdentity(value: Record<string, unknown>, token: string): GuestSession {
@@ -57,7 +97,7 @@ export class GuestAuthClient {
     return { token, username, userId: value.userId, guest: true };
   }
 
-  private async post(action: "guest" | "resume", payload: object): Promise<Record<string, unknown>> {
+  private async post(action: "guest" | "resume" | "refresh", payload: object): Promise<Record<string, unknown>> {
     const response = await this.request(this.scope + "/" + action, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
