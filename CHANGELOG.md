@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `decf95e3` — 2026-11-30 15:23:57 +0330 — feat(games): admit authenticated game moves and snapshots on WebSocket gateway
+  Files: docs/http-api.md,docs/plugin-guides/games.md internal/plugin/legacy_matched_game_storage.go,plugins/games/index.ts plugins/games/matched-game.ts,plugins/games/plugin.yaml plugins/sdk-typescript/src/manifest-operations.generated.d.ts,tests/games/matched-tic-tac-toe.test.ts tests/plugin/matched_game_test.go
+- `12239831` — 2026-11-30 11:52:38 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `a307d9c6` — 2026-11-30 15:22:27 +0330 — style(tests): format matched-game replay fixture
   Files: tests/plugin/matched_game_test.go
 - `43b1d0c5` — 2026-11-30 09:14:07 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: docs/plugin-guides/database.md
 - `164bd472` — 2026-11-29 16:21:19 +0330 — docs(functions): document legacy and native database reads and pagination
   Files: docs/functions-runtime.md
-- `8318ead6` — 2026-11-29 16:21:02 +0330 — test(admin): keep legacy and relational sidebar workspaces separate
-  Files: tests/admin/admin-menu.test.ts
-- `509537dc` — 2026-11-29 16:20:51 +0330 — feat(admin): type explicit inventory operation metadata
-  Files: admin-nextjs/app/lib/admin-types.ts
