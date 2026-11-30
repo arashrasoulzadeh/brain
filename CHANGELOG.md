@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `5d34f46c` — 2026-11-30 17:25:49 +0330 — Add native Keystore and Keychain guest credential adapters
+  Files: clients/android/README.md,clients/android/platform/android/AndroidKeystoreGuestStorage.kt clients/flutter/lib/platform_secure_token_storage.dart,clients/flutter/platform/android/BrainSecureCredentialsChannel.kt clients/flutter/platform/ios/BrainSecureCredentialsChannel.swift,docs/flutter-quickstart.md tests/android/GuestAuthClientTest.kt,tests/flutter/guest_auth_client_test.dart tests/flutter/platform_secure_token_storage_test.dart
+- `5a9bb3df` — 2026-11-30 13:53:49 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `0266dfde` — 2026-11-30 17:23:38 +0330 — Update durable auth failure fixture for recovery credentials
   Files: internal/plugin/storage_failure_matrix_test.go
 - `6e545560` — 2026-11-30 13:18:24 +0000 — docs: update changelog [skip ci]
@@ -98,8 +102,4 @@ Automatically generated from commits on main.
 - `34deca04` — 2026-11-30 01:48:30 +0330 — feat(matchmaking): enforce ticket expiry and single active player ticket
   Files: docs/http-api.md,docs/plugin-guides/matchmaking.md internal/plugin/legacy_admin_inventory.go,internal/plugin/legacy_matchmaking_storage.go internal/plugin/legacy_storage_adapter.go,internal/plugin/registry_workers.go internal/plugin/storage_boundary_test.go,plugins/matchmaking/routes.ts plugins/sdk-typescript/src/manifest-operations.generated.d.ts,scripts/build-docs.py scripts/docs_navigation.py,tests/documentation/test_docs_navigation.py tests/matchmaking/player-routes.test.ts,tests/plugin/matchmaking_player_routes_test.go tests/plugin/storage_failure_coverage_test.go,todo.md
 - `e6bdac1f` — 2026-11-29 22:12:11 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `dab98643` — 2026-11-30 01:42:00 +0330 — feat(matchmaking): expose authenticated player-owned ticket routes
-  Files: docs/http-api.md,docs/plugin-guides/matchmaking.md internal/plugin/legacy_storage_adapter.go,internal/plugin/legacy_table_admin.go plugins/matchmaking/index.ts,plugins/matchmaking/plugin.yaml plugins/matchmaking/routes.ts,tests/matchmaking/player-routes.test.ts tests/plugin/matchmaking_player_routes_test.go,todo.md
-- `2f996ccd` — 2026-11-29 22:08:10 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
