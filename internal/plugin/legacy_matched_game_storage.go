@@ -152,9 +152,6 @@ func (p legacyStoragePlanner) prepareMatchedGame(request WorkerRequest) (WorkerR
 		return request, nil, err
 	}
 	return request, func(response *WorkerResponse, deliveries []observationDelivery) error {
-		if len(response.Observations) != 0 || len(deliveries) != 0 {
-			return ErrInvalidWorkerRequest
-		}
 		next, err := decodeMatchedGame(response.Payload, request.ProjectID, input.RoomID, request.Version, room.Members)
 		if err != nil || next.Revision != revision {
 			return ErrInvalidWorkerRequest
@@ -167,6 +164,9 @@ func (p legacyStoragePlanner) prepareMatchedGame(request WorkerRequest) (WorkerR
 		}
 		arenaNext, err := matchedGameArenaEffect(rawArena, next, arena.State, move, !exists)
 		if err != nil {
+			return err
+		}
+		if err := validateMatchedGameCompletionObservation(next, move, response.Observations); err != nil {
 			return err
 		}
 		encoded, err := json.Marshal(next)
@@ -200,12 +200,54 @@ func (p legacyStoragePlanner) prepareMatchedGame(request WorkerRequest) (WorkerR
 				return err
 			}
 		}
+		for _, delivery := range deliveries {
+			if err := enqueueSQLiteObservation(tx, delivery, time.Now()); err != nil {
+				return err
+			}
+		}
 		if err := tx.Commit(); err != nil {
 			return err
 		}
 		response.Payload = encoded
 		return nil
 	}, nil
+}
+
+// The worker may publish exactly one completion intent for the terminal move.
+// Validate its fields against the already validated proposed game record.
+func validateMatchedGameCompletionObservation(record matchedGameRecord, move bool, intents []ObservationIntent) error {
+	var outcome struct {
+		Status string `json:"status"`
+		Draw   bool   `json:"draw"`
+	}
+	if err := json.Unmarshal(record.Game, &outcome); err != nil {
+		return ErrInvalidWorkerRequest
+	}
+	if !move || outcome.Status != "finished" {
+		if len(intents) != 0 {
+			return ErrInvalidWorkerRequest
+		}
+		return nil
+	}
+	if len(intents) != 1 || intents[0].Event != "finished" {
+		return ErrInvalidWorkerRequest
+	}
+	if _, err := decodeObservationFields(intents[0].Payload); err != nil {
+		return err
+	}
+	var fields map[string]any
+	if err := json.Unmarshal(intents[0].Payload, &fields); err != nil {
+		return ErrInvalidWorkerRequest
+	}
+	winnerCount := float64(1)
+	if outcome.Draw {
+		winnerCount = 0
+	}
+	expected := map[string]any{"roomId": record.RoomID, "revision": float64(record.Revision), "winnerCount": winnerCount, "draw": outcome.Draw}
+	if !reflect.DeepEqual(fields, expected) {
+		return ErrInvalidWorkerRequest
+	}
+	return nil
 }
 
 func authorizeGameCaller(tx *sql.Tx, request WorkerRequest, player, room string) error {

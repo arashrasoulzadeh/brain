@@ -58,7 +58,11 @@ export function moveTicTacToe(context: PluginContext, input: unknown): GameRecor
   if (stored.game.status !== "active") throw new Error("invalid tic-tac-toe move");
   const state: TicTacToeState = { projectId: stored.projectId, roomId, players,
     board: stored.game.board, turn: stored.game.turn, status: "active" };
-  return record(validateTicTacToeMove(state, player, cell), stored.revision + 1, context.plugin.version);
+  const next = record(validateTicTacToeMove(state, player, cell), stored.revision + 1, context.plugin.version);
+  if (next.game.status === "finished") {
+    context.plugins.observe.fire("finished", { roomId, revision: next.revision, winnerCount: next.game.draw ? 0 : 1, draw: next.game.draw });
+  }
+  return next;
 }
 
 export function snapshotTicTacToe(context: PluginContext, input: unknown): GameRecord {

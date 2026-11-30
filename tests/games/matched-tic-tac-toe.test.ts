@@ -4,11 +4,11 @@ import { startTicTacToe, moveTicTacToe, snapshotTicTacToe } from "../../plugins/
 import type { PluginContext } from "../../plugins/sdk-typescript/src/index.js";
 
 const players = ["alpha:alice", "alpha:bob"];
-function context(player: string, operation: string): PluginContext {
+function context(player: string, operation: string, fire: PluginContext["plugins"]["observe"]["fire"] = () => { throw new Error("unexpected observation"); }): PluginContext {
   const actor = { kind: "user" as const, id: player, authenticated: true, level: "authenticated" as const };
   return { project: { id: "alpha", active: true }, plugin: { id: "games", version: "0.1.0" },
     execution: { operation }, auth: { actor, caller: actor, permissions: [], can: (capability, resource) => capability === "games.play" && resource === "match-1" },
-    plugins: { observe: { fire: () => { throw new Error("unexpected observation"); } } } };
+    plugins: { observe: { fire } } };
 }
 
 test("durable tic-tac-toe rejects illegal moves and commits a winning board", () => {
@@ -17,8 +17,9 @@ test("durable tic-tac-toe rejects illegal moves and commits a winning board", ()
   let state = startTicTacToe(start, base);
   equal(state.revision, 0);
   deepEqual(state.game.board, Array(9).fill(null));
+  const events: unknown[] = [];
   const move = (actor: string, cell: number, revision = state.revision) =>
-    moveTicTacToe(context(actor, "games.player.move"), { ...base, _brainGame: state, cell, expectedRevision: revision });
+    moveTicTacToe(context(actor, "games.player.move", (event, payload) => { events.push({ event, payload }); }), { ...base, _brainGame: state, cell, expectedRevision: revision });
   throws(() => move(players[1], 0), /out-of-turn/);
   throws(() => move(players[0], 9), /payload mismatch/);
   state = move(players[0], 0);
@@ -27,11 +28,13 @@ test("durable tic-tac-toe rejects illegal moves and commits a winning board", ()
   state = move(players[1], 3);
   state = move(players[0], 1);
   state = move(players[1], 4);
+  equal(events.length, 0);
   state = move(players[0], 2);
   equal(state.revision, 5);
   equal(state.game.status, "finished");
   equal(state.game.winnerId, players[0]);
   equal(state.game.draw, false);
+  deepEqual(events, [{ event: "finished", payload: { roomId: "match-1", revision: 5, winnerCount: 1, draw: false } }]);
   throws(() => move(players[1], 8), /invalid tic-tac-toe move/);
   deepEqual(startTicTacToe(start, { ...base, _brainGame: state }), state);
   deepEqual(snapshotTicTacToe(context(players[1], "games.player.snapshot"), { ...base, _brainGame: state }), state);
@@ -42,9 +45,11 @@ test("durable tic-tac-toe rejects illegal moves and commits a winning board", ()
 test("full board without a line finishes in a draw", () => {
   const base = { roomId: "match-1", players, _brainGame: null };
   let state = startTicTacToe(context(players[0], "games.player.start"), base);
+  const events: unknown[] = [];
   for (const [i, cell] of [0,1,2,4,3,5,7,6,8].entries()) {
-    state = moveTicTacToe(context(players[i % 2], "games.player.move"), { ...base, _brainGame: state, cell, expectedRevision: i });
+    state = moveTicTacToe(context(players[i % 2], "games.player.move", (event, payload) => { events.push({ event, payload }); }), { ...base, _brainGame: state, cell, expectedRevision: i });
   }
+  deepEqual(events, [{ event: "finished", payload: { roomId: "match-1", revision: 9, winnerCount: 0, draw: true } }]);
   equal(state.game.status, "finished");
   equal(state.game.draw, true);
   equal(state.game.winnerId, null);

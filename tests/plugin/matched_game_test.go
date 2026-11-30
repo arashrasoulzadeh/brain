@@ -1,9 +1,12 @@
 package plugin_test
 
 import (
+	"database/sql"
 	"encoding/json"
 	"errors"
+	"path/filepath"
 	"testing"
+	"time"
 
 	"brain/internal/plugin"
 )
@@ -39,7 +42,15 @@ func verifyMatchedGameCompletion(t *testing.T, draw bool) {
 	}
 	const project = "alpha"
 	const roomID = "match-1"
-	r, storage := accessRegistry(t, auth, games, rooms, arena)
+	const observationCapability = "observe.games.finished"
+	sink := plugin.Manifest{ID: "game-observer", Version: "1", HostAPI: 1, Capabilities: []string{observationCapability}, Observers: []plugin.ObserverSpec{{Plugin: games.ID, Event: "finished", Function: "record", Capability: observationCapability, Persist: true}}}
+	path := filepath.Join(t.TempDir(), "matched-game.sqlite")
+	r, storage := accessRegistryAtPath(t, path, auth, games, rooms, arena, sink)
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
 	seedVerifiedSession(t, storage, project)
 	players := []string{"alpha:alice", "alpha:bob"}
 	room := map[string]any{"id": roomID, "matchId": roomID, "members": players, "maxPlayers": 2, "closed": false}
@@ -60,7 +71,17 @@ func verifyMatchedGameCompletion(t *testing.T, draw bool) {
 	badRevision := false
 	terminal := false
 	foreignWinner := false
+	eventMode := ""
 	calls := 0
+	delivered := 0
+	installAccessTestPlugin(t, r, project, sink, &storageCommitWorker{handle: func(req plugin.WorkerRequest) plugin.WorkerResponse {
+		var event plugin.Observation
+		if err := json.Unmarshal(req.Payload, &event); err != nil || event.ProjectID != project || event.PluginID != games.ID || event.Event != "finished" {
+			t.Fatalf("invalid completion observation: %+v %v", event, err)
+		}
+		delivered++
+		return plugin.WorkerResponse{Protocol: req.Protocol, Success: true}
+	}})
 	installAccessTestPlugin(t, r, project, games, &storageCommitWorker{handle: func(req plugin.WorkerRequest) plugin.WorkerResponse {
 		calls++
 		var input struct {
@@ -104,9 +125,30 @@ func verifyMatchedGameCompletion(t *testing.T, draw bool) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		return plugin.WorkerResponse{Protocol: req.Protocol, Success: true, Payload: encoded}
+		var observations []plugin.ObservationIntent
+		if (terminal && req.Operation == "games.player.move" && eventMode != "missing") || eventMode == "early" {
+			winnerCount := 1
+			if draw {
+				winnerCount = 0
+			}
+			fields := map[string]any{"roomId": roomID, "revision": record["revision"], "winnerCount": winnerCount, "draw": draw}
+			if eventMode == "forged" {
+				fields["roomId"] = "other-room"
+			}
+			payload, err := json.Marshal(fields)
+			if err != nil {
+				t.Fatal(err)
+			}
+			intent := plugin.ObservationIntent{Event: "finished", Payload: payload}
+			observations = append(observations, intent)
+			if eventMode == "duplicate" {
+				observations = append(observations, intent)
+			}
+		}
+		return plugin.WorkerResponse{Protocol: req.Protocol, Success: true, Payload: encoded, Observations: observations}
 	}})
 	installAccessTestPlugin(t, r, project, accessManifest(t), &contractWorker{ready: true})
+	createAccessRule(t, r, project, "game-observer", "plugin:"+games.ID+"@"+games.Version, sink, plugin.Route{Operation: "@observe/games/finished", Capability: observationCapability}, "games.finished", true)
 	identity, _ := auth.Route("auth.identity")
 	createAccessRule(t, r, project, "auth-host", "host", auth, identity, "", true)
 	for _, action := range []string{"start", "move", "snapshot"} {
@@ -132,6 +174,11 @@ func verifyMatchedGameCompletion(t *testing.T, draw bool) {
 		t.Fatal(err)
 	}
 	const move = `{"roomId":"match-1","cell":0,"expectedRevision":0}`
+	eventMode = "early"
+	if err := invoke("move", move); !errors.Is(err, plugin.ErrInvalidWorkerRequest) {
+		t.Fatalf("nonterminal observation accepted: %v", err)
+	}
+	eventMode = ""
 	badRevision = true
 	if err := invoke("move", move); !errors.Is(err, plugin.ErrInvalidWorkerRequest) {
 		t.Fatalf("forged revision committed: %v", err)
@@ -172,6 +219,13 @@ func verifyMatchedGameCompletion(t *testing.T, draw bool) {
 	}
 	terminal = true
 	const finalMove = `{"roomId":"match-1","cell":1,"expectedRevision":1}`
+	for _, mode := range []string{"missing", "forged", "duplicate"} {
+		eventMode = mode
+		if err := invoke("move", finalMove); !errors.Is(err, plugin.ErrInvalidWorkerRequest) {
+			t.Fatalf("%s completion observation accepted: %v", mode, err)
+		}
+	}
+	eventMode = ""
 	foreignWinner = true
 	if err := invoke("move", finalMove); !errors.Is(err, plugin.ErrInvalidWorkerRequest) {
 		t.Fatalf("foreign winner committed: %v", err)
@@ -187,6 +241,26 @@ func verifyMatchedGameCompletion(t *testing.T, draw bool) {
 	after, err := storage.State(project, "arena", roomID)
 	if err != nil || after["state"] != "active" || after["result"] != nil {
 		t.Fatalf("partial arena completion: %+v %v", after, err)
+	}
+	if n, err := r.DrainObservations(time.Now().Add(time.Second), 10); err != nil || n != 0 {
+		t.Fatalf("rejected moves queued observations: %d %v", n, err)
+	}
+	if _, err := db.Exec("CREATE TRIGGER reject_game_completion BEFORE INSERT ON plugin_observation_queue BEGIN SELECT RAISE(ABORT,'test queue failure'); END"); err != nil {
+		t.Fatal(err)
+	}
+	if err := invoke("move", finalMove); err == nil {
+		t.Fatal("terminal move committed despite broken outbox")
+	}
+	state, err = storage.State(project, "games.tic-tac-toe", roomID)
+	if err != nil || state["revision"] != float64(1) {
+		t.Fatalf("game escaped rollback: %+v %v", state, err)
+	}
+	after, err = storage.State(project, "arena", roomID)
+	if err != nil || after["state"] != "active" || after["result"] != nil {
+		t.Fatalf("arena escaped rollback: %+v %v", after, err)
+	}
+	if _, err := db.Exec("DROP TRIGGER reject_game_completion"); err != nil {
+		t.Fatal(err)
 	}
 	if err := invoke("move", finalMove); err != nil {
 		t.Fatal(err)
@@ -209,5 +283,19 @@ func verifyMatchedGameCompletion(t *testing.T, draw bool) {
 	}
 	if err := invoke("move", finalMove); !errors.Is(err, plugin.ErrModelConflict) {
 		t.Fatalf("terminal move admitted: %v", err)
+	}
+	if n, err := r.DrainObservations(time.Now().Add(time.Second), 10); err != nil || n != 1 || delivered != 1 {
+		t.Fatalf("completion delivery: %d, calls=%d, %v", n, delivered, err)
+	}
+	receipts, err := storage.ObservationReceipts(project, sink.ID, 10)
+	if err != nil || len(receipts) != 1 || receipts[0].Event != "finished" {
+		t.Fatalf("completion receipts: %+v %v", receipts, err)
+	}
+	var fields map[string]any
+	if err := json.Unmarshal(receipts[0].Payload, &fields); err != nil || fields["roomId"] != roomID || fields["revision"] != float64(2) || fields["draw"] != draw || fields["winnerCount"] != float64(len(winners)) {
+		t.Fatalf("completion receipt payload: %+v %v", fields, err)
+	}
+	if n, err := r.DrainObservations(time.Now().Add(2*time.Second), 10); err != nil || n != 0 || delivered != 1 {
+		t.Fatalf("completion replayed after acknowledgment: %d, calls=%d, %v", n, delivered, err)
 	}
 }

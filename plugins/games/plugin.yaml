@@ -29,6 +29,9 @@ capabilities:
 extension_points:
   - games.rules
 config_schema: {}
+events:
+  - name: finished
+    fields: {roomId: string, revision: number, winnerCount: number, draw: boolean}
 routes:
   - operation: games.modes
     method: GET
