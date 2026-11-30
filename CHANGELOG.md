@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `0266dfde` — 2026-11-30 17:23:38 +0330 — Update durable auth failure fixture for recovery credentials
+  Files: internal/plugin/storage_failure_matrix_test.go
+- `6e545560` — 2026-11-30 13:18:24 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `67bcad35` — 2026-11-30 16:48:12 +0330 — Add native Flutter and Kotlin guest session recovery clients
   Files: clients/android/README.md,clients/android/src/main/kotlin/com/brain/client/GuestAuthClient.kt clients/flutter/lib/guest_auth_client.dart,docs/flutter-quickstart.md tests/android/GuestAuthClientTest.kt,tests/flutter/guest_auth_client_test.dart
 - `3efb9347` — 2026-11-30 13:16:12 +0000 — docs: update changelog [skip ci]
@@ -98,8 +102,4 @@ Automatically generated from commits on main.
 - `dab98643` — 2026-11-30 01:42:00 +0330 — feat(matchmaking): expose authenticated player-owned ticket routes
   Files: docs/http-api.md,docs/plugin-guides/matchmaking.md internal/plugin/legacy_storage_adapter.go,internal/plugin/legacy_table_admin.go plugins/matchmaking/index.ts,plugins/matchmaking/plugin.yaml plugins/matchmaking/routes.ts,tests/matchmaking/player-routes.test.ts tests/plugin/matchmaking_player_routes_test.go,todo.md
 - `2f996ccd` — 2026-11-29 22:08:10 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `31fba5ef` — 2026-11-30 01:37:55 +0330 — fix(matchmaking): fence durable ticket transitions against concurrent writers
-  Files: docs/plugin-guides/matchmaking.md,internal/plugin/legacy_storage_adapter.go tests/plugin/matchmaking_ticket_fencing_test.go,todo.md
-- `b3e904f4` — 2026-11-29 21:57:56 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
