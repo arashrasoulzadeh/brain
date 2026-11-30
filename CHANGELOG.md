@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `36e5201f` — 2026-11-30 16:02:32 +0330 — test(games): verify two-session socket broadcasts and revocation
+  Files: tests/plugin/matched_game_watch_test.go
+- `5e14d47e` — 2026-11-30 12:31:35 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `05bebe56` — 2026-11-30 16:01:21 +0330 — feat(games): push authorized committed snapshots to game watch sockets
   Files: docs/http-api.md,docs/plugin-guides/games.md internal/plugin/legacy_matched_game_storage.go,internal/plugin/registry_workers.go internal/plugin/websocket_gateway.go,internal/plugin/websocket_registry.go plugins/games/index.ts,plugins/games/matched-game.ts plugins/games/plugin.yaml,plugins/sdk-typescript/src/manifest-operations.generated.d.ts tests/games/matched-tic-tac-toe.test.ts,tests/plugin/matched_game_test.go
 - `d8e0ae70` — 2026-11-30 11:54:11 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: admin-nextjs/app/components/admin-renderer.tsx
 - `a056f0ee` — 2026-11-29 16:23:17 +0330 — feat(admin): share inventory selection and bounded form prefill
   Files: admin-nextjs/app/lib/admin-registry.ts
-- `918419c7` — 2026-11-29 16:23:03 +0330 — test(admin): cover scoped inventory action selection and resource prefill
-  Files: tests/admin/admin-registry.test.ts
-- `773b6ae1` — 2026-11-29 16:21:43 +0330 — docs(admin): explain explicit inventory policy selection
-  Files: docs/admin-pages/extensions.md
