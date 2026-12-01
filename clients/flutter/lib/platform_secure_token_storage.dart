@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import 'project_identity.dart';
 import 'secure_token_storage.dart';
+import 'src/native_storage_policy.dart';
 
 /// Native-only bridge to the app's Keychain/Android Keystore handler.
 /// A complete credential record is replaced in a single native operation.
@@ -10,7 +11,7 @@ class PlatformSecureTokenStorage implements SecureTokenStorage {
   PlatformSecureTokenStorage(Uri origin, String projectId,
       {MethodChannel channel = const MethodChannel('brain/secure_credentials')})
       : _channel = channel, _scope = _credentialScope(origin, projectId) {
-    if (kIsWeb) throw UnsupportedError('native secure storage required');
+    requireNativeStorage(isWeb: kIsWeb);
   }
 
   final MethodChannel _channel;
