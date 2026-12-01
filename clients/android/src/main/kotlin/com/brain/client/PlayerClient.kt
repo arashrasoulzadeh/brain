@@ -40,6 +40,24 @@ class AndroidPlayerClient(
         return authenticated { transport.arena(roomId, false, it) }
     }
 
+    suspend fun startGame(roomId: String): GameSnapshot {
+        requireMatchId(roomId)
+        return authenticated { transport.game(roomId, "start", emptyMap(), it) }
+    }
+
+    suspend fun gameSnapshot(roomId: String): GameSnapshot {
+        requireMatchId(roomId)
+        return authenticated { transport.game(roomId, "snapshot", emptyMap(), it) }
+    }
+
+    suspend fun moveGame(roomId: String, cell: Int, expectedRevision: Int): GameSnapshot {
+        requireMatchId(roomId)
+        require(cell in 0..8 && expectedRevision in 0..9) { "invalid game move" }
+        return authenticated {
+            transport.game(roomId, "move", mapOf("cell" to cell, "expectedRevision" to expectedRevision), it)
+        }
+    }
+
     private suspend fun request(action: String, id: String, scope: String? = null): PlayerTicket {
         requireIdentifier(id)
         if (scope != null) requireIdentifier(scope)

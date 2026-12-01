@@ -169,4 +169,67 @@ void main() {
       {'path': '/dev/arena/$room/snapshot', 'body': {}, 'authorization': 'Bearer $token'},
     ]);
   });
+
+  test('game commands recover committed revision and never replay conflict', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final origin = Uri.parse('http://127.0.0.1:${server.port}');
+    final storage = MemoryTokenStorage();
+    final token = List.filled(64, 'a').join();
+    const user = 'dev:guest-0123456789abcdef';
+    const peer = 'dev:guest-fedcba9876543210';
+    const room = 'match-123';
+    var revision = 0;
+    var moves = 0;
+    var foreign = false;
+    var authorized = true;
+    server.listen((request) async {
+      final body = jsonDecode(await utf8.decoder.bind(request).join());
+      final path = request.uri.path;
+      Map<String, Object?> value;
+      if (path == '/dev/auth/guest') {
+        value = {'userId': user, 'username': user.split(':').last, 'guest': true,
+          'token': token, 'refreshToken': List.filled(64, 'b').join(),
+          'expiresAt': 2000000, 'refreshExpiresAt': 9000000};
+      } else if (path == '/dev/auth/resume') {
+        value = {'userId': user};
+      } else {
+        authorized = authorized && request.headers.value('authorization') == 'Bearer $token';
+        if (path.endsWith('/move')) {
+          moves++;
+          if (body['cell'] != 0 || body['expectedRevision'] != revision) {
+            request.response.statusCode = 409;
+          } else {
+            revision++;
+          }
+        }
+        value = {'projectId': 'dev', 'roomId': foreign ? 'match-other' : room,
+          'players': [user, peer], 'pluginVersion': '1.0.0', 'revision': revision,
+          'game': {'board': List.generate(9, (i) => i == 0 && revision == 1 ? 'X' : null),
+            'turn': revision == 0 ? user : peer, 'status': 'active', 'winnerId': null, 'draw': false},
+          'history': {'fromRevision': 0, 'moves': [
+            if (revision == 1) {'revision': 0, 'playerId': user, 'cell': 0},
+          ]}};
+      }
+      request.response.write(jsonEncode(value));
+      await request.response.close();
+    });
+    NativePlayerClient client() => NativePlayerClient(NativeHttpTransport(origin, 'dev'), storage, now: () => 1000000);
+    await expectLater(client().moveGame(room, 9, 0), throwsArgumentError);
+    expect(await storage.read(), isNull);
+    expect((await client().startGame(room)).revision, 0);
+    final moved = await client().moveGame(room, 0, 0);
+    expect(moved.revision, 1);
+    expect(moved.board.first, 'X');
+    expect(moved.turn, peer);
+    expect(moved.moves.single.playerId, user);
+    await expectLater(client().moveGame(room, 0, 0), throwsA(isA<NativeHttpException>().having((e) => e.status, 'status', 409)));
+    expect(moves, 2);
+    final recovered = await client().gameSnapshot(room);
+    expect(recovered.revision, moved.revision);
+    expect(recovered.board, moved.board);
+    expect(authorized, isTrue);
+    foreign = true;
+    await expectLater(client().gameSnapshot(room), throwsStateError);
+  });
 }
