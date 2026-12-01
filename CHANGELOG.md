@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `041aaf0f` — 2026-12-01 19:33:18 +0330 — test(android): verify complete game and arena projections and integral bounds
+  Files: tests/android/ArenaResponseContractTest.kt,tests/android/GameSnapshotContractTest.kt
+- `c1e2b7e8` — 2026-12-01 16:02:34 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `c6f9ff6f` — 2026-12-01 19:32:19 +0330 — fix(ci): stage Flutter browser test within package root
   Files: .github/workflows/coverage.yml
 - `101953c3` — 2026-12-01 15:57:22 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: tests/android/NativeHttpBoundaryTest.kt,tests/flutter/native_http_boundary_test.dart
 - `9f0a2799` — 2026-12-01 10:25:38 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
-- `faf3b444` — 2026-12-01 13:55:24 +0330 — Merge shared native guest session recovery contract coverage
-  Files: 
-- `68fb59c8` — 2026-12-01 13:53:51 +0330 — test(clients): share guest credential and session recovery contracts
-  Files: tests/android/GuestAuthContractTest.kt,tests/flutter/guest_auth_contract_test.dart tests/native/guest-credentials.json
