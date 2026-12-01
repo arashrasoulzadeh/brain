@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `ecadf4d6` — 2026-12-01 16:46:33 +0330 — Merge verified live native SDK acceptance
+  Files: 
+- `e90f38bb` — 2026-12-01 16:18:45 +0330 — ci(clients): execute native SDK acceptance against isolated macOS host
+  Files: .github/workflows/test.yml,tests/native/README.md tests/native/verify-acceptance.py
+- `6ca6ee3f` — 2026-12-01 12:47:55 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `b22fde81` — 2026-12-01 16:12:56 +0330 — test(clients): validate move acknowledgements and active watch lifecycle
   Files: tests/android/GameWatchTest.kt,tests/flutter/game_watch_test.dart
 - `894d5038` — 2026-12-01 12:28:54 +0000 — docs: update changelog [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: clients/android/README.md,clients/android/platform/android/AndroidKeystoreGuestStorage.kt clients/flutter/lib/platform_secure_token_storage.dart,clients/flutter/platform/android/BrainSecureCredentialsChannel.kt clients/flutter/platform/ios/BrainSecureCredentialsChannel.swift,docs/flutter-quickstart.md tests/android/GuestAuthClientTest.kt,tests/flutter/guest_auth_client_test.dart tests/flutter/platform_secure_token_storage_test.dart
 - `5a9bb3df` — 2026-11-30 13:53:49 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
-- `0266dfde` — 2026-11-30 17:23:38 +0330 — Update durable auth failure fixture for recovery credentials
-  Files: internal/plugin/storage_failure_matrix_test.go
-- `6e545560` — 2026-11-30 13:18:24 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `67bcad35` — 2026-11-30 16:48:12 +0330 — Add native Flutter and Kotlin guest session recovery clients
-  Files: clients/android/README.md,clients/android/src/main/kotlin/com/brain/client/GuestAuthClient.kt clients/flutter/lib/guest_auth_client.dart,docs/flutter-quickstart.md tests/android/GuestAuthClientTest.kt,tests/flutter/guest_auth_client_test.dart
