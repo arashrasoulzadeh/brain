@@ -3,8 +3,16 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `1594de53` — 2026-12-01 17:37:04 +0330 — Merge verified packaged expiry and terminal draw acceptance
+  Files: 
+- `7ce1b3bf` — 2026-12-01 17:20:51 +0330 — fix(tests): verify draw watch requires its declared connect grant
+  Files: scripts/test-runtime-api.mjs
+- `04e2e602` — 2026-12-01 13:50:32 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `c41f0a89` — 2026-12-01 17:20:17 +0330 — Merge verified native worker and full host restart acceptance
   Files: 
+- `2a243a61` — 2026-12-01 17:08:38 +0330 — test(runtime): verify ticket expiry and atomic terminal draw
+  Files: scripts/test-runtime-api.mjs
 - `56369ddf` — 2026-12-01 17:05:31 +0330 — test(clients): verify native state across full host restart
   Files: .github/workflows/test.yml,tests/android/PackagedPlayerAcceptanceTest.kt tests/flutter/packaged_player_acceptance_test.dart,tests/native/README.md
 - `dc53d428` — 2026-12-01 13:32:56 +0000 — docs: update changelog [skip ci]
@@ -95,11 +103,3 @@ Automatically generated from commits on main.
   Files: clients/android/src/main/kotlin/com/brain/client/GameWatch.kt,clients/android/src/main/kotlin/com/brain/client/NativeHttpTransport.kt clients/flutter/lib/game_watch.dart,clients/flutter/lib/native_http_transport.dart tests/android/GameWatchTest.kt,tests/flutter/game_watch_test.dart
 - `cd4b6983` — 2026-12-01 12:13:22 +0330 — feat(clients): reconnect native game watches with fresh session tickets
   Files: clients/android/README.md,clients/android/build.gradle.kts clients/android/src/main/kotlin/com/brain/client/GameWatch.kt,clients/android/src/main/kotlin/com/brain/client/NativeHttpTransport.kt clients/android/src/main/kotlin/com/brain/client/PlayerClient.kt,clients/flutter/lib/game_watch.dart clients/flutter/lib/native_http_transport.dart,docs/flutter-quickstart.md tests/android/GameWatchTest.kt,tests/flutter/game_watch_test.dart
-- `b4cbee29` — 2026-12-01 08:40:43 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `f6895e96` — 2026-12-01 12:10:24 +0330 — Merge native Tic-Tac-Toe commands and revision recovery
-  Files: 
-- `43a10a64` — 2026-12-01 12:10:17 +0330 — fix(tests): ensure coroutine native tests have JUnit void signatures
-  Files: tests/android/NativeHttpTransportTest.kt
-- `97117c45` — 2026-11-30 22:10:21 +0330 — feat(clients): add native Tic-Tac-Toe commands and revision recovery
-  Files: clients/android/README.md,clients/android/src/main/kotlin/com/brain/client/GameSnapshot.kt clients/android/src/main/kotlin/com/brain/client/NativeHttpTransport.kt,clients/android/src/main/kotlin/com/brain/client/PlayerClient.kt clients/flutter/lib/game_snapshot.dart,clients/flutter/lib/native_http_transport.dart docs/flutter-quickstart.md,tests/android/NativeHttpTransportTest.kt tests/flutter/native_http_transport_test.dart
