@@ -58,7 +58,7 @@ export class DatabaseTable extends DatabaseQuery {
 export class PublishedDatabaseTable extends DatabaseQuery {
   constructor(private readonly request: ClientTransport, private readonly scope: string, private readonly table: string, private readonly audience: "public" | "user") {
     super(request, scope, table, {}, `database.published.${audience}.list`);
-    if (!/^[A-Za-z_][A-Za-z0-9_]{0,62}$/.test(table) || /[^A-Za-z0-9_]/.test(table) || table.startsWith("_brain_")) throw new Error("invalid database table");
+    if (!/^[A-Za-z_][A-Za-z0-9_]{0,62}$/.test(table) || table.startsWith("_brain_")) throw new Error("invalid database table");
   }
   get(id: string, columns?: readonly string[]): Promise<DatabaseMutation> {
     return this.request(`database.published.${this.audience}.get`, this.scope, { table: this.table, id, columns });
