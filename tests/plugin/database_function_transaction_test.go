@@ -24,7 +24,25 @@ func TestFunctionTransactionRequiresExplicitSourceAndChildGrants(t *testing.T) {
 	}
 	r, _ := accessRegistry(t, db, functions)
 	installAccessTestPlugin(t, r, "alpha", accessManifest(t), &contractWorker{ready: true})
+	earlyPayload := json.RawMessage(`{"idempotency_key":"retry","operations":[{"operation":"records.insert","payload":{"table":"items","fields":{"name":"a"}}}]}`)
+	earlyAllow := func(string) error { return nil }
+	early := func(payload json.RawMessage, allow func(string) error) error {
+		_, err := r.InvokeFunctionTransactionContext(context.Background(), "alpha", "operator:root", "writeNotes", payload, allow)
+		return err
+	}
+	if err := early(earlyPayload, nil); !errors.Is(err, plugin.ErrActorDenied) {
+		t.Fatalf("missing authorization callback: %v", err)
+	}
+	if err := early(json.RawMessage(`{}`), earlyAllow); !errors.Is(err, plugin.ErrInvalidWorkerRequest) {
+		t.Fatalf("invalid transaction payload: %v", err)
+	}
+	if err := early(earlyPayload, earlyAllow); !errors.Is(err, plugin.ErrGrantDenied) {
+		t.Fatalf("missing source installation: %v", err)
+	}
 	installAccessTestPlugin(t, r, "alpha", functions, &contractWorker{ready: true})
+	if err := early(earlyPayload, earlyAllow); !errors.Is(err, plugin.ErrGrantDenied) {
+		t.Fatalf("missing database installation: %v", err)
+	}
 	pool, err := sql.Open("postgres", "postgres://127.0.0.1:1/denied?sslmode=disable&connect_timeout=1")
 	if err != nil {
 		t.Fatal(err)

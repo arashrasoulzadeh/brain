@@ -168,14 +168,13 @@ test("function worker rejects a non-object bridge envelope even with altered san
     try {
       await ctx.execute("database.records.get", {});
     } catch (error) {
-      if (error.message !== "Invalid plugin operation") throw error;
-      throw new Error("bridge correctly rejected malformed envelope");
+      return error.message;
     }
     throw new Error("unexpected bridge admission");
   }`;
   const result = run(source, [JSON.stringify(invocation())]);
   assert.equal(result.status, 0, result.stderr);
-  failure(result.frames, "fixture");
+  success(result.frames, "Invalid plugin operation");
   assert.equal(result.frames.length, 2);
 });
 
