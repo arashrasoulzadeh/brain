@@ -260,3 +260,80 @@ test("game watch observes cancellation before and during admission", async () =>
   });
   await waiting.watch(() => {}, duringFetch.signal);
 });
+
+test("game watch uses the default WebSocket transport over loopback and respects close policy after an error", async () => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, "WebSocket");
+  const calls: { url: string; protocols: string[] }[] = [];
+  let closed = 0;
+  class FixtureSocket {
+    protocol = "brain.v1";
+    onopen: ((event: Event) => void) | null = null;
+    onmessage: ((event: MessageEvent) => void) | null = null;
+    onerror: ((event: Event) => void) | null = null;
+    onclose: ((event: CloseEvent) => void) | null = null;
+    constructor(url: string, protocols: string[]) {
+      calls.push({ url, protocols });
+      queueMicrotask(() => {
+        this.onopen?.(new Event("open"));
+        this.onerror?.(new Event("error"));
+        this.onclose?.({ code: 1008 } as CloseEvent);
+      });
+    }
+    close() { closed++; }
+  }
+  Object.defineProperty(globalThis, "WebSocket", { configurable: true, writable: true, value: FixtureSocket });
+  try {
+    const client = new GameClient("http://127.0.0.1:18082", "dev", "match-1", () => "session", {
+      fetch: async () => Response.json({ ticket: "a".repeat(43), protocol: "brain.v1" }),
+    });
+    await rejects(client.watch(() => {}, new AbortController().signal), /closed: 1008/);
+    deepEqual(calls, [{ url: "ws://127.0.0.1:18082/dev/ws", protocols: ["brain.v1", "ticket." + "a".repeat(43)] }]);
+    equal(closed, 1);
+  } finally {
+    if (descriptor) Object.defineProperty(globalThis, "WebSocket", descriptor);
+    else Reflect.deleteProperty(globalThis, "WebSocket");
+  }
+});
+
+test("game watch releases resources if cancelled while receiving a ticket or creating a socket", async () => {
+  const duringTicket = new AbortController();
+  const client = new GameClient("https://brain.example", "dev", "match-1", () => "session", {
+    fetch: async () => {
+      duringTicket.abort();
+      return Response.json({ ticket: "a".repeat(43), protocol: "brain.v1" });
+    },
+    socket: () => { throw new Error("cancelled admission opened a socket"); },
+  });
+  await client.watch(() => { throw new Error("unexpected snapshot"); }, duringTicket.signal);
+  const duringSocket = new AbortController();
+  let closed = 0;
+  const opening = new GameClient("https://brain.example", "dev", "match-1", () => "session", {
+    fetch: async () => Response.json({ ticket: "a".repeat(43), protocol: "brain.v1" }),
+    socket: () => {
+      duringSocket.abort();
+      return { close() { closed++; } } as unknown as WebSocket;
+    },
+  });
+  await opening.watch(() => { throw new Error("unexpected snapshot"); }, duringSocket.signal);
+  equal(closed, 1);
+});
+
+test("game watch settles only once on reentrant cancellation and stops during backoff", async () => {
+  const reentrant = new AbortController();
+  const f = fixture();
+  f.setFrames(socket => emit(socket, snapshot(0)));
+  await f.client.watch(() => {
+    reentrant.abort();
+    throw new Error("callback failure after cancellation");
+  }, reentrant.signal);
+  equal(f.sockets.length, 1);
+  const backoff = new AbortController();
+  const retrying = fixture();
+  retrying.setFrames(socket => {
+    close(socket, 1006);
+    queueMicrotask(() => backoff.abort());
+  });
+  await retrying.client.watch(() => {}, backoff.signal);
+  equal(retrying.calls.length, 1);
+  equal(retrying.sockets.length, 1);
+});

@@ -204,8 +204,9 @@ export class GameClient {
   }
 }
 
+// Both watch call sites check cancellation immediately before entering this
+// synchronous setup; no user callback or await intervenes.
 function delay(ms: number, signal: AbortSignal): Promise<void> {
-  if (signal.aborted) return Promise.resolve();
   return new Promise(resolve => {
     const finish = () => {
       clearTimeout(timer);
@@ -214,6 +215,5 @@ function delay(ms: number, signal: AbortSignal): Promise<void> {
     };
     const timer = setTimeout(finish, ms);
     signal.addEventListener("abort", finish, { once: true });
-    if (signal.aborted) finish();
   });
 }
