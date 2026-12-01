@@ -58,12 +58,24 @@ class GameSnapshotContractTest {
                     val result = client.gameSnapshot(room)
                     val game = value.getJSONObject("game")
                     val history = value.getJSONObject("history")
+                    assertEquals(value.getString("projectId"), result.projectId, name)
+                    assertEquals(value.getString("roomId"), result.roomId, name)
+                    assertEquals(value.getString("pluginVersion"), result.pluginVersion, name)
+                    val roster = value.getJSONArray("players")
+                    assertEquals(List(roster.length()) { roster.getString(it) }, result.players, name)
+                    val board = game.getJSONArray("board")
+                    assertEquals(List<String?>(board.length()) { if (board.isNull(it)) null else board.getString(it) }, result.board, name)
+                    assertEquals(game.getString("turn"), result.turn, name)
                     assertEquals(value.getInt("revision"), result.revision, name)
                     assertEquals(game.getString("status"), result.status, name)
                     assertEquals(game.getBoolean("draw"), result.draw, name)
                     assertEquals(if (game.isNull("winnerId")) null else game.getString("winnerId"), result.winnerId, name)
                     assertEquals(history.getInt("fromRevision"), result.fromRevision, name)
-                    assertEquals(history.getJSONArray("moves").length(), result.moves.size, name)
+                    val moves = history.getJSONArray("moves")
+                    assertEquals(List(moves.length()) { i ->
+                        val move = moves.getJSONObject(i)
+                        GameMove(move.getInt("revision"), move.getString("playerId"), move.getInt("cell"))
+                    }, result.moves, name)
                 } else {
                     assertFailsWith<IllegalStateException>(name) { client.gameSnapshot(room) }
                 }
@@ -71,5 +83,35 @@ class GameSnapshotContractTest {
         } finally {
             server.stop(0)
         }
+    }
+
+    @Test
+    fun acceptsIntegralLongValuesWithoutTruncatingOverflow() {
+        val user = "dev:guest-0123456789abcdef"
+        val room = "match-123"
+        val cases = JSONArray(Files.readString(Path.of("../../tests/native/game-snapshots.json")))
+        val value = (0 until cases.length()).map { cases.getJSONObject(it) }
+            .first { it.getString("name") == "X victory" }.getJSONObject("value")
+        fun parse(): GameSnapshot = GameSnapshot.parse(
+            value.keys().asSequence().associateWith { value.get(it) }, "dev", room, user
+        )
+        val expected = parse()
+        val history = value.getJSONObject("history")
+        val moves = history.getJSONArray("moves")
+        value.put("revision", value.getLong("revision"))
+        history.put("fromRevision", history.getLong("fromRevision"))
+        for (i in 0 until moves.length()) {
+            val move = moves.getJSONObject(i)
+            move.put("revision", move.getLong("revision"))
+            move.put("cell", move.getLong("cell"))
+        }
+        assertEquals(expected, parse())
+        for (overflow in listOf(Long.MIN_VALUE, Long.MAX_VALUE, 4294967301L)) {
+            value.put("revision", overflow)
+            assertFailsWith<IllegalStateException> { parse() }
+        }
+        value.put("revision", expected.revision.toLong())
+        moves.getJSONObject(0).put("cell", Long.MAX_VALUE)
+        assertFailsWith<IllegalStateException> { parse() }
     }
 }

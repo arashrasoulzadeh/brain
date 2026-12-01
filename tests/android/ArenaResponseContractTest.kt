@@ -86,6 +86,10 @@ class ArenaResponseContractTest {
                         assertEquals(value.getBoolean("created"), parsed.created, name)
                     }
                     is ArenaView -> {
+                        assertEquals(value.getString("projectId"), parsed.projectId, name)
+                        assertEquals(value.getString("roomId"), parsed.roomId, name)
+                        val roster = value.getJSONArray("players")
+                        assertEquals(List(roster.length()) { roster.getString(it) }, parsed.players, name)
                         assertEquals(value.getString("state"), parsed.state, name)
                         assertEquals(if (value.has("created")) value.getBoolean("created") else null, parsed.created, name)
                         assertEquals(if (value.has("lastSequence")) value.getLong("lastSequence") else null, parsed.lastSequence, name)
