@@ -15,7 +15,7 @@ import (
 )
 
 func TestCoverageFunctionDatabaseIntentLifecycle(t *testing.T) {
-	valid := json.RawMessage(`{"operations":[{"operation":"records.list","payload":{"table":"items","limit":1}}],"idempotency_key":"fixture-key"}`)
+	valid := json.RawMessage(`{"operations":[{"operation":"records.insert","payload":{"table":"items","fields":{"name":"fixture"}}}],"idempotency_key":"fixture-key"}`)
 	original := bytes.Clone(valid)
 	allow := func() error { return nil }
 	var intent functionDatabaseIntent
