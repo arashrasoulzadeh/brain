@@ -59,6 +59,22 @@ void main() {
     expect(renewed['userId'], users[0]);
     expect(renewed['token'], isNot(oldToken));
     expect((await client(0).restoreOrCreate())['userId'], users[0]);
+    // Auth interruption must not clear credentials or create a replacement guest.
+    final storedBeforeAuthStop = await Future.wait(files.map((file) => file.readAsString()));
+    await _fixture(['worker-stop', 'auth']);
+    try {
+      await expectLater(client(0).restoreOrCreate(), throwsA(isA<NativeHttpException>()));
+      expect(await Future.wait(files.map((file) => file.readAsString())), storedBeforeAuthStop);
+    } finally {
+      await _fixture(['worker-recover', 'auth']);
+    }
+    for (var i = 0; i < users.length; i++) {
+      final restored = await client(i).restoreOrCreate();
+      expect(restored['userId'], users[i]);
+      expect(restored['token'] == (i == 0 ? renewed['token'] : sessions[i]['token']), isTrue,
+          reason: 'Auth worker recovery must preserve the access token');
+    }
+    expect(await Future.wait(files.map((file) => file.readAsString())), storedBeforeAuthStop);
     await _fixture(['tickets', ...users]);
     final conflict = throwsA(isA<NativeHttpException>().having((e) => e.status, 'status', 409));
     for (var i = 0; i < users.length; i++) {
@@ -92,6 +108,21 @@ void main() {
     expect(successful.every((t) => t.status == 'assigned' && t.matchId == room), isTrue);
     for (var i = 0; i < users.length; i++) {
       expect((await client(i).match('ticket-$i')).matchId, room);
+      expect((await client(i).status('cancelled-$i')).status, 'cancelled');
+    }
+    await _fixture(['worker-stop', 'matchmaking']);
+    try {
+      await expectLater(client(0).status('ticket-0'), throwsA(isA<NativeHttpException>()));
+    } finally {
+      await _fixture(['worker-recover', 'matchmaking']);
+    }
+    for (var i = 0; i < users.length; i++) {
+      final recovered = await client(i).status('ticket-$i');
+      expect(recovered.id, assigned[i].id);
+      expect(recovered.scope, assigned[i].scope);
+      expect(recovered.status, assigned[i].status);
+      expect(recovered.expiresAt, assigned[i].expiresAt);
+      expect(recovered.matchId, room);
       expect((await client(i).status('cancelled-$i')).status, 'cancelled');
     }
     await _fixture(['room', ...users, room]);
@@ -131,6 +162,23 @@ void main() {
         await updates.cancel();
         await expectLater(client(1).watchGame(room).first, throwsA(isA<NativeHttpException>()));
         expect((await client(0).watchGame(room).first).revision, next.revision);
+        await _fixture(['worker-stop', 'games']);
+        try {
+          await expectLater(client(0).gameSnapshot(room), throwsA(isA<NativeHttpException>()));
+          await expectLater(client(order[1]).moveGame(room, cells[1], 1), throwsA(isA<NativeHttpException>()));
+        } finally {
+          await _fixture(['worker-recover', 'games']);
+        }
+        final recovered = await client(0).gameSnapshot(room);
+        expect(recovered.revision, next.revision);
+        expect(recovered.board, next.board);
+        expect(recovered.turn, next.turn);
+        expect(recovered.moves.length, next.moves.length);
+        expect(recovered.moves.last.cell, next.moves.last.cell);
+        final reconnected = await client(0).watchGame(room).first.timeout(const Duration(seconds: 20));
+        expect(reconnected.revision, next.revision);
+        expect(reconnected.board, next.board);
+        await expectLater(client(1).watchGame(room).first, throwsA(isA<NativeHttpException>()));
       }
     }
     final result = await client(1).gameSnapshot(room);

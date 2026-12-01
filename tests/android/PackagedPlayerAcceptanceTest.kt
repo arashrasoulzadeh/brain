@@ -72,6 +72,22 @@ class PackagedPlayerAcceptanceTest {
                 assertEquals(users[0], renewed["userId"])
                 assertNotEquals(oldToken, renewed["token"])
                 assertEquals(users[0], client(0).restoreOrCreate()["userId"])
+                // A stopped Auth worker must not be interpreted as an empty credential store.
+                val storedBeforeAuthStop = files.map { Files.readString(it) }
+                fixture("worker-stop", "auth")
+                try {
+                    assertFailsWith<NativeHttpException> { client(0).restoreOrCreate() }
+                    assertEquals(storedBeforeAuthStop, files.map { Files.readString(it) })
+                } finally {
+                    fixture("worker-recover", "auth")
+                }
+                for (i in users.indices) {
+                    val restored = client(i).restoreOrCreate()
+                    assertEquals(users[i], restored["userId"])
+                    assertTrue(restored["token"] == if (i == 0) renewed["token"] else sessions[i]["token"],
+                        "Auth worker recovery must preserve the access token")
+                }
+                assertEquals(storedBeforeAuthStop, files.map { Files.readString(it) })
                 fixture("tickets", *users.toTypedArray())
                 for (i in users.indices) {
                     val player = client(i)
@@ -117,6 +133,17 @@ class PackagedPlayerAcceptanceTest {
                     assertEquals(room, client(i).match("ticket-$i").matchId)
                     assertEquals("cancelled", client(i).status("cancelled-$i").status)
                 }
+                fixture("worker-stop", "matchmaking")
+                try {
+                    assertFailsWith<NativeHttpException> { client(0).status("ticket-0") }
+                } finally {
+                    fixture("worker-recover", "matchmaking")
+                }
+                for (i in users.indices) {
+                    val recovered = client(i).status("ticket-$i")
+                    assertEquals(assigned[i], recovered)
+                    assertEquals("cancelled", client(i).status("cancelled-$i").status)
+                }
                 fixture("room", *(users + room).toTypedArray())
                 assertTrue(client(0).provisionRoom(room).created)
                 assertEquals(false, client(1).provisionRoom(room).created)
@@ -152,6 +179,16 @@ class PackagedPlayerAcceptanceTest {
                         updates.close()
                         assertFailsWith<NativeHttpException> { client(1).watchGame(room).first() }
                         assertEquals(next, client(0).watchGame(room).first())
+                        fixture("worker-stop", "games")
+                        try {
+                            assertFailsWith<NativeHttpException> { client(0).gameSnapshot(room) }
+                            assertFailsWith<NativeHttpException> { client(order[1]).moveGame(room, cells[1], 1) }
+                        } finally {
+                            fixture("worker-recover", "games")
+                        }
+                        assertEquals(next, client(0).gameSnapshot(room))
+                        assertEquals(next, withTimeout(20_000) { client(0).watchGame(room).first() })
+                        assertFailsWith<NativeHttpException> { client(1).watchGame(room).first() }
                     }
                 }
                 val result = client(1).gameSnapshot(room)
