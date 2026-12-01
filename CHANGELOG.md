@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `6eaa4a58` — 2026-12-01 22:52:07 +0330 — fix(sdk): bound game watch frames by bytes and cover decoding and retry boundaries
+  Files: clients/javascript/src/game.ts,tests/client/game-client.test.ts
+- `2b071118` — 2026-12-01 18:53:24 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `f9d86e5c` — 2026-12-01 22:23:10 +0330 — test(sdk): cover database operations, query isolation and table identifier boundaries
   Files: clients/javascript/src/database.ts,tests/client/database-boundary-coverage.test.ts
 - `be24178c` — 2026-12-01 18:45:37 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: tests/android/DatabaseClientTest.kt,tests/flutter/database_client_test.dart tests/flutter/native_http_boundary_test.dart
 - `d8831382` — 2026-12-01 18:28:32 +0330 — fix(ci): install supported Android SDK packages only
   Files: .github/workflows/android-keystore.yml
-- `d9b20aa3` — 2026-12-01 14:58:17 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `1651c51a` — 2026-12-01 17:51:29 +0330 — test(ios): run production Keychain bridge on simulator
-  Files: .github/workflows/ios-keychain.yml,tests/native/ios-keychain/AppDelegate.swift tests/native/ios-keychain/README.md,tests/native/ios-keychain/keychain_test.dart tests/native/ios-keychain/run.sh,tests/native/ios-keychain/verify-integration.py
