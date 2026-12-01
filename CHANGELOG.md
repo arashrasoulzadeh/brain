@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `b22fde81` — 2026-12-01 16:12:56 +0330 — test(clients): validate move acknowledgements and active watch lifecycle
+  Files: tests/android/GameWatchTest.kt,tests/flutter/game_watch_test.dart
+- `894d5038` — 2026-12-01 12:28:54 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `28fc21bb` — 2026-12-01 15:58:41 +0330 — Merge native watch retry and cancellation regression coverage
   Files: 
 - `4fbd6c2f` — 2026-12-01 15:58:36 +0330 — fix(tests): omit Dart protocol selector for unnegotiated upgrade
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `67bcad35` — 2026-11-30 16:48:12 +0330 — Add native Flutter and Kotlin guest session recovery clients
   Files: clients/android/README.md,clients/android/src/main/kotlin/com/brain/client/GuestAuthClient.kt clients/flutter/lib/guest_auth_client.dart,docs/flutter-quickstart.md tests/android/GuestAuthClientTest.kt,tests/flutter/guest_auth_client_test.dart
-- `3efb9347` — 2026-11-30 13:16:12 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `81996545` — 2026-11-30 16:45:59 +0330 — Fix gofmt on guest recovery regression
-  Files: internal/plugin/legacy_auth_storage_test.go
