@@ -24,9 +24,10 @@ if (!first.done) {
   const line = first.value;
   let request;
   try {
+    if (Buffer.byteLength(line) > 1048576) throw new Error("invalid function invocation");
     request = JSON.parse(line);
     const p = request.params;
-    if (Buffer.byteLength(line) > 1048576 || p.protocol !== 1 || p.projectId !== descriptor.projectId || p.project?.id !== descriptor.projectId || p.project.active !== true || p.pluginId !== "functions" || p.version !== descriptor.version || p.operation !== descriptor.routes[0].operation || p.hostContext?.projectVerified !== true || !p.hostContext.invocationId) throw new Error("invalid function invocation");
+    if (p.protocol !== 1 || p.projectId !== descriptor.projectId || p.project?.id !== descriptor.projectId || p.project.active !== true || p.pluginId !== "functions" || p.version !== descriptor.version || p.operation !== descriptor.routes[0].operation || p.hostContext?.projectVerified !== true || !p.hostContext.invocationId) throw new Error("invalid function invocation");
     const vmStarted = clock();
     const sandbox = vm.createContext(Object.create(null), { codeGeneration: { strings: false, wasm: false } });
     const helpers = new vm.SourceTextModule(helperSource, { context: sandbox });
