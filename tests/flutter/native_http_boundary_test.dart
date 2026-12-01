@@ -32,7 +32,7 @@ void main() {
     final http = NativeHttpTransport(origin, 'dev');
     final transport = http.guestTransport();
     for (final entry in <(String, Object?)>[
-      ('auth.unknown', {}), ('auth.guest', {'extra': 'x'}),
+      ('auth.unknown', <String, Object?>{}), ('auth.guest', {'extra': 'x'}),
       ('auth.resume', {}), ('auth.resume', {'token': 'bad'}),
       ('auth.refresh', {}), ('auth.refresh', {'refreshToken': 'bad'}),
       ('auth.guest', 'not an object'),
