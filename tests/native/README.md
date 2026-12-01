@@ -1,0 +1,15 @@
+# Native packaged acceptance
+
+These opt-in tests exercise the production Kotlin and Flutter SDKs against a real, disposable packaged Brain server. They require a fresh SQLite database, a loopback HTTP endpoint and the existing packaged runtime test operator fixture. Never point them at a shared or production server.
+
+With the isolated packaged server already listening on a loopback port, from the repository root:
+
+```sh
+export BRAIN_NATIVE_TEST_ORIGIN=http://127.0.0.1:18083
+(cd clients/android && gradle test --tests 'com.brain.client.PackagedPlayerAcceptanceTest' --rerun-tasks)
+(cd clients/flutter && flutter pub get && flutter test ../../tests/flutter/packaged_player_acceptance_test.dart)
+```
+
+Use a fresh backend for a repeated run. Each SDK creates its own dedicated test project. The Node fixture performs explicit operator-only setup and revocation; the SDK itself receives only player credentials. Tests check first launch, disk-backed client re-creation, forced refresh, scoped ticket ownership, matching, provisioning, Arena startup, real read-only socket snapshots, stale command rejection, watch permission revocation and terminal game recovery. The tests skip without the explicit environment variable.
+
+The disk storage adapters are intentionally test-only. They exercise serialization and restoration across new client and storage instances, not OS process termination, Android Keystore or iOS Keychain security. Those require real device or emulator acceptance. The ordinary packaged runtime smoke suite independently verifies the HTTP and socket-ticket contracts.

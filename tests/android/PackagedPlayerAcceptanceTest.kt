@@ -1,0 +1,109 @@
+package com.brain.client
+
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import org.json.JSONObject
+import org.junit.jupiter.api.Assumptions.assumeTrue
+import java.net.URI
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption
+import java.util.concurrent.TimeUnit
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNotEquals
+import kotlin.test.assertTrue
+
+/** Opt-in SDK acceptance against an isolated, already running packaged host. */
+class PackagedPlayerAcceptanceTest {
+    // Test-only disk adapter: real apps must use the Android Keystore adapter.
+    private class DiskStorage(private val file: Path) : GuestCredentialStorage {
+        override suspend fun read(): Map<String, Any>? {
+            if (!Files.exists(file)) return null
+            val record = JSONObject(Files.readString(file))
+            return record.keys().asSequence().associateWith { record.get(it) }
+        }
+
+        override suspend fun write(record: Map<String, Any>) {
+            val temporary = Files.createTempFile(file.parent, "guest-", ".tmp")
+            try {
+                Files.writeString(temporary, JSONObject(record).toString())
+                Files.move(temporary, file, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+            } finally {
+                Files.deleteIfExists(temporary)
+            }
+        }
+    }
+
+    private fun fixture(vararg args: String) {
+        val process = ProcessBuilder(listOf("node", "../../tests/native/packaged-fixture.mjs", "native-kotlin-ci") + args)
+            .inheritIO().start()
+        try {
+            check(process.waitFor(120, TimeUnit.SECONDS) && process.exitValue() == 0) { "native test fixture failed" }
+        } finally {
+            if (process.isAlive) process.destroyForcibly()
+        }
+    }
+
+    @Test
+    fun twoGuestsPlayAndRecoverAgainstPackagedHost(): Unit = runBlocking {
+        val origin = System.getenv("BRAIN_NATIVE_TEST_ORIGIN")
+        assumeTrue(origin != null, "requires disposable packaged backend")
+        require(Regex("http://127[.]0[.]0[.]1:[0-9]+").matches(origin!!))
+        fixture("setup")
+        val dir = Files.createTempDirectory("brain-native-acceptance-")
+        try {
+            val files = List(2) { dir.resolve("player-$it.json") }
+            fun client(i: Int, clock: () -> Long = System::currentTimeMillis) =
+                AndroidPlayerClient(AndroidNativeHttpTransport(URI(origin), "native-kotlin-ci"), DiskStorage(files[i]), clock)
+            withTimeout(180_000) {
+                val sessions = files.indices.map { client(it).restoreOrCreate() }
+                val users = sessions.map { it.getValue("userId") as String }
+                assertNotEquals(users[0], users[1])
+                val oldToken = sessions[0]["token"]
+                val saved = DiskStorage(files[0]).read()!!
+                val nearExpiry = (saved.getValue("expiresAt") as Number).toLong() - 1000
+                val renewed = client(0) { nearExpiry }.restoreOrCreate()
+                assertEquals(users[0], renewed["userId"])
+                assertNotEquals(oldToken, renewed["token"])
+                assertEquals(users[0], client(0).restoreOrCreate()["userId"])
+                fixture("tickets", *users.toTypedArray())
+                for (i in users.indices) assertEquals("queued", client(i).queue("ticket-$i", "native-ci").status)
+                assertFailsWith<NativeHttpException> { client(0).status("ticket-1") }
+                val room = client(0).match("ticket-0").matchId ?: error("match not assigned")
+                assertEquals(room, client(1).status("ticket-1").matchId)
+                fixture("room", *(users + room).toTypedArray())
+                assertTrue(client(0).provisionRoom(room).created)
+                assertEquals(false, client(1).provisionRoom(room).created)
+                assertEquals(true, client(0).startArena(room).created)
+                assertEquals(false, client(1).startArena(room).created)
+                val initial = client(0).startGame(room)
+                assertEquals(0, initial.revision)
+                assertEquals(0, client(1).watchGame(room).first().revision)
+                val order = initial.players.map { users.indexOf(it) }
+                assertTrue(order.all { it >= 0 })
+                val cells = listOf(0, 3, 1, 4, 2)
+                for ((revision, cell) in cells.withIndex()) {
+                    val actor = order[revision % 2]
+                    val next = client(actor).moveGame(room, cell, revision)
+                    assertEquals(revision + 1, next.revision)
+                    if (revision == 0) {
+                        assertEquals(next, client(1).watchGame(room).first())
+                        assertFailsWith<NativeHttpException> { client(actor).moveGame(room, cell, revision) }
+                        fixture("revoke-watch")
+                        assertFailsWith<NativeHttpException> { client(1).watchGame(room).first() }
+                    }
+                }
+                val result = client(1).gameSnapshot(room)
+                assertEquals("finished", result.status)
+                assertEquals(initial.players[0], result.winnerId)
+                assertEquals(5, result.moves.size)
+                assertEquals("finished", client(0).arenaSnapshot(room).state)
+            }
+        } finally {
+            dir.toFile().deleteRecursively()
+        }
+    }
+}
