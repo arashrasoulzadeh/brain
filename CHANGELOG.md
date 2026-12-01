@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `224f06a5` — 2026-12-02 01:30:57 +0330 — test(plugins): cover dashboard authorization and function scheduling rejection paths
+  Files: tests/coverage/dashboard-scheduling-edges.test.ts
+- `4d413c26` — 2026-12-02 01:30:01 +0330 — test(plugins): cover arena, matched game, room, compiler and table admission edges
+  Files: tests/arena/arena-routes.test.ts,tests/coverage/remaining-plugin-edges.test.ts tests/games/matched-tic-tac-toe.test.ts,tests/rooms/matched-room.test.ts
+- `a2b5796a` — 2026-12-01 21:58:37 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `76cd8a26` — 2026-12-02 01:28:25 +0330 — test(database): verify operator function transaction commit and retry against PostgreSQL
   Files: tests/plugin/database_published_function_postgres_test.go
 - `fe8e84f2` — 2026-12-01 21:56:59 +0000 — docs: update changelog [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `96a48061` — 2026-12-01 19:14:58 +0330 — test(flutter): verify exact WebSocket upgrade destination boundary
   Files: clients/flutter/lib/game_watch.dart,clients/flutter/lib/native_http_transport.dart clients/flutter/lib/src/watch_http_client.dart,tests/flutter/watch_http_client_test.dart
-- `a37024d9` — 2026-12-01 15:42:49 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `d0f9ad0e` — 2026-12-01 19:12:33 +0330 — test(clients): exercise committed move history in watch deduplication
-  Files: tests/android/GameWatchTest.kt,tests/flutter/game_watch_test.dart
-- `6d5cb177` — 2026-12-01 15:08:36 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
