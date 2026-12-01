@@ -1,6 +1,8 @@
 package com.brain.client
 
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType
 import okhttp3.MediaType.Companion.toMediaType
@@ -138,7 +140,17 @@ class AndroidNativeHttpTransport(origin: URI, val projectId: String) : AndroidTr
     }
 
     private suspend fun post(path: String, payload: Map<String, Any>, token: String?): Map<String, Any> =
-        withContext(Dispatchers.IO) {
+        withContext(Dispatchers.IO, HttpPost(path, payload, token)::execute)
+
+    // The blocking transport has no suspension points of its own. Dispatch it using
+    // a suspend function reference rather than a synthetic coroutine state machine.
+    private inner class HttpPost(
+        private val path: String,
+        private val payload: Map<String, Any>,
+        private val token: String?,
+    ) {
+        suspend fun execute(scope: CoroutineScope): Map<String, Any> {
+            scope.ensureActive()
             val encoded = JSONObject(payload).toString().toRequestBody("application/json".toMediaType())
             // One-shot also suppresses protocol-level follow-up replay of POST bodies.
             val body = object : RequestBody() {
@@ -153,7 +165,7 @@ class AndroidNativeHttpTransport(origin: URI, val projectId: String) : AndroidTr
                     if (token != null) header("Authorization", "Bearer $token")
                     if (path == "/ws") header("Origin", base.substringBeforeLast("/"))
                 }.build()
-            client.newCall(request).execute().use { response ->
+            return client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) throw NativeHttpException(response.code)
                 // A response returned by OkHttp's synchronous Call.execute always has a body.
                 val source = response.body!!.source()
@@ -173,6 +185,7 @@ class AndroidNativeHttpTransport(origin: URI, val projectId: String) : AndroidTr
                 }
             }
         }
+    }
 }
 
 internal fun requireIdentifier(value: String) {

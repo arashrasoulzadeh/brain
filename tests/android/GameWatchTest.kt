@@ -481,6 +481,25 @@ class GameWatchTest {
     }
 
     @Test
+    fun admissionHttpRetryStatusBoundaries(): Unit = runBlocking {
+        // Only HTTP 429 and 500..599 may retry, including both ends of the range.
+        for ((status, retries) in listOf(428 to false, 429 to true, 430 to false,
+            499 to false, 500 to true, 599 to true, 600 to false)) {
+            var attempts = 0
+            val failure = assertFailsWith<NativeHttpException> {
+                withTimeout(5_000) {
+                    watchGameSnapshots("dev", room) {
+                        if (++attempts == 1) throw NativeHttpException(status)
+                        throw NativeHttpException(403)
+                    }.toList()
+                }
+            }
+            assertEquals(if (retries) 403 else status, failure.status)
+            assertEquals(if (retries) 2 else 1, attempts)
+        }
+    }
+
+    @Test
     fun admissionIoFailuresRetryButTlsAndProtocolFailuresDoNot(): Unit = runBlocking {
         val terminal = NativeHttpException(403)
         var attempts = 0
