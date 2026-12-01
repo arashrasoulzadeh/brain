@@ -3,6 +3,14 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `f6895e96` — 2026-12-01 12:10:24 +0330 — Merge native Tic-Tac-Toe commands and revision recovery
+  Files: 
+- `43a10a64` — 2026-12-01 12:10:17 +0330 — fix(tests): ensure coroutine native tests have JUnit void signatures
+  Files: tests/android/NativeHttpTransportTest.kt
+- `97117c45` — 2026-11-30 22:10:21 +0330 — feat(clients): add native Tic-Tac-Toe commands and revision recovery
+  Files: clients/android/README.md,clients/android/src/main/kotlin/com/brain/client/GameSnapshot.kt clients/android/src/main/kotlin/com/brain/client/NativeHttpTransport.kt,clients/android/src/main/kotlin/com/brain/client/PlayerClient.kt clients/flutter/lib/game_snapshot.dart,clients/flutter/lib/native_http_transport.dart docs/flutter-quickstart.md,tests/android/NativeHttpTransportTest.kt tests/flutter/native_http_transport_test.dart
+- `121e30e0` — 2026-11-30 18:38:36 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `42df6084` — 2026-11-30 22:08:24 +0330 — Merge native matched-room and Arena recovery
   Files: 
 - `394f2ccb` — 2026-11-30 22:08:05 +0330 — fix(tests): encode complete native arena HTTP fixture
@@ -94,12 +102,4 @@ Automatically generated from commits on main.
 - `48e75e84` — 2026-11-30 02:22:11 +0330 — feat(arena): expose authorized player snapshots and sequence recovery
   Files: docs/http-api.md,docs/plugin-guides/arena.md internal/plugin/legacy_arena_storage.go,internal/plugin/legacy_matched_arena_storage.go internal/plugin/legacy_storage_adapter.go,internal/plugin/legacy_table_admin.go internal/plugin/user_session.go,plugins/arena/index.ts plugins/arena/plugin.yaml,plugins/arena/state-machine.ts plugins/sdk-typescript/src/manifest-operations.generated.d.ts,tests/arena/arena-routes.test.ts tests/plugin/matchmaking_pair_test.go,todo.md
 - `e697a64a` — 2026-11-29 22:49:19 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `9cc0fc99` — 2026-11-30 02:19:07 +0330 — feat(arena): start matched rooms with authorized durable rosters
-  Files: docs/http-api.md,docs/plugin-guides/arena.md internal/plugin/legacy_arena_storage.go,internal/plugin/legacy_matched_arena_storage.go internal/plugin/legacy_matchmaking_authorization.go,internal/plugin/legacy_storage_adapter.go internal/plugin/legacy_table_admin.go,internal/plugin/registry_workers.go internal/plugin/user_session.go,plugins/arena/index.ts plugins/arena/plugin.yaml,plugins/arena/state-machine.ts plugins/sdk-typescript/src/manifest-operations.generated.d.ts,tests/arena/arena-routes.test.ts tests/plugin/matchmaking_pair_test.go,todo.md
-- `5e243a69` — 2026-11-29 22:36:31 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `c1fe2cc1` — 2026-11-30 02:06:20 +0330 — feat(rooms): provision matched player memberships atomically
-  Files: docs/http-api.md,docs/plugin-guides/matchmaking.md docs/plugin-guides/rooms.md,internal/plugin/invocation_context.go internal/plugin/legacy_matched_room_storage.go,internal/plugin/legacy_storage_adapter.go internal/plugin/legacy_table_admin.go,internal/plugin/registry_workers.go internal/plugin/user_session.go,plugins/rooms/index.ts plugins/rooms/plugin.yaml,plugins/rooms/routes.ts plugins/sdk-typescript/src/manifest-operations.generated.d.ts,tests/plugin/matchmaking_pair_test.go tests/rooms/matched-room.test.ts,todo.md
-- `82296946` — 2026-11-29 22:31:56 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
