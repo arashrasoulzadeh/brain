@@ -305,3 +305,109 @@ const publicCall = await fetch(base + "/ci-project/functions/" + functionName, {
 });
 assert.ok(publicCall.ok, await publicCall.clone().text());
 assert.deepEqual((await publicCall.json()).result,{echo:"NEURON",project:"ci-project",allowed:true});
+
+// Packaged player acceptance: install the policy provider only after the legacy
+// fixture above finishes, so all following player routes use explicit rules.
+const policy = manifests.find(m => m.ID === "access-management");
+assert.ok(policy, "missing access-management");
+const policyIdentity = {plugin_id:policy.ID, version:policy.Version};
+await action("plugin.configure",{plugin_id:"matchmaking",values:{matchSize:2,ticketTtlSeconds:3600}});
+await action("plugin.install",policyIdentity);
+await action("plugin.readiness",{...policyIdentity,ready:true});
+for (const capability of policy.Capabilities ?? []) await action("plugin.grant",{...policyIdentity,capability});
+await action("plugin.enable",policyIdentity);
+async function playerRule(id, principal, plugin, operation, capability, resource) {
+  const manifest = manifests.find(m => m.ID === plugin);
+  assert.ok(manifest, "missing policy target");
+  return invoke("access-management","access.rules.create",{id,fields:{
+    principal,plugin,version:manifest.Version,operation,capability,resource,allowed:true,
+  }});
+}
+for (const operation of ["auth.guest","auth.resume","auth.refresh"]) {
+  await playerRule(operation.replaceAll(".","-"),"public","auth",operation,operation,"");
+}
+await playerRule("native-auth-identity","host","auth","auth.identity","auth.session","");
+
+async function nativePost(path, payload, bearer) {
+  return fetch(base + "/ci-project" + path, {method:"POST",
+    headers:{"content-type":"application/json",...(bearer ? {authorization:"Bearer "+bearer}:{}),
+      ...(path === "/ws" ? {origin:new URL(base).origin}:{})},
+    body:JSON.stringify(payload),redirect:"error",signal:AbortSignal.timeout(20000)});
+}
+async function nativeJSON(path,payload,bearer) {
+  const response = await nativePost(path,payload,bearer);
+  assert.ok(response.ok,path+" HTTP "+response.status);
+  return response.json();
+}
+const nativeGuests = [await nativeJSON("/auth/guest",{}),await nativeJSON("/auth/guest",{})];
+assert.notEqual(nativeGuests[0].userId,nativeGuests[1].userId);
+const nativeRenewed = await nativeJSON("/auth/refresh",{refreshToken:nativeGuests[0].refreshToken});
+assert.equal(nativeRenewed.userId,nativeGuests[0].userId);
+assert.notEqual(nativeRenewed.token,nativeGuests[0].token);
+assert.ok(!(await nativePost("/auth/resume",{token:nativeGuests[0].token})).ok);
+nativeGuests[0].token = nativeRenewed.token;
+const nativeUsers = nativeGuests.map(g=>g.userId);
+const nativeIDs = ["native-ci-ticket-a","native-ci-ticket-b"];
+for (let i=0;i<2;i++) {
+  const guest = nativeGuests[i];
+  assert.deepEqual(await nativeJSON("/auth/resume",{token:guest.token}),{userId:guest.userId});
+  for (const op of ["queue","status","cancel","match"]) {
+    const operation = "matchmaking.player."+op;
+    await playerRule("native-"+i+"-"+op,"user:"+guest.userId,"matchmaking",operation,operation,nativeIDs[i]);
+  }
+  assert.equal((await nativeJSON("/matchmaking/player/queue",{id:nativeIDs[i],scope:"native-ci"},guest.token)).status,"queued");
+}
+assert.ok(!(await nativePost("/matchmaking/player/status",{id:nativeIDs[1]},nativeGuests[0].token)).ok);
+assert.ok(!(await nativePost("/matchmaking/player/queue",{id:nativeIDs[0],scope:"native-ci"},nativeGuests[0].token)).ok);
+const assignment = await nativeJSON("/matchmaking/player/match",{id:nativeIDs[0]},nativeGuests[0].token);
+assert.equal(assignment.status,"assigned");
+assert.match(assignment.matchId,/^match-[a-zA-Z0-9_-]+$/);
+const nativeRoom = assignment.matchId;
+assert.equal((await nativeJSON("/matchmaking/player/status",{id:nativeIDs[1]},nativeGuests[1].token)).matchId,nativeRoom);
+let watchRule;
+for (let i=0;i<2;i++) {
+  const principal = "user:"+nativeUsers[i];
+  await playerRule("native-"+i+"-room",principal,"rooms","rooms.player.provision","rooms.player.provision",nativeRoom);
+  await playerRule("native-"+i+"-arena",principal,"arena","arena.player.start","arena.player.start",nativeRoom);
+  await playerRule("native-"+i+"-snapshot",principal,"arena","arena.player.snapshot","arena.snapshot",nativeRoom);
+  for (const op of ["start","move","snapshot","connect","watch"]) {
+    const rule = await playerRule("native-"+i+"-game-"+op,principal,"games","games.player."+op,"games.play",nativeRoom);
+    if (i===1 && op==="watch") watchRule=rule;
+  }
+}
+assert.deepEqual(await nativeJSON("/rooms/player/provision",{id:nativeRoom},nativeGuests[0].token),{roomId:nativeRoom,memberCount:2,created:true});
+assert.deepEqual(await nativeJSON("/rooms/player/provision",{id:nativeRoom},nativeGuests[1].token),{roomId:nativeRoom,memberCount:2,created:false});
+const arenaPath="/arena/"+nativeRoom;
+assert.equal((await nativeJSON(arenaPath+"/start",{},nativeGuests[0].token)).created,true);
+assert.equal((await nativeJSON(arenaPath+"/start",{},nativeGuests[1].token)).created,false);
+const gamePath="/games/tic-tac-toe/"+nativeRoom;
+let nativeGame = await nativeJSON(gamePath+"/start",{},nativeGuests[0].token);
+assert.equal(nativeGame.revision,0);
+assert.deepEqual([...nativeGame.players].sort(),[...nativeUsers].sort());
+const watchTicket = await nativeJSON("/ws",{path:gamePath+"/watch"},nativeGuests[1].token);
+assert.equal(watchTicket.protocol,"brain.v1");
+assert.match(watchTicket.ticket,/^[A-Za-z0-9_-]{43}$/);
+const cells = [0,3,1,4,2];
+for (let revision=0;revision<cells.length;revision++) {
+  const actor = nativeGuests.find(g=>g.userId===nativeGame.turn);
+  assert.ok(actor,"unknown player turn");
+  nativeGame = await nativeJSON(gamePath+"/move",{cell:cells[revision],expectedRevision:revision},actor.token);
+  assert.equal(nativeGame.revision,revision+1);
+  assert.equal(nativeGame.history.moves.length,revision+1);
+  assert.equal(nativeGame.history.moves[revision].cell,cells[revision]);
+  if (revision===0) {
+    assert.ok(!(await nativePost(gamePath+"/move",{cell:cells[revision],expectedRevision:revision},actor.token)).ok);
+    const recovered = await nativeJSON(gamePath+"/snapshot",{},nativeGuests[1].token);
+    assert.deepEqual(recovered,nativeGame);
+    assert.ok(watchRule?.revision,"missing watch rule revision");
+    await invoke("access-management","access.rules.revoke",{id:"native-1-game-watch",revision:watchRule.revision});
+    assert.ok(!(await nativePost("/ws",{path:gamePath+"/watch"},nativeGuests[1].token)).ok);
+  }
+}
+assert.equal(nativeGame.game.status,"finished");
+assert.equal(nativeGame.game.winnerId,nativeGame.players[0]);
+assert.deepEqual(await nativeJSON(gamePath+"/snapshot",{},nativeGuests[1].token),nativeGame);
+const nativeArena = await nativeJSON(arenaPath+"/snapshot",{},nativeGuests[0].token);
+assert.equal(nativeArena.state,"finished");
+assert.deepEqual(nativeArena.result.winnerIds,[nativeGame.players[0]]);
+console.log("Packaged two-player HTTP and socket-ticket acceptance passed");
