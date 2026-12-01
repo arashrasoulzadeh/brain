@@ -3,6 +3,14 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `56dbdabd` — 2026-12-01 13:09:41 +0330 — Merge native packaged acceptance and socket verification fixes
+  Files: 
+- `3893c422` — 2026-12-01 13:09:36 +0330 — fix(tests): preserve exact watch destination across Dart and CI relay
+  Files: clients/flutter/lib/game_watch.dart,scripts/admin-ci-backend-relay.mjs
+- `9cc908ca` — 2026-12-01 12:53:21 +0330 — test(clients): add opt-in native two-player packaged acceptance
+  Files: tests/android/PackagedPlayerAcceptanceTest.kt,tests/flutter/packaged_player_acceptance_test.dart tests/native/README.md,tests/native/packaged-fixture.mjs
+- `96c2fb0e` — 2026-12-01 09:21:56 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `b49e4862` — 2026-12-01 12:51:43 +0330 — Merge packaged player acceptance and native watch repairs
   Files: 
 - `a51eeb26` — 2026-12-01 12:51:18 +0330 — fix(clients): restore Flutter watch entrypoint and use nested game turn
@@ -95,11 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `bd7b8c8c` — 2026-11-30 12:43:52 +0330 — feat(games): persist authenticated move replay history with board state
   Files: docs/http-api.md,docs/plugin-guides/games.md internal/plugin/legacy_matched_game_storage.go,tests/plugin/matched_game_test.go
-- `6d2c1a09` — 2026-11-30 09:11:14 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `621b5ed2` — 2026-11-30 12:41:04 +0330 — test(observations): preserve valid queue identity in rollback fixture
-  Files: internal/plugin/observation_failure_matrix_test.go
-- `52b6a2c0` — 2026-11-30 09:10:56 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `d943f8b9` — 2026-11-30 12:40:44 +0330 — feat(analytics): capture durable game completion observations
-  Files: docs/plugin-guides/analytics.md,docs/plugin-guides/games.md internal/plugin/legacy_storage_adapter.go,plugins/analytics/index.ts plugins/analytics/plugin.yaml,tests/analytics/coverage-edges.test.ts tests/plugin/matched_game_test.go
