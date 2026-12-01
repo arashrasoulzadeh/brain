@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `07cb3ac9` — 2026-12-02 01:22:05 +0330 — test(sdk): close remaining game watch transport and cancellation coverage
+  Files: clients/javascript/src/game.ts,tests/client/game-client.test.ts
+- `e16061f7` — 2026-12-01 19:22:21 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `6eaa4a58` — 2026-12-01 22:52:07 +0330 — fix(sdk): bound game watch frames by bytes and cover decoding and retry boundaries
   Files: clients/javascript/src/game.ts,tests/client/game-client.test.ts
 - `2b071118` — 2026-12-01 18:53:24 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: 
 - `1692ca89` — 2026-12-01 18:30:59 +0330 — fix(android): reject published database responses for other tables
   Files: clients/android/src/main/kotlin/com/brain/client/DatabaseClient.kt
-- `d87ddd65` — 2026-12-01 18:30:56 +0330 — test(clients): cover query option serialization and reject mismatched table responses
-  Files: tests/android/DatabaseClientTest.kt,tests/flutter/database_client_test.dart tests/flutter/native_http_boundary_test.dart
-- `d8831382` — 2026-12-01 18:28:32 +0330 — fix(ci): install supported Android SDK packages only
-  Files: .github/workflows/android-keystore.yml
