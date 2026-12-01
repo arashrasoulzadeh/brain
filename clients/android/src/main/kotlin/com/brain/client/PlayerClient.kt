@@ -1,6 +1,7 @@
 package com.brain.client
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -55,6 +56,14 @@ class AndroidPlayerClient(
         require(cell in 0..8 && expectedRevision in 0..9) { "invalid game move" }
         return authenticated {
             transport.game(roomId, "move", mapOf("cell" to cell, "expectedRevision" to expectedRevision), it)
+        }
+    }
+
+    /** Collect in the app lifecycle; cancelling collection closes the socket. */
+    fun watchGame(roomId: String): Flow<GameSnapshot> {
+        requireMatchId(roomId)
+        return watchGameSnapshots(transport.projectId, roomId) {
+            authenticated { transport.watchTicket(roomId, it) }
         }
     }
 

@@ -63,3 +63,7 @@ After a matchmaking ticket is assigned, persist its match ID and call `await pla
 ### Native Tic-Tac-Toe commands
 
 Use `await player.startGame(matchId)` after Arena startup, `await player.moveGame(matchId, cell, expectedRevision)` to submit a move, and `await player.gameSnapshot(matchId)` after process restart or an ambiguous command result. The host owns the board, revision, turn, terminal result and history. Treat fromRevision as the earliest recorded command revision; do not reconstruct missing legacy moves. Persist the match ID and obtain the latest snapshot before the next move. HTTP errors are surfaced without automatically replaying a mutation. Realtime watch reconnection remains separate.
+
+### Native realtime game recovery
+
+Listen to `player.watchGame(matchId)` and cancel the subscription on screen disposal or app suspension. The read-only stream acquires a fresh one-use ticket for each connection, uses the `brain.v1` subprotocol, suppresses duplicate revisions and rejects regressions, changed same-revision snapshots and changed version/roster. Transient disconnects have five consecutive reconnect attempts; authorization and protocol errors terminate the stream. Submit moves through `moveGame`, never through the watch socket. Recreate the stream with the saved match ID after restart. Real device and packaged backend verification remain required.

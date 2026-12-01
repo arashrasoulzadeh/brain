@@ -1,0 +1,119 @@
+package com.brain.client
+
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
+import okhttp3.Response
+import okhttp3.WebSocket
+import okhttp3.WebSocketListener
+import okhttp3.mockwebserver.Dispatcher
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.RecordedRequest
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.URI
+import java.util.concurrent.atomic.AtomicInteger
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+class GameWatchTest {
+    private val user = "dev:guest-0123456789abcdef"
+    private val peer = "dev:guest-fedcba9876543210"
+    private val token = "a".repeat(64)
+    private val room = "match-123"
+
+    private fun snapshot(revision: Int): String {
+        val history = JSONArray()
+        val cells = listOf(0, 3, 1, 4, 2)
+        val board = MutableList<Any>(9) { JSONObject.NULL }
+        repeat(revision) { index ->
+            val actor = if (index % 2 == 0) user else peer
+            board[cells[index]] = if (index % 2 == 0) "X" else "O"
+            history.put(JSONObject().put("revision", index).put("playerId", actor).put("cell", cells[index]))
+        }
+        return JSONObject().put("projectId", "dev").put("roomId", room).put("pluginVersion", "1.0.0")
+            .put("players", JSONArray(listOf(user, peer))).put("revision", revision)
+            .put("game", JSONObject().put("board", JSONArray(board)).put("turn", if (revision % 2 == 0) user else peer)
+                .put("status", if (revision == 5) "finished" else "active")
+                .put("winnerId", if (revision == 5) user else JSONObject.NULL).put("draw", false))
+            .put("history", JSONObject().put("fromRevision", 0).put("moves", history)).toString()
+    }
+
+    private fun storage(): GuestCredentialStorage = object : GuestCredentialStorage {
+        override suspend fun read(): Map<String, Any> = mapOf("userId" to user,
+            "username" to user.substringAfter(':'), "guest" to true, "token" to token,
+            "refreshToken" to "b".repeat(64), "expiresAt" to 2_000_000L, "refreshExpiresAt" to 9_000_000L)
+        override suspend fun write(record: Map<String, Any>) { error("unexpected credential write") }
+    }
+
+    @Test
+    fun reconnectsWithFreshTicketAndDeduplicatesRevision(): Unit = runBlocking {
+        val tickets = AtomicInteger()
+        val sockets = AtomicInteger()
+        MockWebServer().use { server ->
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    return when {
+                        request.path == "/dev/auth/resume" ->
+                            MockResponse().setBody(JSONObject().put("userId", user).toString())
+                        request.method == "POST" && request.path == "/dev/ws" -> {
+                            val count = tickets.incrementAndGet()
+                            val payload = JSONObject(request.body.readUtf8())
+                            if (request.getHeader("Authorization") != "Bearer $token" ||
+                                payload.optString("path") != "/games/tic-tac-toe/$room/watch") return MockResponse().setResponseCode(403)
+                            MockResponse().setBody(JSONObject().put("protocol", "brain.v1")
+                                .put("ticket", if (count == 1) "c".repeat(43) else "d".repeat(43)).toString())
+                        }
+                        request.method == "GET" && request.path == "/dev/ws" -> {
+                            val count = sockets.incrementAndGet()
+                            val expected = if (count == 1) "c".repeat(43) else "d".repeat(43)
+                            if (request.getHeader("Authorization") != null ||
+                                request.getHeader("Sec-WebSocket-Protocol") != "brain.v1, ticket.$expected") return MockResponse().setResponseCode(403)
+                            MockResponse().setHeader("Sec-WebSocket-Protocol", "brain.v1")
+                                .withWebSocketUpgrade(object : WebSocketListener() {
+                                    override fun onOpen(webSocket: WebSocket, response: Response) {
+                                        webSocket.send(snapshot(0))
+                                        if (count == 1) webSocket.close(1012, null)
+                                        else webSocket.send(snapshot(5))
+                                    }
+                                })
+                        }
+                        else -> MockResponse().setResponseCode(404)
+                    }
+                }
+            }
+            server.start()
+            val player = AndroidPlayerClient(AndroidNativeHttpTransport(URI(server.url("/").toString()), "dev"), storage()) { 1_000_000L }
+            val snapshots = withTimeout(10_000) { player.watchGame(room).toList() }
+            assertEquals(listOf(0, 5), snapshots.map { it.revision })
+            assertEquals(user, snapshots.last().winnerId)
+            assertEquals(2, tickets.get())
+            assertEquals(2, sockets.get())
+        }
+    }
+
+    @Test
+    fun policyDenialIsTerminal(): Unit = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody(JSONObject().put("userId", user).toString()))
+            server.enqueue(MockResponse().setBody(JSONObject().put("protocol", "brain.v1").put("ticket", "c".repeat(43)).toString()))
+            server.enqueue(MockResponse().setHeader("Sec-WebSocket-Protocol", "brain.v1")
+                .withWebSocketUpgrade(object : WebSocketListener() {
+                    override fun onOpen(webSocket: WebSocket, response: Response) {
+                        webSocket.close(1008, "private policy reason")
+                    }
+                }))
+            server.start()
+            val player = AndroidPlayerClient(AndroidNativeHttpTransport(URI(server.url("/").toString()), "dev"), storage()) { 1_000_000L }
+            val failure = assertFailsWith<IllegalStateException> {
+                withTimeout(5_000) { player.watchGame(room).toList() }
+            }
+            assertEquals("game watch closed: 1008", failure.message)
+            assertEquals(3, server.requestCount)
+        }
+    }
+}
