@@ -137,10 +137,11 @@ jobs:
           command -v google-chrome
           # The browser compiler resolves sources relative to the Flutter package.
           # Keep the canonical fixture under the repository's top-level tests.
-          browser_tests="$(mktemp -d "$PWD/browser-test.XXXXXX")"
+          mkdir -p test
+          browser_tests="$(mktemp -d "$PWD/test/browser-test.XXXXXX")"
           trap 'rm -rf "$browser_tests"' EXIT
           cp ../../tests/flutter-web/native_storage_policy_test.dart "$browser_tests/"
-          flutter test --platform chrome "${browser_tests#"$PWD/"}"
+          flutter test --platform chrome "${browser_tests#"$PWD/"}/native_storage_policy_test.dart"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
