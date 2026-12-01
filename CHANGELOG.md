@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `96a48061` — 2026-12-01 19:14:58 +0330 — test(flutter): verify exact WebSocket upgrade destination boundary
+  Files: clients/flutter/lib/game_watch.dart,clients/flutter/lib/native_http_transport.dart clients/flutter/lib/src/watch_http_client.dart,tests/flutter/watch_http_client_test.dart
+- `a37024d9` — 2026-12-01 15:42:49 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `d0f9ad0e` — 2026-12-01 19:12:33 +0330 — test(clients): exercise committed move history in watch deduplication
   Files: tests/android/GameWatchTest.kt,tests/flutter/game_watch_test.dart
 - `6d5cb177` — 2026-12-01 15:08:36 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: tests/android/GameSnapshotContractTest.kt,tests/flutter/game_snapshot_contract_test.dart tests/native/game-snapshots.json
 - `9b99ea15` — 2026-12-01 09:59:13 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
-- `4c47edf5` — 2026-12-01 13:28:24 +0330 — Merge native watch rejection and redirect regression coverage
-  Files: 
-- `62effdd3` — 2026-12-01 13:28:17 +0330 — fix(tests): use Dart-supported transient websocket close code
-  Files: tests/flutter/game_watch_test.dart
