@@ -139,3 +139,127 @@ test("expired recovery preserves the credential on rejection and ambiguous failu
   }, async () => assert.fail("must not send expired credential"));
   await assert.rejects(expired.restoreOrCreate(), /guest recovery expired/);
 });
+
+function credentialFixture(saved: string | null, response: unknown) {
+  const calls: { action: string; body: unknown }[] = [];
+  const writes: string[] = [];
+  const storage: GuestCredentialStorage = {
+    async read() { return saved; },
+    async write(_, credential) { writes.push(credential); },
+  };
+  const client = new GuestAuthClient("https://brain.example", "dev", storage, async (input, init) => {
+    calls.push({ action: String(input).split("/").at(-1)!, body: JSON.parse(String(init?.body)) });
+    return Response.json(response);
+  });
+  return { client, calls, writes };
+}
+
+test("guest authentication resumes near-expiry access when recovery has expired, but rejects identity changes", async () => {
+  const now = Date.now();
+  const record = { token, username, userId, guest: true, refreshToken: "b".repeat(64),
+    expiresAt: now + 20_000, refreshExpiresAt: now - 60_000 };
+  const resumed = credentialFixture(JSON.stringify(record), { userId });
+  assert.deepEqual(await resumed.client.restoreOrCreate(), { token, username, userId, guest: true });
+  assert.deepEqual(resumed.calls, [{ action: "resume", body: { token } }]);
+  assert.deepEqual(resumed.writes, []);
+  const changed = credentialFixture(JSON.stringify({ ...record, expiresAt: now + 120_000 }),
+    { userId: "dev:guest-fedcba9876543210" });
+  await assert.rejects(changed.client.restoreOrCreate(), /guest identity changed/);
+  assert.deepEqual(changed.calls, [{ action: "resume", body: { token } }]);
+  assert.deepEqual(changed.writes, []);
+});
+
+test("guest authentication rejects malformed stored credentials before network access", async () => {
+  const record = { token, username, userId, guest: true, refreshToken: "b".repeat(64),
+    expiresAt: Date.now() + 60_000, refreshExpiresAt: Date.now() + 120_000 };
+  const malformed = [
+    null, 0, "not a credential", [], {},
+    { ...record, token: 123 },
+    { ...record, token: "short" },
+    { ...record, refreshToken: null },
+    { ...record, refreshToken: token },
+    { ...record, guest: false },
+    ...["123", 0.5, 0, -1, Number.MAX_SAFE_INTEGER + 1].map(expiresAt => ({ ...record, expiresAt })),
+    ...["123", 0.5, 0, -1, Number.MAX_SAFE_INTEGER + 1].map(refreshExpiresAt => ({ ...record, refreshExpiresAt })),
+  ];
+  for (const value of malformed) {
+    const f = credentialFixture(JSON.stringify(value), null);
+    await assert.rejects(f.client.restoreOrCreate(), /invalid saved guest credential/);
+    assert.deepEqual(f.calls, []);
+    assert.deepEqual(f.writes, []);
+  }
+  const mismatch = credentialFixture(JSON.stringify({ ...record, username: "guest-fedcba9876543210" }), null);
+  await assert.rejects(mismatch.client.restoreOrCreate(), /invalid guest username/);
+  assert.deepEqual(mismatch.calls, []);
+  assert.deepEqual(mismatch.writes, []);
+});
+
+test("guest authentication rejects malformed creation responses and incomplete recovery credentials", async () => {
+  const now = Date.now();
+  const legacy = { token, username, userId, guest: true };
+  for (const raw of [null, 1, [], "bad", { ...legacy, guest: false }, { ...legacy, token: "short" }]) {
+    const f = credentialFixture(null, raw);
+    await assert.rejects(f.client.restoreOrCreate(), /invalid guest response/);
+    assert.deepEqual(f.writes, []);
+  }
+  const mismatch = credentialFixture(null, { ...legacy, username: "different" });
+  await assert.rejects(mismatch.client.restoreOrCreate(), /invalid guest username/);
+  assert.deepEqual(mismatch.writes, []);
+  for (const patch of [{ refreshToken: "b".repeat(64) }, { expiresAt: now + 60_000 }, { refreshExpiresAt: now + 120_000 }]) {
+    const f = credentialFixture(null, { ...legacy, ...patch });
+    await assert.rejects(f.client.restoreOrCreate(), /invalid saved guest credential/);
+    assert.deepEqual(f.writes, []);
+  }
+  for (const expiry of [
+    { expiresAt: now - 1, refreshExpiresAt: now + 120_000 },
+    { expiresAt: now + 120_000, refreshExpiresAt: now + 60_000 },
+    { expiresAt: now + 60_000, refreshExpiresAt: now + 60_000 },
+  ]) {
+    const f = credentialFixture(null, { ...legacy, refreshToken: "b".repeat(64), ...expiry });
+    await assert.rejects(f.client.restoreOrCreate(), /invalid guest credential expiry/);
+    assert.deepEqual(f.writes, []);
+  }
+  const missingIdentity = credentialFixture(null, { ...legacy, userId: 123 });
+  await assert.rejects(missingIdentity.client.restoreOrCreate(), /invalid guest project identity/);
+  assert.deepEqual(missingIdentity.writes, []);
+});
+
+test("guest authentication refuses rotated recovery secrets, stale renewals and changed expiry", async () => {
+  const now = Date.now();
+  const record = { token, username, userId, guest: true, refreshToken: "b".repeat(64),
+    expiresAt: now - 60_000, refreshExpiresAt: now + 120_000 };
+  const next = { token: "c".repeat(64), username, userId, guest: true,
+    expiresAt: now + 60_000, refreshExpiresAt: record.refreshExpiresAt };
+  for (const patch of [
+    { refreshExpiresAt: record.refreshExpiresAt + 1 },
+    { userId: "dev:guest-fedcba9876543210" },
+    { refreshToken: "d".repeat(64) },
+    { token },
+  ]) {
+    const f = credentialFixture(JSON.stringify(record), { ...next, ...patch });
+    await assert.rejects(f.client.restoreOrCreate(), /invalid guest renewal/);
+    assert.deepEqual(f.calls, [{ action: "refresh", body: { refreshToken: record.refreshToken } }]);
+    assert.deepEqual(f.writes, []);
+  }
+  const expired = credentialFixture(JSON.stringify(record), { ...next, expiresAt: now - 1 });
+  await assert.rejects(expired.client.restoreOrCreate(), /expired guest renewal/);
+  assert.deepEqual(expired.writes, []);
+});
+
+test("guest authentication allows loopback HTTP and retries a failed single-flight request without losing identity", async () => {
+  const storage: GuestCredentialStorage = {
+    async read() { return token; },
+    async write() { assert.fail("resume must not replace credentials"); },
+  };
+  let count = 0;
+  const client = new GuestAuthClient("http://127.0.0.1:18082", "dev", storage, async (input) => {
+    assert.equal(String(input), "http://127.0.0.1:18082/dev/auth/resume");
+    if (++count === 1) return new Response(null, { status: 503 });
+    return Response.json({ userId });
+  });
+  const first = client.restoreOrCreate();
+  assert.equal(first, client.restoreOrCreate());
+  await assert.rejects(first, /HTTP 503/);
+  assert.deepEqual(await client.restoreOrCreate(), { token, username, userId, guest: true });
+  assert.equal(count, 2);
+});
