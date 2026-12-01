@@ -7,6 +7,7 @@ import 'native_transport.dart';
 import 'project_identity.dart';
 import 'secure_token_storage.dart';
 import 'src/watch_http_client.dart';
+import 'src/watch_upgrade.dart';
 
 part 'matched_arena.dart';
 part 'game_snapshot.dart';

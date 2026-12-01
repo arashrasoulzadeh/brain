@@ -32,13 +32,8 @@ Stream<GameSnapshot> _watchGame(String project, String room, Future<_WatchTicket
               protocols: ['brain.v1', 'ticket.${admission.secret}'],
               headers: {'Origin': admission.httpUri.origin},
               compression: CompressionOptions.compressionOff, customClient: client);
-          // Close a late upgrade if cancellation or timeout won the race.
-          connecting.then((lateSocket) {
-            if (cancelled || http != client) {
-              unawaited(lateSocket.close().then<void>((_) {}, onError: (Object _) {}));
-            }
-          }, onError: (Object _) {});
-          final current = await connecting.timeout(const Duration(seconds: 15));
+          final current = await awaitWatchUpgrade(connecting,
+              abandoned: () => cancelled || http != client);
           socket = current;
           if (cancelled) break;
           if (current.protocol != 'brain.v1') throw StateError('invalid watch protocol');
