@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `b0e8f7b3` — 2026-12-01 20:45:27 +0330 — test(go): use a write-bearing staged transaction fixture
+  Files: internal/admin/function_database_intent_coverage_test.go
+- `5f35e37d` — 2026-12-01 20:45:12 +0330 — test(go): verify staged function intent lifecycle and execution error redaction
+  Files: internal/admin/function_database_intent_coverage_test.go
+- `f56f25f7` — 2026-12-01 17:14:31 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `2185b065` — 2026-12-01 20:44:18 +0330 — test(functions): exercise real sandbox worker and bound raw invocation before parsing
   Files: scripts/function-worker.mjs,tests/coverage/function-worker.test.ts
 - `c62ec580` — 2026-12-01 16:41:55 +0000 — docs: update changelog [skip ci]
@@ -96,10 +102,4 @@ Automatically generated from commits on main.
 - `b735deee` — 2026-12-01 14:07:18 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
 - `1594de53` — 2026-12-01 17:37:04 +0330 — Merge verified packaged expiry and terminal draw acceptance
-  Files: 
-- `7ce1b3bf` — 2026-12-01 17:20:51 +0330 — fix(tests): verify draw watch requires its declared connect grant
-  Files: scripts/test-runtime-api.mjs
-- `04e2e602` — 2026-12-01 13:50:32 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `c41f0a89` — 2026-12-01 17:20:17 +0330 — Merge verified native worker and full host restart acceptance
   Files: 
