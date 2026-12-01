@@ -3,6 +3,14 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `2a9f4d34` — 2026-12-01 15:28:56 +0330 — Merge native HTTP boundary regression coverage
+  Files: 
+- `b88286fd` — 2026-12-01 15:28:50 +0330 — fix(tests): type Flutter guest request fixture explicitly
+  Files: tests/flutter/native_http_boundary_test.dart
+- `959fd4f9` — 2026-12-01 13:56:17 +0330 — test(clients): exercise native HTTP request and response boundaries
+  Files: tests/android/NativeHttpBoundaryTest.kt,tests/flutter/native_http_boundary_test.dart
+- `9f0a2799` — 2026-12-01 10:25:38 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `faf3b444` — 2026-12-01 13:55:24 +0330 — Merge shared native guest session recovery contract coverage
   Files: 
 - `68fb59c8` — 2026-12-01 13:53:51 +0330 — test(clients): share guest credential and session recovery contracts
@@ -95,11 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `7ce268a6` — 2026-11-30 16:41:09 +0330 — Persist fixed-lifetime guest recovery credentials
   Files: docs/plugin-guides/auth.md,internal/app/project_http.go internal/plugin/legacy_auth_storage.go,internal/plugin/legacy_auth_storage_test.go plugins/auth/plugin.yaml,plugins/auth/service.ts plugins/sdk-typescript/src/manifest-operations.generated.d.ts,scripts/test-runtime-api.mjs tests/auth/durable-dispatch.test.ts
-- `0e489b37` — 2026-11-30 13:03:12 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `424ef047` — 2026-11-30 16:33:00 +0330 — Add guest bootstrap and durable session resume endpoint
-  Files: clients/javascript/src/guest-auth.ts,clients/javascript/src/index.ts docs/browser-quickstart.md,docs/plugin-guides/auth.md internal/app/project_http.go,internal/plugin/legacy_auth_storage.go internal/plugin/legacy_auth_storage_test.go,plugins/auth/plugin.yaml plugins/sdk-typescript/src/manifest-operations.generated.d.ts,scripts/test-runtime-api.mjs tests/client/guest-auth-client.test.ts
-- `91cb06e9` — 2026-11-30 12:56:36 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `ed359a4b` — 2026-11-30 16:26:23 +0330 — fix(client): constrain game bearer transport and track remaining verification
-  Files: clients/javascript/src/game.ts,tests/client/game-client.test.ts todo.md
