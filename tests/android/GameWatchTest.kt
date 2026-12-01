@@ -1,6 +1,7 @@
 package com.brain.client
 
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.cancelAndJoin
@@ -288,6 +289,98 @@ class GameWatchTest {
             job.cancelAndJoin()
             kotlinx.coroutines.delay(600)
             assertEquals(2, server.requestCount)
+        }
+    }
+
+
+    @Test
+    fun rejectsUncommittedOrMismatchedMoveAcknowledgements(): Unit = runBlocking {
+        val missingHistory = JSONObject(snapshot(1)).apply {
+            put("history", JSONObject().put("fromRevision", 1).put("moves", JSONArray()))
+        }.toString()
+        val cases = listOf(
+            Triple(0, 0, snapshot(0)),
+            Triple(0, 0, missingHistory),
+            Triple(1, 0, snapshot(1)),
+            Triple(3, 1, snapshot(2))
+        )
+        MockWebServer().use { server ->
+            server.start()
+            val player = AndroidPlayerClient(AndroidNativeHttpTransport(URI(server.url("/").toString()), "dev"), storage()) { 1_000_000L }
+            for ((cell, expected, reply) in cases) {
+                server.enqueue(MockResponse().setBody(JSONObject().put("userId", user).toString()))
+                server.enqueue(MockResponse().setBody(reply))
+                val failure = assertFailsWith<IllegalStateException> {
+                    player.moveGame(room, cell, expected)
+                }
+                assertEquals("invalid move acknowledgement", failure.message)
+                assertEquals("/dev/auth/resume", server.takeRequest().path)
+                val request = server.takeRequest()
+                assertEquals("/dev/games/tic-tac-toe/$room/move", request.path)
+                val body = JSONObject(request.body.readUtf8())
+                assertEquals(cell, body.getInt("cell"))
+                assertEquals(expected, body.getInt("expectedRevision"))
+            }
+            server.enqueue(MockResponse().setBody(JSONObject().put("userId", user).toString()))
+            server.enqueue(MockResponse().setBody(snapshot(1)))
+            assertEquals(1, player.gameSnapshot(room).revision)
+            assertEquals(10, server.requestCount)
+        }
+    }
+
+    @Test
+    fun cancellingActiveWatchLeavesClientUsableWithoutReconnect(): Unit = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody(JSONObject().put("userId", user).toString()))
+            server.enqueue(MockResponse().setBody(JSONObject().put("protocol", "brain.v1").put("ticket", "c".repeat(43)).toString()))
+            server.enqueue(MockResponse().setHeader("Sec-WebSocket-Protocol", "brain.v1")
+                .withWebSocketUpgrade(object : WebSocketListener() {
+                    override fun onOpen(webSocket: WebSocket, response: Response) {
+                        webSocket.send(snapshot(0))
+                    }
+                }))
+            server.enqueue(MockResponse().setBody(JSONObject().put("userId", user).toString()))
+            server.enqueue(MockResponse().setBody(snapshot(1)))
+            server.start()
+            val player = AndroidPlayerClient(AndroidNativeHttpTransport(URI(server.url("/").toString()), "dev"), storage()) { 1_000_000L }
+            val first = withTimeout(5_000) { player.watchGame(room).first() }
+            assertEquals(0, first.revision)
+            assertEquals(1, player.gameSnapshot(room).revision)
+            kotlinx.coroutines.delay(600)
+            assertEquals(5, server.requestCount)
+        }
+    }
+
+    @Test
+    fun rejectsEquivocationAndRosterChangesAfterValidSnapshot(): Unit = runBlocking {
+        val changedHistory = JSONObject(snapshot(1)).apply {
+            put("history", JSONObject().put("fromRevision", 1).put("moves", JSONArray()))
+        }.toString()
+        val changedRoster = JSONObject(snapshot(1)).apply {
+            put("players", JSONArray(listOf(user, "dev:guest-1111111111111111")))
+            getJSONObject("game").put("turn", "dev:guest-1111111111111111")
+        }.toString()
+        for (next in listOf(changedHistory, changedRoster)) {
+            MockWebServer().use { server ->
+                server.enqueue(MockResponse().setBody(JSONObject().put("userId", user).toString()))
+                server.enqueue(MockResponse().setBody(JSONObject().put("protocol", "brain.v1").put("ticket", "c".repeat(43)).toString()))
+                server.enqueue(MockResponse().setHeader("Sec-WebSocket-Protocol", "brain.v1")
+                    .withWebSocketUpgrade(object : WebSocketListener() {
+                        override fun onOpen(webSocket: WebSocket, response: Response) {
+                            webSocket.send(snapshot(1))
+                            webSocket.send(next)
+                        }
+                    }))
+                server.start()
+                val player = AndroidPlayerClient(AndroidNativeHttpTransport(URI(server.url("/").toString()), "dev"), storage()) { 1_000_000L }
+                val received = mutableListOf<Int>()
+                val failure = assertFailsWith<IllegalStateException> {
+                    withTimeout(5_000) { player.watchGame(room).collect { received.add(it.revision) } }
+                }
+                assertEquals("game watch state regressed or changed", failure.message)
+                assertEquals(listOf(1), received)
+                assertEquals(3, server.requestCount)
+            }
         }
     }
 }

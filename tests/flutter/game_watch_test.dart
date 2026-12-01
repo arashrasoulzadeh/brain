@@ -302,4 +302,139 @@ void main() {
     expect(tickets, 1);
     expect((await client.restoreOrCreate())['userId'], user);
   });
+
+
+  test('move acknowledgements must match the requested committed move', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final missingHistory = jsonEncode({...jsonDecode(snapshot(1)) as Map,
+      'history': {'fromRevision': 1, 'moves': []}});
+    final cases = <(int, int, String)>[
+      (0, 0, snapshot(0)), (0, 0, missingHistory),
+      (1, 0, snapshot(1)), (3, 1, snapshot(2)),
+    ];
+    var reply = '';
+    var calls = 0;
+    var moves = 0;
+    Map<String, Object?>? lastMove;
+    server.listen((request) async {
+      calls++;
+      final body = await utf8.decoder.bind(request).join();
+      if (request.uri.path == '/dev/auth/resume') {
+        request.response.write(jsonEncode({'userId': user}));
+      } else if (request.uri.path == '/dev/games/tic-tac-toe/$room/move') {
+        moves++;
+        lastMove = (jsonDecode(body) as Map).cast<String, Object?>();
+        request.response.write(reply);
+      } else {
+        expect(request.uri.path, '/dev/games/tic-tac-toe/$room/snapshot');
+        request.response.write(snapshot(1));
+      }
+      await request.response.close();
+    });
+    final client = await player(server);
+    for (final entry in cases) {
+      reply = entry.$3;
+      await expectLater(client.moveGame(room, entry.$1, entry.$2),
+          throwsA(isA<StateError>().having((e) => e.message, 'message', 'invalid move acknowledgement')));
+      expect(lastMove, {'cell': entry.$1, 'expectedRevision': entry.$2});
+    }
+    expect((await client.gameSnapshot(room)).revision, 1);
+    expect(moves, 4);
+    expect(calls, 10);
+  });
+
+  test('watch waits for active auth and cancelling an active watch permits recovery', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final entered = Completer<void>();
+    final release = Completer<void>();
+    var resumes = 0;
+    var tickets = 0;
+    var sockets = 0;
+    server.listen((request) async {
+      if (request.uri.path == '/dev/auth/resume') {
+        await request.drain<void>();
+        if (++resumes == 1) {
+          entered.complete();
+          await release.future;
+        }
+        request.response.write(jsonEncode({'userId': user}));
+        await request.response.close();
+      } else if (request.method == 'POST') {
+        await request.drain<void>();
+        if (request.uri.path == '/dev/ws') {
+          tickets++;
+          request.response.write(jsonEncode({'protocol': 'brain.v1', 'ticket': List.filled(43, 'c').join()}));
+        } else {
+          expect(request.uri.path, '/dev/games/tic-tac-toe/$room/snapshot');
+          request.response.write(snapshot(1));
+        }
+        await request.response.close();
+      } else {
+        sockets++;
+        final socket = await WebSocketTransformer.upgrade(request, protocolSelector: (_) => 'brain.v1');
+        socket.add(snapshot(0));
+        socket.listen((_) {}, onError: (Object _) {});
+      }
+    });
+    final client = await player(server);
+    final auth = client.restoreOrCreate();
+    await entered.future.timeout(const Duration(seconds: 5));
+    final watch = client.watchGame(room).first;
+    try {
+      await expectLater(client.restoreOrCreate(), throwsA(isA<StateError>()
+        .having((e) => e.message, 'message', 'native player operation already in progress')));
+      expect(tickets, 0);
+    } finally {
+      release.complete();
+    }
+    expect((await auth)['userId'], user);
+    expect((await watch.timeout(const Duration(seconds: 5))).revision, 0);
+    expect((await client.gameSnapshot(room)).revision, 1);
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+    expect(tickets, 1);
+    expect(sockets, 1);
+    expect(resumes, 3);
+  });
+
+  test('watch rejects equivocation and changed roster after valid snapshot', () async {
+    final changedHistory = jsonEncode({...jsonDecode(snapshot(1)) as Map,
+      'history': {'fromRevision': 1, 'moves': []}});
+    final foreign = jsonDecode(snapshot(1)) as Map;
+    foreign['players'] = [user, 'dev:guest-1111111111111111'];
+    (foreign['game'] as Map)['turn'] = 'dev:guest-1111111111111111';
+    for (final next in [changedHistory, jsonEncode(foreign)]) {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      var tickets = 0;
+      try {
+        server.listen((request) async {
+          if (request.uri.path == '/dev/auth/resume') {
+            await request.drain<void>();
+            request.response.write(jsonEncode({'userId': user}));
+            await request.response.close();
+          } else if (request.method == 'POST') {
+            tickets++;
+            await request.drain<void>();
+            request.response.write(jsonEncode({'protocol': 'brain.v1', 'ticket': List.filled(43, 'c').join()}));
+            await request.response.close();
+          } else {
+            final socket = await WebSocketTransformer.upgrade(request, protocolSelector: (_) => 'brain.v1');
+            socket.add(snapshot(1));
+            socket.add(next);
+            socket.listen((_) {}, onError: (Object _) {});
+          }
+        });
+        final client = await player(server);
+        final received = <int>[];
+        await expectLater(client.watchGame(room).forEach((value) => received.add(value.revision))
+          .timeout(const Duration(seconds: 5)), throwsA(isA<StateError>()
+          .having((e) => e.message, 'message', 'game watch state regressed or changed')));
+        expect(received, [1]);
+        expect(tickets, 1);
+      } finally {
+        await server.close(force: true);
+      }
+    }
+  });
 }
