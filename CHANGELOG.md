@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `d0f9ad0e` — 2026-12-01 19:12:33 +0330 — test(clients): exercise committed move history in watch deduplication
+  Files: tests/android/GameWatchTest.kt,tests/flutter/game_watch_test.dart
+- `6d5cb177` — 2026-12-01 15:08:36 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `3e97355e` — 2026-12-01 18:36:48 +0330 — fix(ci): correct Kotlin query test typing and hosted emulator access
   Files: .github/workflows/android-keystore.yml,tests/android/DatabaseClientTest.kt tests/native/android-keystore/README.md
 - `9eb0a4fb` — 2026-12-01 15:05:36 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: 
 - `62effdd3` — 2026-12-01 13:28:17 +0330 — fix(tests): use Dart-supported transient websocket close code
   Files: tests/flutter/game_watch_test.dart
-- `9b362ce0` — 2026-12-01 09:41:24 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `57418e7c` — 2026-12-01 13:10:28 +0330 — test(clients): exercise native watch rejection and redirect boundaries
-  Files: tests/android/GameWatchTest.kt,tests/flutter/game_watch_test.dart
