@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `d4359379` — 2026-12-01 19:18:56 +0330 — test(flutter): verify abandoned WebSocket upgrade cleanup and record Android acceptance
+  Files: clients/android/README.md,clients/flutter/lib/game_watch.dart clients/flutter/lib/native_http_transport.dart,clients/flutter/lib/src/watch_upgrade.dart tests/flutter/watch_upgrade_test.dart,todo.md
+- `9e063bde` — 2026-12-01 15:45:50 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `96a48061` — 2026-12-01 19:14:58 +0330 — test(flutter): verify exact WebSocket upgrade destination boundary
   Files: clients/flutter/lib/game_watch.dart,clients/flutter/lib/native_http_transport.dart clients/flutter/lib/src/watch_http_client.dart,tests/flutter/watch_http_client_test.dart
 - `a37024d9` — 2026-12-01 15:42:49 +0000 — docs: update changelog [skip ci]
@@ -98,8 +102,4 @@ Automatically generated from commits on main.
 - `813ca77c` — 2026-12-01 13:38:11 +0330 — test(clients): share arena and matchmaking response validation fixtures
   Files: tests/android/ArenaResponseContractTest.kt,tests/flutter/arena_response_contract_test.dart tests/native/arena-responses.json
 - `6a4e4fec` — 2026-12-01 10:07:56 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `28f4e318` — 2026-12-01 13:33:00 +0330 — test(clients): share native game snapshot validation fixtures
-  Files: tests/android/GameSnapshotContractTest.kt,tests/flutter/game_snapshot_contract_test.dart tests/native/game-snapshots.json
-- `9b99ea15` — 2026-12-01 09:59:13 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
