@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `82666ca3` — 2026-12-01 20:00:08 +0330 — test(android): verify initial snapshot timeout and admission retry policy
+  Files: clients/android/src/main/kotlin/com/brain/client/GameWatch.kt,tests/android/GameWatchTest.kt
+- `cbfa5f91` — 2026-12-01 16:28:19 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `807991de` — 2026-12-01 19:57:56 +0330 — test(android): verify bounded socket callbacks and failure classification
   Files: clients/android/src/main/kotlin/com/brain/client/GameWatch.kt,tests/android/WatchFrameListenerTest.kt
 - `8624221c` — 2026-12-01 16:25:58 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: 
 - `de2287b1` — 2026-12-01 17:01:28 +0330 — Merge verified active native watch revocation
   Files: 
-- `eddbfacf` — 2026-12-01 16:55:35 +0330 — test(clients): exercise cancellation and competing live matchmaking
-  Files: tests/android/PackagedPlayerAcceptanceTest.kt,tests/flutter/packaged_player_acceptance_test.dart tests/native/README.md,tests/native/packaged-fixture.mjs
-- `4327e3c1` — 2026-12-01 16:47:42 +0330 — test(clients): verify live watch updates and active permission revocation
-  Files: tests/android/PackagedPlayerAcceptanceTest.kt,tests/flutter/packaged_player_acceptance_test.dart tests/native/README.md
