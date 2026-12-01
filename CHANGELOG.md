@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `b1361097` — 2026-12-02 02:15:48 +0330 — test(files): cover upload metadata and streaming boundaries; fix test title lint
+  Files: tests/coverage/file-upload-boundaries.test.ts,tests/rooms/matched-room.test.ts
+- `a4005426` — 2026-12-01 22:01:23 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `224f06a5` — 2026-12-02 01:30:57 +0330 — test(plugins): cover dashboard authorization and function scheduling rejection paths
   Files: tests/coverage/dashboard-scheduling-edges.test.ts
 - `4d413c26` — 2026-12-02 01:30:01 +0330 — test(plugins): cover arena, matched game, room, compiler and table admission edges
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `d4359379` — 2026-12-01 19:18:56 +0330 — test(flutter): verify abandoned WebSocket upgrade cleanup and record Android acceptance
   Files: clients/android/README.md,clients/flutter/lib/game_watch.dart clients/flutter/lib/native_http_transport.dart,clients/flutter/lib/src/watch_upgrade.dart tests/flutter/watch_upgrade_test.dart,todo.md
-- `9e063bde` — 2026-12-01 15:45:50 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `96a48061` — 2026-12-01 19:14:58 +0330 — test(flutter): verify exact WebSocket upgrade destination boundary
-  Files: clients/flutter/lib/game_watch.dart,clients/flutter/lib/native_http_transport.dart clients/flutter/lib/src/watch_http_client.dart,tests/flutter/watch_http_client_test.dart
