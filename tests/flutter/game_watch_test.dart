@@ -260,8 +260,9 @@ void main() {
             await request.response.close();
           } else {
             upgrades++;
-            final socket = await WebSocketTransformer.upgrade(request,
-                protocolSelector: (_) => kind == 'protocol' ? null : 'brain.v1');
+            final socket = kind == 'protocol'
+                ? await WebSocketTransformer.upgrade(request)
+                : await WebSocketTransformer.upgrade(request, protocolSelector: (_) => 'brain.v1');
             if (kind == 'binary') socket.add([1, 2, 3]);
             if (kind == 'oversized') socket.add(List.filled(65537, 'x').join());
           }
