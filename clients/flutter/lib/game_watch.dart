@@ -16,7 +16,14 @@ class _WatchHttpClient implements HttpClient {
 
   @override
   Future<HttpClientRequest> openUrl(String method, Uri url) async {
-    if (method != 'GET' || url != endpoint) throw StateError('invalid watch upgrade target');
+    // dart:io reconstructs the upgrade URI, including an empty query
+    // component. Compare the actual destination rather than URI spelling.
+    if (method != 'GET' || url.scheme != endpoint.scheme ||
+        url.host != endpoint.host || url.port != endpoint.port ||
+        url.path != endpoint.path || url.userInfo.isNotEmpty ||
+        url.query.isNotEmpty || url.fragment.isNotEmpty) {
+      throw StateError('invalid watch upgrade target');
+    }
     final request = await _client.openUrl(method, url);
     request.followRedirects = false;
     return request;

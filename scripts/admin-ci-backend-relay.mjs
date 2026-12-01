@@ -17,6 +17,10 @@ for await (const line of lines) {
     if (!request.path.startsWith("/") || request.path.startsWith("//")) throw new Error("invalid path");
     const headers = {};
     for (const name of ["authorization","content-type","accept","x-project-id","x-project-slug"]) if (request.headers[name]) headers[name] = request.headers[name];
+    // Only the explicit CI relay origin may be translated for the
+    // loopback socket ticket endpoint; the real host still checks Origin.
+    if (request.method === "POST" && /^\\/[A-Za-z0-9][A-Za-z0-9_-]*\\/ws$/.test(request.path) &&
+        request.headers.origin === "http://127.0.0.1:18082") headers.origin = "http://127.0.0.1:8080";
     const response = await fetch("http://127.0.0.1:8080"+request.path,{method:request.method,headers,body:request.body ? Buffer.from(request.body,"base64") : undefined,signal:AbortSignal.timeout(25000),redirect:"manual"});
     const body = Buffer.from(await response.arrayBuffer());
     const binary = /^\\/[A-Za-z0-9][A-Za-z0-9_-]*\\/admin\\/files\\/blob$/.test(request.path.split("?")[0]);
