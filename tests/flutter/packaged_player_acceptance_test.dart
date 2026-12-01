@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -73,6 +74,12 @@ void main() {
     final initial = await client(0).startGame(room);
     expect(initial.revision, 0);
     expect((await client(1).watchGame(room).first).revision, 0);
+    // Reconnect, then retain the subscription across a committed move and revocation.
+    final updates = StreamIterator(client(1).watchGame(room));
+    addTearDown(updates.cancel);
+    expect(await updates.moveNext().timeout(const Duration(seconds: 20)), isTrue);
+    expect(updates.current.revision, initial.revision);
+    expect(updates.current.board, initial.board);
     final order = initial.players.map(users.indexOf).toList();
     expect(order.every((i) => i >= 0), isTrue);
     const cells = [0, 3, 1, 4, 2];
@@ -81,13 +88,21 @@ void main() {
       final next = await client(actor).moveGame(room, cells[revision], revision);
       expect(next.revision, revision + 1);
       if (revision == 0) {
-        final recovered = await client(1).watchGame(room).first;
-        expect(recovered.revision, next.revision);
-        expect(recovered.board, next.board);
+        expect(await updates.moveNext().timeout(const Duration(seconds: 20)), isTrue);
+        expect(updates.current.revision, next.revision);
+        expect(updates.current.board, next.board);
+        expect(updates.current.moves.last.cell, cells[revision]);
         await expectLater(client(actor).moveGame(room, cells[revision], revision),
             throwsA(isA<NativeHttpException>()));
         await _fixture(['revoke-watch']);
+        await expectLater(updates.moveNext().timeout(const Duration(seconds: 20)),
+            throwsA(anyOf(
+              isA<StateError>().having((e) => e.message, 'message', 'game watch closed: 1008'),
+              isA<NativeHttpException>().having((e) => e.status, 'status', isIn([401, 403])),
+            )));
+        await updates.cancel();
         await expectLater(client(1).watchGame(room).first, throwsA(isA<NativeHttpException>()));
+        expect((await client(0).watchGame(room).first).revision, next.revision);
       }
     }
     final result = await client(1).gameSnapshot(room);
@@ -95,6 +110,10 @@ void main() {
     expect(result.winnerId, initial.players[0]);
     expect(result.moves.length, 5);
     expect((await client(0).arenaSnapshot(room)).state, 'finished');
+    final terminalWatch = await client(0).watchGame(room).first;
+    expect(terminalWatch.revision, result.revision);
+    expect(terminalWatch.board, result.board);
+    expect(terminalWatch.winnerId, result.winnerId);
   }, skip: origin == null ? 'requires disposable packaged backend' : false,
       timeout: const Timeout(Duration(minutes: 5)));
 }
