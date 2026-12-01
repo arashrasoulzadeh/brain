@@ -3,8 +3,24 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `99355cbb` — 2026-12-01 18:35:22 +0330 — Merge outstanding Android Keystore and native database acceptance branches
+  Files: 
+- `1692ca89` — 2026-12-01 18:30:59 +0330 — fix(android): reject published database responses for other tables
+  Files: clients/android/src/main/kotlin/com/brain/client/DatabaseClient.kt
+- `d87ddd65` — 2026-12-01 18:30:56 +0330 — test(clients): cover query option serialization and reject mismatched table responses
+  Files: tests/android/DatabaseClientTest.kt,tests/flutter/database_client_test.dart tests/flutter/native_http_boundary_test.dart
+- `d8831382` — 2026-12-01 18:28:32 +0330 — fix(ci): install supported Android SDK packages only
+  Files: .github/workflows/android-keystore.yml
+- `d9b20aa3` — 2026-12-01 14:58:17 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `1651c51a` — 2026-12-01 17:51:29 +0330 — test(ios): run production Keychain bridge on simulator
   Files: .github/workflows/ios-keychain.yml,tests/native/ios-keychain/AppDelegate.swift tests/native/ios-keychain/README.md,tests/native/ios-keychain/keychain_test.dart tests/native/ios-keychain/run.sh,tests/native/ios-keychain/verify-integration.py
+- `fdc1b5a2` — 2026-12-01 17:50:27 +0330 — fix(ci): provision Android command-line SDK before instrumentation
+  Files: .github/workflows/android-keystore.yml
+- `f880ddd5` — 2026-12-01 17:42:36 +0330 — ci(android): require emulator Keystore instrumentation acceptance
+  Files: .github/workflows/android-keystore.yml,tests/native/android-keystore/README.md tests/native/android-keystore/verify-instrumentation.py
+- `130dfa45` — 2026-12-01 17:38:23 +0330 — test(android): add real Keystore instrumentation acceptance harness
+  Files: tests/native/android-keystore/.gitignore,tests/native/android-keystore/README.md tests/native/android-keystore/build.gradle.kts,tests/native/android-keystore/gradle.properties tests/native/android-keystore/settings.gradle.kts,tests/native/android-keystore/src/androidTest/java/com/brain/client/keystoretest/KeystoreAcceptanceTest.kt tests/native/android-keystore/src/main/AndroidManifest.xml
 - `b735deee` — 2026-12-01 14:07:18 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
 - `1594de53` — 2026-12-01 17:37:04 +0330 — Merge verified packaged expiry and terminal draw acceptance
@@ -87,19 +103,3 @@ Automatically generated from commits on main.
   Files: 
 - `3893c422` — 2026-12-01 13:09:36 +0330 — fix(tests): preserve exact watch destination across Dart and CI relay
   Files: clients/flutter/lib/game_watch.dart,scripts/admin-ci-backend-relay.mjs
-- `9cc908ca` — 2026-12-01 12:53:21 +0330 — test(clients): add opt-in native two-player packaged acceptance
-  Files: tests/android/PackagedPlayerAcceptanceTest.kt,tests/flutter/packaged_player_acceptance_test.dart tests/native/README.md,tests/native/packaged-fixture.mjs
-- `96c2fb0e` — 2026-12-01 09:21:56 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `b49e4862` — 2026-12-01 12:51:43 +0330 — Merge packaged player acceptance and native watch repairs
-  Files: 
-- `a51eeb26` — 2026-12-01 12:51:18 +0330 — fix(clients): restore Flutter watch entrypoint and use nested game turn
-  Files: clients/flutter/lib/native_http_transport.dart,scripts/test-runtime-api.mjs
-- `d179e133` — 2026-12-01 12:19:28 +0330 — test(runtime): exercise packaged two-player guest game and access recovery
-  Files: scripts/test-runtime-api.mjs
-- `2c47849b` — 2026-12-01 08:46:34 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `85f310fb` — 2026-12-01 12:16:00 +0330 — Merge native game WebSocket recovery
-  Files: 
-- `2700fb50` — 2026-12-01 12:15:46 +0330 — fix(clients): repair Flutter watch ticket validator source
-  Files: clients/flutter/lib/native_http_transport.dart
