@@ -3,6 +3,14 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `c41f0a89` — 2026-12-01 17:20:17 +0330 — Merge verified native worker and full host restart acceptance
+  Files: 
+- `56369ddf` — 2026-12-01 17:05:31 +0330 — test(clients): verify native state across full host restart
+  Files: .github/workflows/test.yml,tests/android/PackagedPlayerAcceptanceTest.kt tests/flutter/packaged_player_acceptance_test.dart,tests/native/README.md
+- `dc53d428` — 2026-12-01 13:32:56 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
+- `5e7476d0` — 2026-12-01 17:02:33 +0330 — test(clients): verify native sessions and game recovery across worker interruptions
+  Files: tests/android/PackagedPlayerAcceptanceTest.kt,tests/flutter/packaged_player_acceptance_test.dart tests/native/README.md,tests/native/packaged-fixture.mjs
 - `86342e0d` — 2026-12-01 17:01:44 +0330 — Merge verified native live matchmaking acceptance
   Files: 
 - `de2287b1` — 2026-12-01 17:01:28 +0330 — Merge verified active native watch revocation
@@ -95,11 +103,3 @@ Automatically generated from commits on main.
   Files: tests/android/NativeHttpTransportTest.kt
 - `97117c45` — 2026-11-30 22:10:21 +0330 — feat(clients): add native Tic-Tac-Toe commands and revision recovery
   Files: clients/android/README.md,clients/android/src/main/kotlin/com/brain/client/GameSnapshot.kt clients/android/src/main/kotlin/com/brain/client/NativeHttpTransport.kt,clients/android/src/main/kotlin/com/brain/client/PlayerClient.kt clients/flutter/lib/game_snapshot.dart,clients/flutter/lib/native_http_transport.dart docs/flutter-quickstart.md,tests/android/NativeHttpTransportTest.kt tests/flutter/native_http_transport_test.dart
-- `121e30e0` — 2026-11-30 18:38:36 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `42df6084` — 2026-11-30 22:08:24 +0330 — Merge native matched-room and Arena recovery
-  Files: 
-- `394f2ccb` — 2026-11-30 22:08:05 +0330 — fix(tests): encode complete native arena HTTP fixture
-  Files: tests/android/NativeHttpTransportTest.kt
-- `80ffaf36` — 2026-11-30 19:13:57 +0330 — feat(clients): provision matched rooms and recover native arena state
-  Files: clients/android/README.md,clients/android/src/main/kotlin/com/brain/client/MatchedArena.kt clients/android/src/main/kotlin/com/brain/client/NativeHttpTransport.kt,clients/android/src/main/kotlin/com/brain/client/PlayerClient.kt clients/flutter/lib/matched_arena.dart,clients/flutter/lib/native_http_transport.dart docs/flutter-quickstart.md,tests/android/NativeHttpTransportTest.kt tests/flutter/native_http_transport_test.dart
