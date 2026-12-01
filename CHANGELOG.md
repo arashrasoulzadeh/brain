@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `0f455c1d` — 2026-12-02 02:20:51 +0330 — test(plugins): cover database intent and function validation boundaries
+  Files: tests/coverage/function-validation-edges.test.ts,tests/database/plugin.test.ts
+- `5228d38d` — 2026-12-01 22:46:01 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `b1361097` — 2026-12-02 02:15:48 +0330 — test(files): cover upload metadata and streaming boundaries; fix test title lint
   Files: tests/coverage/file-upload-boundaries.test.ts,tests/rooms/matched-room.test.ts
 - `a4005426` — 2026-12-01 22:01:23 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `773989c5` — 2026-12-01 19:26:19 +0330 — test(flutter): enforce native credential storage policy in VM and browser
   Files: .github/workflows/coverage.yml,clients/flutter/lib/platform_secure_token_storage.dart clients/flutter/lib/src/native_storage_policy.dart,tests/flutter-web/native_storage_policy_test.dart tests/flutter/native_storage_policy_test.dart
-- `2b370b99` — 2026-12-01 15:50:20 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `d4359379` — 2026-12-01 19:18:56 +0330 — test(flutter): verify abandoned WebSocket upgrade cleanup and record Android acceptance
-  Files: clients/android/README.md,clients/flutter/lib/game_watch.dart clients/flutter/lib/native_http_transport.dart,clients/flutter/lib/src/watch_upgrade.dart tests/flutter/watch_upgrade_test.dart,todo.md
