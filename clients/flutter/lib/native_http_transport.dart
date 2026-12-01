@@ -114,6 +114,7 @@ class NativeHttpTransport {
         request.headers.set('accept', 'application/json');
         request.headers.set('cache-control', 'no-store');
         if (token != null) request.headers.set('authorization', 'Bearer $token');
+        if (path == '/ws') request.headers.set('origin', _base.origin);
         final bytes = utf8.encode(jsonEncode(body));
         request.contentLength = bytes.length;
         request.add(bytes);

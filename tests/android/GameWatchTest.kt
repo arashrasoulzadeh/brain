@@ -63,7 +63,8 @@ class GameWatchTest {
                         request.method == "POST" && request.path == "/dev/ws" -> {
                             val count = tickets.incrementAndGet()
                             val payload = JSONObject(request.body.readUtf8())
-                            if (request.getHeader("Authorization") != "Bearer $token" ||
+                            if (request.getHeader("Origin") != server.url("/").toString().trimEnd('/') ||
+                                request.getHeader("Authorization") != "Bearer $token" ||
                                 payload.optString("path") != "/games/tic-tac-toe/$room/watch") return MockResponse().setResponseCode(403)
                             MockResponse().setBody(JSONObject().put("protocol", "brain.v1")
                                 .put("ticket", if (count == 1) "c".repeat(43) else "d".repeat(43)).toString())
@@ -71,7 +72,8 @@ class GameWatchTest {
                         request.method == "GET" && request.path == "/dev/ws" -> {
                             val count = sockets.incrementAndGet()
                             val expected = if (count == 1) "c".repeat(43) else "d".repeat(43)
-                            if (request.getHeader("Authorization") != null ||
+                            if (request.getHeader("Origin") != server.url("/").toString().trimEnd('/') ||
+                                request.getHeader("Authorization") != null ||
                                 request.getHeader("Sec-WebSocket-Protocol") != "brain.v1, ticket.$expected") return MockResponse().setResponseCode(403)
                             MockResponse().setHeader("Sec-WebSocket-Protocol", "brain.v1")
                                 .withWebSocketUpgrade(object : WebSocketListener() {

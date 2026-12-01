@@ -19,7 +19,7 @@ import java.util.concurrent.TimeUnit
 import javax.net.ssl.SSLException
 
 // Never include the one-use ticket in logs or exception messages.
-internal class WatchTicket(val url: String, val secret: String, val caller: String)
+internal class WatchTicket(val url: String, val secret: String, val caller: String, val origin: String)
 
 private class WatchDisconnected : IOException("game watch disconnected")
 
@@ -30,11 +30,13 @@ private val watchHttp = OkHttpClient.Builder()
 internal fun watchGameSnapshots(project: String, room: String, ticket: suspend () -> WatchTicket): Flow<GameSnapshot> = flow {
     var latest: GameSnapshot? = null
     var failures = 0
+    var delivering = false
     while (true) {
         try {
             val admission = ticket()
             val frames = Channel<String>(16)
             val request = Request.Builder().url(admission.url)
+                 .header("Origin", admission.origin)
                 .header("Sec-WebSocket-Protocol", "brain.v1, ticket.${admission.secret}")
                 .build()
             val socket = watchHttp.newWebSocket(request, object : WebSocketListener() {
@@ -81,7 +83,9 @@ internal fun watchGameSnapshots(project: String, room: String, ticket: suspend (
                     if (prior == null || snapshot.revision > prior.revision) {
                         latest = snapshot
                         failures = 0
+                        delivering = true
                         emit(snapshot)
+                        delivering = false
                     }
                     if (snapshot.status == "finished") return@flow
                     frame = frames.receive()
@@ -91,6 +95,7 @@ internal fun watchGameSnapshots(project: String, room: String, ticket: suspend (
                 socket.cancel()
             }
         } catch (failure: Exception) {
+            if (delivering) throw failure
             if (!(failure is WatchDisconnected ||
                     (failure is NativeHttpException && (failure.status == 429 || failure.status in 500..599)) ||
                     (failure is IOException && failure !is SSLException && failure !is ProtocolException))) throw failure

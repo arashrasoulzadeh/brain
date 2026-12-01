@@ -50,6 +50,7 @@ void main() {
         expect(request.uri.path, '/dev/ws');
         expect(body, {'path': '/games/tic-tac-toe/$room/watch'});
         expect(request.headers.value('authorization'), 'Bearer $token');
+        expect(request.headers.value('origin'), 'http://127.0.0.1:${server.port}');
         final secret = List.filled(43, ++tickets == 1 ? 'c' : 'd').join();
         secrets.add(secret);
         request.response.write(jsonEncode({'protocol': 'brain.v1', 'ticket': secret}));
@@ -57,6 +58,7 @@ void main() {
       } else {
         expect(request.uri.path, '/dev/ws');
         expect(request.headers.value('authorization'), isNull);
+        expect(request.headers.value('origin'), 'http://127.0.0.1:${server.port}');
         final expected = secrets[sockets++];
         final socket = await WebSocketTransformer.upgrade(request, protocolSelector: (protocols) {
           expect(protocols, ['brain.v1', 'ticket.$expected']);
