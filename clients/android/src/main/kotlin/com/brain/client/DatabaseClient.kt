@@ -26,8 +26,11 @@ open class PublishedDatabaseTable internal constructor(
         after: String? = null,
     ): Map<String, Any?> = send("list", mapOf("columns" to columns, "filters" to filters, "order_by" to orderBy, "limit" to limit, "after" to after).filterValues { it != null })
 
-    protected suspend fun send(operation: String, payload: Map<String, Any?>): Map<String, Any?> =
-        transport.send("database.published.$audience.$operation", projectId, mapOf("table" to name) + payload)
+    protected suspend fun send(operation: String, payload: Map<String, Any?>): Map<String, Any?> {
+        val response = transport.send("database.published.$audience.$operation", projectId, mapOf("table" to name) + payload)
+        check(response["table"] == name) { "invalid database response" }
+        return response
+    }
 }
 
 class UserDatabaseTable internal constructor(projectId: String, name: String, transport: AndroidDatabaseTransport) :

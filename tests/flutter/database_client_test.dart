@@ -74,4 +74,42 @@ void main() {
     ]);
   });
 
+
+  test('query options and response table are bound to request', () async {
+    final requests = <(String, Object?)>[];
+    Object? response = <String, Object?>{'table': 'notes'};
+    final client = FlutterDatabaseClient((operation, payload) async {
+      requests.add((operation, payload));
+      return response;
+    });
+    final order = [{'column': 'score', 'direction': 'desc'}];
+    final filters = <Map<String, Object?>>[{'column': 'score', 'operator': 'eq', 'value': '9007199254740993'}];
+    final public = client.publicTable('notes');
+    final user = client.userTable('notes');
+    await public.get('record', columns: ['id', 'score']);
+    await user.list(columns: ['score'], filters: filters, orderBy: order, limit: 2, after: 'opaque-cursor');
+    await public.list();
+    expect(requests.map((request) => request.$1), [
+      'database.published.public.get', 'database.published.user.list', 'database.published.public.list',
+    ]);
+    expect(requests.map((request) => request.$2), [
+      {'table': 'notes', 'id': 'record', 'columns': ['id', 'score']},
+      {'table': 'notes', 'columns': ['score'], 'filters': filters, 'order_by': order, 'limit': 2, 'after': 'opaque-cursor'},
+      {'table': 'notes'},
+    ]);
+    for (final invalid in ['', 'bad-name', 'notes\n', '_brain_hidden', List.filled(64, 'a').join()]) {
+      expect(() => client.publicTable(invalid), throwsArgumentError);
+    }
+    expect(requests.length, 3);
+    for (final invalid in <Object?>[
+      <String, Object?>{'table': 'other'}, <String, Object?>{}, <String, Object?>{'table': 123},
+      <String, Object?>{'table': null}, null, [],
+    ]) {
+      response = invalid;
+      await expectLater(public.get('record'), throwsStateError);
+      await expectLater(user.list(), throwsStateError);
+      await expectLater(user.insert({'score': '1'}, 'retry'), throwsStateError);
+      await expectLater(user.openWatch(), throwsStateError);
+    }
+  });
 }
