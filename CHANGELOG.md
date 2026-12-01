@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `773989c5` — 2026-12-01 19:26:19 +0330 — test(flutter): enforce native credential storage policy in VM and browser
+  Files: .github/workflows/coverage.yml,clients/flutter/lib/platform_secure_token_storage.dart clients/flutter/lib/src/native_storage_policy.dart,tests/flutter-web/native_storage_policy_test.dart tests/flutter/native_storage_policy_test.dart
+- `2b370b99` — 2026-12-01 15:50:20 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `d4359379` — 2026-12-01 19:18:56 +0330 — test(flutter): verify abandoned WebSocket upgrade cleanup and record Android acceptance
   Files: clients/android/README.md,clients/flutter/lib/game_watch.dart clients/flutter/lib/native_http_transport.dart,clients/flutter/lib/src/watch_upgrade.dart tests/flutter/watch_upgrade_test.dart,todo.md
 - `9e063bde` — 2026-12-01 15:45:50 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `d66652bd` — 2026-12-01 13:52:51 +0330 — Merge shared native arena and matchmaking response coverage
   Files: 
-- `813ca77c` — 2026-12-01 13:38:11 +0330 — test(clients): share arena and matchmaking response validation fixtures
-  Files: tests/android/ArenaResponseContractTest.kt,tests/flutter/arena_response_contract_test.dart tests/native/arena-responses.json
-- `6a4e4fec` — 2026-12-01 10:07:56 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
