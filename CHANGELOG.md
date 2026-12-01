@@ -3,6 +3,16 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `85f310fb` — 2026-12-01 12:16:00 +0330 — Merge native game WebSocket recovery
+  Files: 
+- `2700fb50` — 2026-12-01 12:15:46 +0330 — fix(clients): repair Flutter watch ticket validator source
+  Files: clients/flutter/lib/native_http_transport.dart
+- `aef97687` — 2026-12-01 12:14:06 +0330 — fix(clients): bind native socket upgrades to exact API origin
+  Files: clients/android/src/main/kotlin/com/brain/client/GameWatch.kt,clients/android/src/main/kotlin/com/brain/client/NativeHttpTransport.kt clients/flutter/lib/game_watch.dart,clients/flutter/lib/native_http_transport.dart tests/android/GameWatchTest.kt,tests/flutter/game_watch_test.dart
+- `cd4b6983` — 2026-12-01 12:13:22 +0330 — feat(clients): reconnect native game watches with fresh session tickets
+  Files: clients/android/README.md,clients/android/build.gradle.kts clients/android/src/main/kotlin/com/brain/client/GameWatch.kt,clients/android/src/main/kotlin/com/brain/client/NativeHttpTransport.kt clients/android/src/main/kotlin/com/brain/client/PlayerClient.kt,clients/flutter/lib/game_watch.dart clients/flutter/lib/native_http_transport.dart,docs/flutter-quickstart.md tests/android/GameWatchTest.kt,tests/flutter/game_watch_test.dart
+- `b4cbee29` — 2026-12-01 08:40:43 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `f6895e96` — 2026-12-01 12:10:24 +0330 — Merge native Tic-Tac-Toe commands and revision recovery
   Files: 
 - `43a10a64` — 2026-12-01 12:10:17 +0330 — fix(tests): ensure coroutine native tests have JUnit void signatures
@@ -93,13 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `753d269f` — 2026-11-30 02:59:45 +0330 — fix(games): commit final board and Arena win or draw atomically
   Files: docs/http-api.md,docs/plugin-guides/arena.md docs/plugin-guides/games.md,internal/plugin/legacy_arena_storage.go internal/plugin/legacy_matched_game_storage.go,plugins/arena/match-results.ts plugins/arena/state-machine.ts,plugins/arena/types.ts plugins/games/matched-game.ts,tests/arena/arena-routes.test.ts tests/plugin/matched_game_test.go,todo.md
-- `0364d656` — 2026-11-29 23:17:13 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `84e6ecdb` — 2026-11-30 02:47:00 +0330 — feat(games): persist authenticated matched-room tic-tac-toe gameplay
-  Files: docs/http-api.md,docs/plugin-guides/games.md internal/plugin/legacy_matched_game_storage.go,internal/plugin/legacy_storage_adapter.go internal/plugin/legacy_table_admin.go,internal/plugin/registry_workers.go internal/plugin/user_session.go,plugins/games/index.ts plugins/games/matched-game.ts,plugins/games/plugin.yaml plugins/sdk-typescript/src/manifest-operations.generated.d.ts,tests/games/matched-tic-tac-toe.test.ts tests/plugin/matched_game_test.go,todo.md
-- `db5c1dd6` — 2026-11-29 22:52:23 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `48e75e84` — 2026-11-30 02:22:11 +0330 — feat(arena): expose authorized player snapshots and sequence recovery
-  Files: docs/http-api.md,docs/plugin-guides/arena.md internal/plugin/legacy_arena_storage.go,internal/plugin/legacy_matched_arena_storage.go internal/plugin/legacy_storage_adapter.go,internal/plugin/legacy_table_admin.go internal/plugin/user_session.go,plugins/arena/index.ts plugins/arena/plugin.yaml,plugins/arena/state-machine.ts plugins/sdk-typescript/src/manifest-operations.generated.d.ts,tests/arena/arena-routes.test.ts tests/plugin/matchmaking_pair_test.go,todo.md
-- `e697a64a` — 2026-11-29 22:49:19 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
