@@ -27,7 +27,7 @@ test("matched room provision validates the host-owned membership and emits only 
   ]);
 });
 
-test("room provisioning rejects forged admission context before emitting any observation", () => {
+test("room provisioning rejects forged admission context without emitting observations", () => {
   const actor = { kind: "user" as const, id: "alpha:alice", authenticated: true, level: "authenticated" as const };
   const ctx: PluginContext = {
     project: { id: "alpha", active: true }, plugin: { id: "rooms", version: "1" },
