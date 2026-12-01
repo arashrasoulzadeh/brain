@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `807991de` — 2026-12-01 19:57:56 +0330 — test(android): verify bounded socket callbacks and failure classification
+  Files: clients/android/src/main/kotlin/com/brain/client/GameWatch.kt,tests/android/WatchFrameListenerTest.kt
+- `8624221c` — 2026-12-01 16:25:58 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `71ed6ad1` — 2026-12-01 19:54:41 +0330 — test(android): verify canonical origins and reject malformed watch admission tickets
   Files: tests/android/NativeHttpBoundaryTest.kt
 - `0c759e10` — 2026-12-01 16:23:39 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: tests/android/PackagedPlayerAcceptanceTest.kt,tests/flutter/packaged_player_acceptance_test.dart tests/native/README.md,tests/native/packaged-fixture.mjs
 - `4327e3c1` — 2026-12-01 16:47:42 +0330 — test(clients): verify live watch updates and active permission revocation
   Files: tests/android/PackagedPlayerAcceptanceTest.kt,tests/flutter/packaged_player_acceptance_test.dart tests/native/README.md
-- `140228d3` — 2026-12-01 13:17:08 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `ecadf4d6` — 2026-12-01 16:46:33 +0330 — Merge verified live native SDK acceptance
-  Files: 
