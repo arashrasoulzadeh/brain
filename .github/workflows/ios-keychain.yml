@@ -1,0 +1,30 @@
+name: ios-keychain
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  simulator:
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: Select and boot available iOS simulator
+        run: |
+          set -euo pipefail
+          device="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; devices=json.load(sys.stdin)["devices"]; print(next(d["udid"] for runtime, entries in devices.items() if ".iOS-" in runtime for d in entries if d.get("isAvailable") and d["name"].startswith("iPhone")))')"
+          echo "BRAIN_IOS_SIMULATOR=$device" >> "$GITHUB_ENV"
+          if ! xcrun simctl list devices booted -j | grep -Fq "$device"; then
+            xcrun simctl boot "$device"
+          fi
+          xcrun simctl bootstatus "$device" -b
+      - name: Execute production Keychain bridge integration tests
+        run: bash tests/native/ios-keychain/run.sh "$BRAIN_IOS_SIMULATOR"
