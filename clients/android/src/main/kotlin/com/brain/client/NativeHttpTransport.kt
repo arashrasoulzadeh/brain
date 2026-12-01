@@ -12,6 +12,7 @@ import okio.BufferedSink
 import org.json.JSONObject
 import org.json.JSONTokener
 import java.net.URI
+import java.nio.ByteBuffer
 import java.util.concurrent.TimeUnit
 
 /** HTTP failures expose only the status, never a response body or credential. */
@@ -117,7 +118,8 @@ class AndroidNativeHttpTransport(origin: URI, val projectId: String) : AndroidTr
         if (action == "move") {
             val expected = payload.getValue("expectedRevision")
             val move = snapshot.moves.lastOrNull()
-            check(snapshot.revision == expected + 1 && move != null && move.revision == expected &&
+            // GameSnapshot.parse binds the final history entry to snapshot.revision - 1.
+            check(snapshot.revision == expected + 1 && move != null &&
                 move.playerId == userId && move.cell == payload.getValue("cell")) { "invalid move acknowledgement" }
         }
         return snapshot
@@ -153,10 +155,15 @@ class AndroidNativeHttpTransport(origin: URI, val projectId: String) : AndroidTr
                 }.build()
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) throw NativeHttpException(response.code)
-                val source = response.body?.source() ?: error("missing native response")
+                // A response returned by OkHttp's synchronous Call.execute always has a body.
+                val source = response.body!!.source()
                 check(!source.request(65537)) { "native response too large" }
-                val raw = source.readUtf8()
+                val bytes = source.readByteArray()
                 try {
+                    // Reject malformed UTF-8 rather than silently replacing invalid bytes.
+                    val raw = Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString()
+                    // JSONTokener treats a raw NUL as EOF; it must not hide trailing data.
+                    check('\u0000' !in raw)
                     val parser = JSONTokener(raw)
                     val value = parser.nextValue() as JSONObject
                     check(parser.nextClean() == 0.toChar())

@@ -36,6 +36,12 @@ class NativeHttpBoundaryTest {
             val http = AndroidNativeHttpTransport(origin, "dev")
             assertFailsWith<IllegalArgumentException> { http.send("auth.guest", "other", emptyMap()) }
             assertFailsWith<IllegalArgumentException> { http.send("auth.unknown", "dev", emptyMap()) }
+            // Distinct strings with the same JVM hash must not select an allowed operation.
+            for (action in listOf("guest", "resume", "refresh")) {
+                val collision = "bVth.$action"
+                assertEquals("auth.$action".hashCode(), collision.hashCode())
+                assertFailsWith<IllegalArgumentException> { http.send(collision, "dev", emptyMap()) }
+            }
             assertFailsWith<IllegalArgumentException> { http.send("auth.guest", "dev", mapOf("extra" to "x")) }
             assertFailsWith<IllegalArgumentException> { http.send("auth.resume", "dev", emptyMap()) }
             assertFailsWith<IllegalArgumentException> { http.send("auth.resume", "dev", mapOf("token" to "bad")) }
@@ -100,6 +106,32 @@ class NativeHttpBoundaryTest {
                 assertEquals("application/json", request.getHeader("Accept"))
                 assertTrue(request.getHeader("Content-Type")!!.startsWith("application/json"))
             }
+        }
+    }
+
+    @Test
+    fun malformedUtf8AndRawNulAreRejectedBeforeResponseUse(): Unit = runBlocking {
+        MockWebServer().use { server ->
+            server.start()
+            val http = AndroidNativeHttpTransport(URI(server.url("/").toString()), "dev")
+            val malformed = okio.Buffer().writeUtf8("{\"value\":\"")
+                .writeByte(0xc3).writeByte(0x28).writeUtf8("\"}")
+            server.enqueue(MockResponse().setBody(malformed))
+            server.enqueue(MockResponse().setBody("{}\u0000{\"hidden\":true}"))
+            repeat(2) {
+                val error = assertFailsWith<IllegalStateException> {
+                    http.send("auth.guest", "dev", emptyMap())
+                }
+                assertEquals("invalid native JSON response", error.message)
+            }
+            server.enqueue(MockResponse().setBody("{\"value\":\"سلام\",\"escaped\":\"\\u0000\"}"))
+            // Also exercise the synchronous withContext fast path on the IO dispatcher.
+            val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                http.send("auth.guest", "dev", emptyMap()) as Map<*, *>
+            }
+            assertEquals("سلام", result["value"])
+            assertEquals("\u0000", result["escaped"])
+            assertEquals(3, server.requestCount)
         }
     }
 

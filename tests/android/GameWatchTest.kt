@@ -492,7 +492,8 @@ class GameWatchTest {
                 }.toList()
             }
         }
-        assertEquals(terminal, error)
+        assertEquals(terminal.status, error.status)
+        assertEquals(terminal.message, error.message)
         assertEquals(2, attempts)
 
         for (failure in listOf(javax.net.ssl.SSLException("TLS rejected"),
@@ -506,7 +507,9 @@ class GameWatchTest {
                     }.toList()
                 }
             }
-            assertEquals(failure, rejected)
+            // Coroutine stack-trace recovery may copy exceptions across suspension.
+            assertEquals(failure.javaClass, rejected.javaClass)
+            assertEquals(failure.message, rejected.message)
             assertEquals(1, attempts)
         }
     }
