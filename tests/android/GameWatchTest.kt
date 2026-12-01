@@ -128,6 +128,9 @@ class GameWatchTest {
     fun rejectsMalformedOrForeignFramesAndRegressionsWithoutReconnect(): Unit = runBlocking {
         val cases = listOf(
             listOf("not-json"),
+            listOf("[]"),
+            listOf("null"),
+            listOf(snapshot(0) + "{}"),
             listOf(JSONObject(snapshot(0)).put("projectId", "other").toString()),
             listOf(JSONObject(snapshot(0)).put("roomId", "match-other").toString()),
             listOf(JSONObject(snapshot(0)).put("players", JSONArray(listOf(peer, "dev:outsider"))).toString()),
@@ -385,6 +388,57 @@ class GameWatchTest {
                 }
                 assertEquals("game watch state regressed or changed", failure.message)
                 assertEquals(listOf(revision), received)
+                assertEquals(3, server.requestCount)
+            }
+        }
+    }
+
+    @Test
+    fun upgradeFailuresRequireFreshTicketsAndPolicyDenialIsTerminal(): Unit = runBlocking {
+        for (retryable in listOf(429, 503)) {
+            MockWebServer().use { server ->
+                val first = "c".repeat(43)
+                val second = "d".repeat(43)
+                server.enqueue(MockResponse().setBody(JSONObject().put("userId", user).toString()))
+                server.enqueue(MockResponse().setBody(JSONObject().put("protocol", "brain.v1").put("ticket", first).toString()))
+                server.enqueue(MockResponse().setResponseCode(retryable).setBody("private reason"))
+                server.enqueue(MockResponse().setBody(JSONObject().put("userId", user).toString()))
+                server.enqueue(MockResponse().setBody(JSONObject().put("protocol", "brain.v1").put("ticket", second).toString()))
+                server.enqueue(MockResponse().setHeader("Sec-WebSocket-Protocol", "brain.v1")
+                    .withWebSocketUpgrade(object : WebSocketListener() {
+                        override fun onOpen(webSocket: WebSocket, response: Response) {
+                            webSocket.send(JSONObject(snapshot(5)).put("optional", JSONObject.NULL).toString())
+                        }
+                    }))
+                server.start()
+                val player = AndroidPlayerClient(AndroidNativeHttpTransport(URI(server.url("/").toString()), "dev"), storage()) { 1_000_000L }
+                val result = withTimeout(5_000) { player.watchGame(room).toList() }
+                assertEquals(listOf(5), result.map { it.revision })
+                assertEquals(user, result.single().winnerId)
+                assertEquals(6, server.requestCount)
+                val requests = List(6) { server.takeRequest(1, java.util.concurrent.TimeUnit.SECONDS) ?: error("missing request") }
+                assertEquals(listOf("POST", "POST", "GET", "POST", "POST", "GET"), requests.map { it.method })
+                assertEquals(listOf("/dev/auth/resume", "/dev/ws", "/dev/ws", "/dev/auth/resume", "/dev/ws", "/dev/ws"), requests.map { it.path })
+                assertEquals("brain.v1, ticket.$first", requests[2].getHeader("Sec-WebSocket-Protocol"))
+                assertEquals("brain.v1, ticket.$second", requests[5].getHeader("Sec-WebSocket-Protocol"))
+                for (i in listOf(2, 5)) {
+                    assertNull(requests[i].getHeader("Authorization"))
+                    assertEquals(server.url("/").toString().trimEnd('/'), requests[i].getHeader("Origin"))
+                }
+            }
+        }
+        for (code in listOf(401, 403, 404)) {
+            MockWebServer().use { server ->
+                server.enqueue(MockResponse().setBody(JSONObject().put("userId", user).toString()))
+                server.enqueue(MockResponse().setBody(JSONObject().put("protocol", "brain.v1").put("ticket", "c".repeat(43)).toString()))
+                server.enqueue(MockResponse().setResponseCode(code).setBody("private reason"))
+                server.start()
+                val player = AndroidPlayerClient(AndroidNativeHttpTransport(URI(server.url("/").toString()), "dev"), storage()) { 1_000_000L }
+                val failure = assertFailsWith<NativeHttpException> {
+                    withTimeout(5_000) { player.watchGame(room).toList() }
+                }
+                assertEquals(code, failure.status)
+                assertEquals("native request failed: HTTP $code", failure.message)
                 assertEquals(3, server.requestCount)
             }
         }
