@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `d66652bd` — 2026-12-01 13:52:51 +0330 — Merge shared native arena and matchmaking response coverage
+  Files: 
+- `813ca77c` — 2026-12-01 13:38:11 +0330 — test(clients): share arena and matchmaking response validation fixtures
+  Files: tests/android/ArenaResponseContractTest.kt,tests/flutter/arena_response_contract_test.dart tests/native/arena-responses.json
+- `6a4e4fec` — 2026-12-01 10:07:56 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `28f4e318` — 2026-12-01 13:33:00 +0330 — test(clients): share native game snapshot validation fixtures
   Files: tests/android/GameSnapshotContractTest.kt,tests/flutter/game_snapshot_contract_test.dart tests/native/game-snapshots.json
 - `9b99ea15` — 2026-12-01 09:59:13 +0000 — docs: update changelog [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: clients/javascript/src/game.ts,clients/javascript/src/index.ts docs/browser-quickstart.md,docs/sdk-reference.md tests/client/game-client.test.ts
 - `6fdb6a22` — 2026-11-30 12:33:10 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
-- `36e5201f` — 2026-11-30 16:02:32 +0330 — test(games): verify two-session socket broadcasts and revocation
-  Files: tests/plugin/matched_game_watch_test.go
-- `5e14d47e` — 2026-11-30 12:31:35 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `05bebe56` — 2026-11-30 16:01:21 +0330 — feat(games): push authorized committed snapshots to game watch sockets
-  Files: docs/http-api.md,docs/plugin-guides/games.md internal/plugin/legacy_matched_game_storage.go,internal/plugin/registry_workers.go internal/plugin/websocket_gateway.go,internal/plugin/websocket_registry.go plugins/games/index.ts,plugins/games/matched-game.ts plugins/games/plugin.yaml,plugins/sdk-typescript/src/manifest-operations.generated.d.ts tests/games/matched-tic-tac-toe.test.ts,tests/plugin/matched_game_test.go
