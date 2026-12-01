@@ -161,3 +161,33 @@ test("function worker rejects forbidden imports, invalid exports, invalid calls 
     assert.equal(result.frames.length, 2);
   }
 });
+
+test("function worker rejects a non-object bridge envelope even with altered sandbox serialization", () => {
+  const source = `export default async (_, ctx) => {
+    Object.prototype.toJSON = () => null;
+    try {
+      await ctx.execute("database.records.get", {});
+    } catch (error) {
+      if (error.message !== "Invalid plugin operation") throw error;
+      throw new Error("bridge correctly rejected malformed envelope");
+    }
+    throw new Error("unexpected bridge admission");
+  }`;
+  const result = run(source, [JSON.stringify(invocation())]);
+  assert.equal(result.status, 0, result.stderr);
+  failure(result.frames, "fixture");
+  assert.equal(result.frames.length, 2);
+});
+
+test("published function with a completed host call still has a finite execution deadline", () => {
+  const source = `export default async (_, ctx) => {
+    await ctx.execute("database.records.get", {id:"one"});
+    return new Promise(() => {});
+  }`;
+  const response = JSON.stringify({ hostResponse: { id: 1, output: { id: "one" } } });
+  const result = run(source, [JSON.stringify(invocation()), response]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(result.frames[1], { hostCall: { id: 1, operation: "database.records.get", input: { id: "one" } } });
+  failure(result.frames, "fixture");
+  assert.equal(result.frames.length, 3);
+});

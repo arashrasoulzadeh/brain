@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"testing"
 
 	"brain/internal/cortex"
@@ -104,5 +105,76 @@ func TestCoverageScheduledFunctionErrorRedaction(t *testing.T) {
 		if !errors.Is(got, tc.want) || got.Error() != tc.text {
 			t.Fatalf("unexpected public error: %v", got)
 		}
+	}
+}
+
+func TestCoverageFunctionDatabaseIntentCommitRechecksSavedRevision(t *testing.T) {
+	original, err := os.Getwd()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chdir(t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.Chdir(original); err != nil {
+			t.Error(err)
+		}
+	})
+	service := NewLifecycleService(nil, plugin.NewRegistry(1))
+	payload := json.RawMessage(`{"operations":[{"operation":"records.insert","payload":{"table":"items","fields":{"name":"fixture"}}}],"idempotency_key":"fixture-key"}`)
+	ctx := context.Background()
+	cancelled, cancel := context.WithCancel(ctx)
+	cancel()
+	for _, tc := range []struct {
+		ctx       context.Context
+		principal string
+	}{
+		{cancelled, "operator:fixture"},
+		{ctx, "user:fixture"},
+	} {
+		if _, err := service.commitFunctionDatabaseIntent(tc.ctx, "coverage", "sample", "source", tc.principal, payload); !errors.Is(err, plugin.ErrActorDenied) {
+			t.Fatalf("invalid actor or context: %v", err)
+		}
+	}
+	commit := func() error {
+		_, err := service.commitFunctionDatabaseIntent(ctx, "coverage", " sample ", "source", "operator:fixture", payload)
+		return err
+	}
+	if err := commit(); !errors.Is(err, plugin.ErrGrantDenied) {
+		t.Fatalf("missing saved draft: %v", err)
+	}
+	if err := os.MkdirAll(".local", 0o700); err != nil {
+		t.Fatal(err)
+	}
+	matching := FunctionDraft{ProjectID: "coverage", Name: "sample", Source: "source"}
+	stale := matching
+	stale.Source = "older source"
+	foreign := matching
+	foreign.ProjectID = "other"
+	for _, drafts := range [][]FunctionDraft{
+		{},
+		{foreign},
+		{stale},
+		{matching, matching},
+		{foreign, matching},
+	} {
+		raw, err := json.Marshal(drafts)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(functionDraftsPath, raw, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		// Even a matching draft cannot commit without an installed and authorized route.
+		if err := commit(); !errors.Is(err, plugin.ErrGrantDenied) {
+			t.Fatalf("unadmitted transaction reached storage: %v", err)
+		}
+	}
+	if err := os.WriteFile(functionDraftsPath, []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := commit(); !errors.Is(err, plugin.ErrGrantDenied) {
+		t.Fatalf("malformed saved draft: %v", err)
 	}
 }
