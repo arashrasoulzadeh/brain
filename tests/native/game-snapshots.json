@@ -1,0 +1,2637 @@
+[
+  {
+    "name": "initial",
+    "accepted": true,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 0,
+      "game": {
+        "board": [
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-0123456789abcdef",
+        "status": "active",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": []
+      }
+    }
+  },
+  {
+    "name": "legacy baseline",
+    "accepted": true,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 2,
+        "moves": [
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "empty retained history",
+    "accepted": true,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 3,
+        "moves": []
+      }
+    }
+  },
+  {
+    "name": "X victory",
+    "accepted": true,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 5,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          "X",
+          "O",
+          "O",
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "finished",
+        "winnerId": "dev:guest-0123456789abcdef",
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          },
+          {
+            "revision": 3,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 4
+          },
+          {
+            "revision": 4,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 2
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "O victory",
+    "accepted": true,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 6,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          "O",
+          "O",
+          null,
+          null,
+          "X"
+        ],
+        "turn": "dev:guest-0123456789abcdef",
+        "status": "finished",
+        "winnerId": "dev:guest-fedcba9876543210",
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          },
+          {
+            "revision": 3,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 4
+          },
+          {
+            "revision": 4,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 8
+          },
+          {
+            "revision": 5,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 5
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "draw",
+    "accepted": true,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 9,
+      "game": {
+        "board": [
+          "X",
+          "O",
+          "X",
+          "X",
+          "O",
+          "O",
+          "O",
+          "X",
+          "X"
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "finished",
+        "winnerId": null,
+        "draw": true
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 1
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 2
+          },
+          {
+            "revision": 3,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 4
+          },
+          {
+            "revision": 4,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 3
+          },
+          {
+            "revision": 5,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 5
+          },
+          {
+            "revision": 6,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 7
+          },
+          {
+            "revision": 7,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 6
+          },
+          {
+            "revision": 8,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 8
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "missing roster",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "short roster",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef"
+      ],
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "nonstring roster",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        7
+      ],
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "duplicate roster",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef"
+      ],
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "foreign project",
+    "accepted": false,
+    "value": {
+      "projectId": "other",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "foreign room",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-456",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "empty version",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": " ",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "nonstring version",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": 1,
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "caller absent",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:other",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "cross project player",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "other:guest"
+      ],
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "oversized player",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      ],
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "invalid player identifier",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:../peer"
+      ],
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "missing revision",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "fractional revision",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 1.5,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "string revision",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": "3",
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "negative revision",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": -1,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "out of range revision",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 10,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "large revision",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 4294967296,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "missing game",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 3,
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "invalid board shape",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 3,
+      "game": {
+        "board": {},
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "short board",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "invalid board symbol",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          "Z",
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "revision disagrees with board",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 2,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "impossible mark count",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "X",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "incorrect turn",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-0123456789abcdef",
+        "status": "active",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "invalid status",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "unknown",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "nonboolean draw",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": null,
+        "draw": "false"
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "missing winner field",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "nonstring winner",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": 5,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "foreign winner",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": "dev:outsider",
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "active draw",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": null,
+        "draw": true
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "active winner",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": "dev:guest-0123456789abcdef",
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "finished without winner",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "finished",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "premature draw",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "finished",
+        "winnerId": null,
+        "draw": true
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "draw with winner",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "finished",
+        "winnerId": "dev:guest-0123456789abcdef",
+        "draw": true
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "missing history",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": null,
+        "draw": false
+      }
+    }
+  },
+  {
+    "name": "negative baseline",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": -1,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "future baseline",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 4,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "missing moves",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0
+      }
+    }
+  },
+  {
+    "name": "missing retained move",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "invalid move object",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          "move",
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "bad move sequence",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 1,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "wrong move actor",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "nonstring actor",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": 5,
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "invalid move cell",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 9
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "move conflicts with board",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 2
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 1
+          }
+        ]
+      }
+    }
+  },
+  {
+    "name": "duplicate history cell",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "pluginVersion": "1.0.0",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "revision": 3,
+      "game": {
+        "board": [
+          "X",
+          "X",
+          null,
+          "O",
+          null,
+          null,
+          null,
+          null,
+          null
+        ],
+        "turn": "dev:guest-fedcba9876543210",
+        "status": "active",
+        "winnerId": null,
+        "draw": false
+      },
+      "history": {
+        "fromRevision": 0,
+        "moves": [
+          {
+            "revision": 0,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          },
+          {
+            "revision": 1,
+            "playerId": "dev:guest-fedcba9876543210",
+            "cell": 3
+          },
+          {
+            "revision": 2,
+            "playerId": "dev:guest-0123456789abcdef",
+            "cell": 0
+          }
+        ]
+      }
+    }
+  }
+]
