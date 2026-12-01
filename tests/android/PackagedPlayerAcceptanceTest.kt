@@ -50,18 +50,62 @@ class PackagedPlayerAcceptanceTest {
         }
     }
 
+    private fun checkpointGame(game: GameSnapshot): JSONObject = JSONObject()
+        .put("projectId", game.projectId).put("roomId", game.roomId)
+        .put("pluginVersion", game.pluginVersion).put("players", org.json.JSONArray(game.players))
+        .put("revision", game.revision).put("board", org.json.JSONArray(game.board))
+        .put("turn", game.turn).put("status", game.status)
+        .put("winnerId", game.winnerId ?: JSONObject.NULL).put("draw", game.draw)
+        .put("fromRevision", game.fromRevision).put("moves", org.json.JSONArray(game.moves.map {
+            JSONObject().put("revision", it.revision).put("playerId", it.playerId).put("cell", it.cell)
+        }))
+
     @Test
     fun twoGuestsPlayAndRecoverAgainstPackagedHost(): Unit = runBlocking {
         val origin = System.getenv("BRAIN_NATIVE_TEST_ORIGIN")
         assumeTrue(origin != null, "requires disposable packaged backend")
         require(Regex("http://127[.]0[.]0[.]1:[0-9]+").matches(origin!!))
-        fixture("setup")
-        val dir = Files.createTempDirectory("brain-native-acceptance-")
+        val phase = System.getenv("BRAIN_NATIVE_TEST_PHASE") ?: "play"
+        require(phase in setOf("play", "recover"))
+        val checkpoint = System.getenv("BRAIN_NATIVE_TEST_CHECKPOINT_DIR")?.let { Path.of(it).resolve("kotlin") }
+        require(phase != "recover" || checkpoint != null)
+        if (phase == "play") fixture("setup")
+        val dir = if (checkpoint == null) Files.createTempDirectory("brain-native-acceptance-")
+            else if (phase == "play") Files.createDirectory(checkpoint) else checkpoint
         try {
             val files = List(2) { dir.resolve("player-$it.json") }
             fun client(i: Int, clock: () -> Long = System::currentTimeMillis) =
                 AndroidPlayerClient(AndroidNativeHttpTransport(URI(origin), "native-kotlin-ci"), DiskStorage(files[i]), clock)
             withTimeout(180_000) {
+                if (phase == "recover") {
+                    val expected = JSONObject(Files.readString(dir.resolve("terminal.json")))
+                    val room = expected.getString("roomId")
+                    val users = expected.getJSONArray("users")
+                    val stored = files.map { Files.readString(it) }
+                    for (i in files.indices) {
+                        val record = JSONObject(stored[i])
+                        val session = client(i).restoreOrCreate()
+                        assertEquals(users.getString(i), session["userId"])
+                        assertTrue(session["token"] == record.getString("token"), "access token changed after restart")
+                        assertEquals(room, client(i).status("ticket-$i").matchId)
+                        assertEquals("assigned", client(i).status("ticket-$i").status)
+                        assertEquals("cancelled", client(i).status("cancelled-$i").status)
+                        val snapshot = client(i).gameSnapshot(room)
+                        assertTrue(expected.getJSONObject("game").similar(checkpointGame(snapshot)), "terminal snapshot changed after restart")
+                    }
+                    val result = client(0).arenaSnapshot(room)
+                    assertEquals("finished", result.state)
+                    assertEquals(expected.getString("resultId"), result.result?.resultId)
+                    assertEquals(expected.getString("completedAt"), result.result?.completedAt)
+                    assertEquals(listOf(expected.getJSONObject("game").getString("winnerId")), result.result?.winnerIds)
+                    val watched = withTimeout(20_000) { client(0).watchGame(room).first() }
+                    assertTrue(expected.getJSONObject("game").similar(checkpointGame(watched)))
+                    assertFailsWith<NativeHttpException> { client(1).watchGame(room).first() }
+                    assertFailsWith<NativeHttpException> { client(0).moveGame(room, 8, 5) }
+                    assertTrue(expected.getJSONObject("game").similar(checkpointGame(client(0).gameSnapshot(room))))
+                    assertTrue(stored == files.map { Files.readString(it) }, "credential records changed after restart")
+                    return@withTimeout
+                }
                 val sessions = files.indices.map { client(it).restoreOrCreate() }
                 val users = sessions.map { it.getValue("userId") as String }
                 assertNotEquals(users[0], users[1])
@@ -197,9 +241,16 @@ class PackagedPlayerAcceptanceTest {
                 assertEquals(5, result.moves.size)
                 assertEquals("finished", client(0).arenaSnapshot(room).state)
                 assertEquals(result, client(0).watchGame(room).first())
+                if (checkpoint != null) {
+                    val arena = checkNotNull(client(0).arenaSnapshot(room).result)
+                    Files.writeString(dir.resolve("terminal.json"), JSONObject()
+                        .put("roomId", room).put("users", org.json.JSONArray(users))
+                        .put("game", checkpointGame(result)).put("resultId", arena.resultId)
+                        .put("completedAt", arena.completedAt).toString())
+                }
             }
         } finally {
-            dir.toFile().deleteRecursively()
+            if (checkpoint == null) dir.toFile().deleteRecursively()
         }
     }
 }

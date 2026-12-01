@@ -38,17 +38,68 @@ Future<void> _fixture(List<String> args) async {
   if (result.exitCode != 0) throw StateError('native test fixture failed: ${result.stderr}');
 }
 
+Map<String, Object?> _checkpointGame(GameSnapshot game) => {
+  'projectId': game.projectId, 'roomId': game.roomId, 'pluginVersion': game.pluginVersion,
+  'players': game.players, 'revision': game.revision, 'board': game.board,
+  'turn': game.turn, 'status': game.status, 'winnerId': game.winnerId, 'draw': game.draw,
+  'fromRevision': game.fromRevision,
+  'moves': game.moves.map((move) => {
+    'revision': move.revision, 'playerId': move.playerId, 'cell': move.cell,
+  }).toList(),
+};
+
 void main() {
   final origin = Platform.environment['BRAIN_NATIVE_TEST_ORIGIN'];
   test('two native guests play and recover against packaged host', () async {
     expect(RegExp(r'^http://127[.]0[.]0[.]1:[0-9]+$').hasMatch(origin!), isTrue);
-    await _fixture(['setup']);
-    final directory = await Directory.systemTemp.createTemp('brain-native-acceptance-');
-    addTearDown(() => directory.delete(recursive: true));
+    final phase = Platform.environment['BRAIN_NATIVE_TEST_PHASE'] ?? 'play';
+    expect(['play', 'recover'], contains(phase));
+    final checkpoint = Platform.environment['BRAIN_NATIVE_TEST_CHECKPOINT_DIR'];
+    if (phase == 'recover') expect(checkpoint, isNotNull);
+    if (phase == 'play') await _fixture(['setup']);
+    final directory = checkpoint == null
+        ? await Directory.systemTemp.createTemp('brain-native-acceptance-')
+        : Directory('$checkpoint/flutter');
+    if (checkpoint != null && phase == 'play') {
+      expect(await directory.exists(), isFalse);
+      await directory.create();
+    }
+    if (checkpoint == null) addTearDown(() => directory.delete(recursive: true));
     final files = List.generate(2, (i) => File('${directory.path}/player-$i.json'));
     NativePlayerClient client(int i, {int Function()? clock}) =>
         NativePlayerClient(NativeHttpTransport(Uri.parse(origin), 'native-flutter-ci'),
             _DiskStorage(files[i]), now: clock);
+    final terminalFile = File('${directory.path}/terminal.json');
+    if (phase == 'recover') {
+      final expected = jsonDecode(await terminalFile.readAsString()) as Map;
+      final room = expected['roomId'] as String;
+      final stored = await Future.wait(files.map((file) => file.readAsString()));
+      for (var i = 0; i < files.length; i++) {
+        final record = jsonDecode(stored[i]) as Map;
+        final session = await client(i).restoreOrCreate();
+        expect(session['userId'], expected['users'][i]);
+        expect(session['token'] == record['token'], isTrue, reason: 'access token changed after restart');
+        final ticket = await client(i).status('ticket-$i');
+        expect(ticket.matchId, room);
+        expect(ticket.status, 'assigned');
+        expect((await client(i).status('cancelled-$i')).status, 'cancelled');
+        expect(_checkpointGame(await client(i).gameSnapshot(room)), expected['game']);
+      }
+      final arena = await client(0).arenaSnapshot(room);
+      expect(arena.state, 'finished');
+      expect(arena.result?.resultId, expected['resultId']);
+      expect(arena.result?.completedAt, expected['completedAt']);
+      expect(arena.result?.winnerIds, [expected['game']['winnerId']]);
+      final watched = await client(0).watchGame(room).first.timeout(const Duration(seconds: 20));
+      expect(_checkpointGame(watched), expected['game']);
+      await expectLater(client(1).watchGame(room).first, throwsA(isA<NativeHttpException>()));
+      await expectLater(client(0).moveGame(room, 8, 5), throwsA(isA<NativeHttpException>()));
+      expect(_checkpointGame(await client(0).gameSnapshot(room)), expected['game']);
+      final after = await Future.wait(files.map((file) => file.readAsString()));
+      expect(after.asMap().entries.every((entry) => entry.value == stored[entry.key]), isTrue,
+          reason: 'credential records changed after restart');
+      return;
+    }
     final sessions = [await client(0).restoreOrCreate(), await client(1).restoreOrCreate()];
     final users = sessions.map((s) => s['userId'] as String).toList();
     expect(users[0], isNot(users[1]));
@@ -190,6 +241,13 @@ void main() {
     expect(terminalWatch.revision, result.revision);
     expect(terminalWatch.board, result.board);
     expect(terminalWatch.winnerId, result.winnerId);
+    if (checkpoint != null) {
+      final arena = (await client(0).arenaSnapshot(room)).result!;
+      await terminalFile.writeAsString(jsonEncode({
+        'roomId': room, 'users': users, 'game': _checkpointGame(result),
+        'resultId': arena.resultId, 'completedAt': arena.completedAt,
+      }), flush: true);
+    }
   }, skip: origin == null ? 'requires disposable packaged backend' : false,
       timeout: const Timeout(Duration(minutes: 5)));
 }
