@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `c6f9ff6f` — 2026-12-01 19:32:19 +0330 — fix(ci): stage Flutter browser test within package root
+  Files: .github/workflows/coverage.yml
+- `101953c3` — 2026-12-01 15:57:22 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `773989c5` — 2026-12-01 19:26:19 +0330 — test(flutter): enforce native credential storage policy in VM and browser
   Files: .github/workflows/coverage.yml,clients/flutter/lib/platform_secure_token_storage.dart clients/flutter/lib/src/native_storage_policy.dart,tests/flutter-web/native_storage_policy_test.dart tests/flutter/native_storage_policy_test.dart
 - `2b370b99` — 2026-12-01 15:50:20 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: 
 - `68fb59c8` — 2026-12-01 13:53:51 +0330 — test(clients): share guest credential and session recovery contracts
   Files: tests/android/GuestAuthContractTest.kt,tests/flutter/guest_auth_contract_test.dart tests/native/guest-credentials.json
-- `faa6dd68` — 2026-12-01 10:23:06 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `d66652bd` — 2026-12-01 13:52:51 +0330 — Merge shared native arena and matchmaking response coverage
-  Files: 
