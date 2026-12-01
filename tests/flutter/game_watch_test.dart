@@ -66,7 +66,8 @@ void main() {
         });
         socket.add(snapshot(0));
         if (sockets == 1) {
-          await socket.close(1012);
+          // Dart reserves 1012 for application close calls; 1001 is portable.
+          await socket.close(1001);
         } else {
           socket.add(snapshot(5));
         }
