@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `2185b065` — 2026-12-01 20:44:18 +0330 — test(functions): exercise real sandbox worker and bound raw invocation before parsing
+  Files: scripts/function-worker.mjs,tests/coverage/function-worker.test.ts
+- `c62ec580` — 2026-12-01 16:41:55 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `5ab960a1` — 2026-12-01 20:10:55 +0330 — fix(android): dispatch blocking HTTP directly and verify remaining coverage boundaries
   Files: clients/android/src/main/kotlin/com/brain/client/NativeHttpTransport.kt,tests/android/GameWatchTest.kt tests/android/NativeHttpTransportTest.kt
 - `d37e531a` — 2026-12-01 16:38:08 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `c41f0a89` — 2026-12-01 17:20:17 +0330 — Merge verified native worker and full host restart acceptance
   Files: 
-- `2a243a61` — 2026-12-01 17:08:38 +0330 — test(runtime): verify ticket expiry and atomic terminal draw
-  Files: scripts/test-runtime-api.mjs
-- `56369ddf` — 2026-12-01 17:05:31 +0330 — test(clients): verify native state across full host restart
-  Files: .github/workflows/test.yml,tests/android/PackagedPlayerAcceptanceTest.kt tests/flutter/packaged_player_acceptance_test.dart,tests/native/README.md
