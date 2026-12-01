@@ -71,6 +71,7 @@ switch (phase) {
       for (const op of ["queue","status","match","cancel"]) {
         const operation="matchmaking.player."+op;
         await grant("p"+i+"-"+op,"user:"+users[i],"matchmaking",operation,operation,"ticket-"+i);
+        await grant("p"+i+"-cancelled-"+op,"user:"+users[i],"matchmaking",operation,operation,"cancelled-"+i);
       }
     }
     break;
