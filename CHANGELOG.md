@@ -3,6 +3,14 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `4c47edf5` — 2026-12-01 13:28:24 +0330 — Merge native watch rejection and redirect regression coverage
+  Files: 
+- `62effdd3` — 2026-12-01 13:28:17 +0330 — fix(tests): use Dart-supported transient websocket close code
+  Files: tests/flutter/game_watch_test.dart
+- `9b362ce0` — 2026-12-01 09:41:24 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
+- `57418e7c` — 2026-12-01 13:10:28 +0330 — test(clients): exercise native watch rejection and redirect boundaries
+  Files: tests/android/GameWatchTest.kt,tests/flutter/game_watch_test.dart
 - `56dbdabd` — 2026-12-01 13:09:41 +0330 — Merge native packaged acceptance and socket verification fixes
   Files: 
 - `3893c422` — 2026-12-01 13:09:36 +0330 — fix(tests): preserve exact watch destination across Dart and CI relay
@@ -95,11 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `decf95e3` — 2026-11-30 15:23:57 +0330 — feat(games): admit authenticated game moves and snapshots on WebSocket gateway
   Files: docs/http-api.md,docs/plugin-guides/games.md internal/plugin/legacy_matched_game_storage.go,plugins/games/index.ts plugins/games/matched-game.ts,plugins/games/plugin.yaml plugins/sdk-typescript/src/manifest-operations.generated.d.ts,tests/games/matched-tic-tac-toe.test.ts tests/plugin/matched_game_test.go
-- `12239831` — 2026-11-30 11:52:38 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `a307d9c6` — 2026-11-30 15:22:27 +0330 — style(tests): format matched-game replay fixture
-  Files: tests/plugin/matched_game_test.go
-- `43b1d0c5` — 2026-11-30 09:14:07 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `bd7b8c8c` — 2026-11-30 12:43:52 +0330 — feat(games): persist authenticated move replay history with board state
-  Files: docs/http-api.md,docs/plugin-guides/games.md internal/plugin/legacy_matched_game_storage.go,tests/plugin/matched_game_test.go
