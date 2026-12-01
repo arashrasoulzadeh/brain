@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `a9675901` — 2026-12-01 19:34:41 +0330 — fix(ci): run Flutter Chrome acceptance from conventional test root
+  Files: .github/workflows/coverage.yml
+- `b1928276` — 2026-12-01 16:04:16 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `041aaf0f` — 2026-12-01 19:33:18 +0330 — test(android): verify complete game and arena projections and integral bounds
   Files: tests/android/ArenaResponseContractTest.kt,tests/android/GameSnapshotContractTest.kt
 - `c1e2b7e8` — 2026-12-01 16:02:34 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: 
 - `b88286fd` — 2026-12-01 15:28:50 +0330 — fix(tests): type Flutter guest request fixture explicitly
   Files: tests/flutter/native_http_boundary_test.dart
-- `959fd4f9` — 2026-12-01 13:56:17 +0330 — test(clients): exercise native HTTP request and response boundaries
-  Files: tests/android/NativeHttpBoundaryTest.kt,tests/flutter/native_http_boundary_test.dart
-- `9f0a2799` — 2026-12-01 10:25:38 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
