@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `dc0aff8d` — 2026-12-01 19:43:08 +0330 — test(android): exercise WebSocket upgrade retry and strict frame parsing
+  Files: tests/android/GameWatchTest.kt
+- `d3017828` — 2026-12-01 16:08:33 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `540bf2f5` — 2026-12-01 19:36:44 +0330 — test(android): verify player argument and session rejection before side effects
   Files: tests/android/NativeHttpBoundaryTest.kt
 - `9f45c5a6` — 2026-12-01 16:04:58 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: 
 - `4fbd6c2f` — 2026-12-01 15:58:36 +0330 — fix(tests): omit Dart protocol selector for unnegotiated upgrade
   Files: tests/flutter/game_watch_test.dart
-- `35b70f55` — 2026-12-01 15:30:06 +0330 — test(clients): exercise native watch retry budgets and cancellation
-  Files: tests/android/GameWatchTest.kt,tests/flutter/game_watch_test.dart
-- `f81948bd` — 2026-12-01 11:59:09 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
