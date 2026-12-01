@@ -1,0 +1,107 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:brain_flutter_client/native_http_transport.dart';
+import 'package:brain_flutter_client/secure_token_storage.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  const user = 'dev:guest-0123456789abcdef';
+  const peer = 'dev:guest-fedcba9876543210';
+  const room = 'match-123';
+  final token = List.filled(64, 'a').join();
+  String snapshot(int revision) {
+    final cells = [0, 3, 1, 4, 2];
+    final board = List<String?>.filled(9, null);
+    final moves = <Map<String, Object?>>[];
+    for (var i = 0; i < revision; i++) {
+      board[cells[i]] = i.isEven ? 'X' : 'O';
+      moves.add({'revision': i, 'playerId': i.isEven ? user : peer, 'cell': cells[i]});
+    }
+    return jsonEncode({'projectId': 'dev', 'roomId': room, 'pluginVersion': '1.0.0',
+      'players': [user, peer], 'revision': revision, 'game': {'board': board,
+        'turn': revision.isEven ? user : peer, 'status': revision == 5 ? 'finished' : 'active',
+        'winnerId': revision == 5 ? user : null, 'draw': false},
+      'history': {'fromRevision': 0, 'moves': moves}});
+  }
+
+  Future<NativePlayerClient> player(HttpServer server) async {
+    final storage = MemoryTokenStorage();
+    await storage.write(jsonEncode({'userId': user, 'username': user.split(':').last,
+      'guest': true, 'token': token, 'refreshToken': List.filled(64, 'b').join(),
+      'expiresAt': 2000000, 'refreshExpiresAt': 9000000}));
+    return NativePlayerClient(NativeHttpTransport(Uri.parse('http://127.0.0.1:${server.port}'), 'dev'),
+        storage, now: () => 1000000);
+  }
+
+  test('watch reconnect uses fresh ticket and suppresses duplicate revision', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    var tickets = 0;
+    var sockets = 0;
+    final secrets = <String>[];
+    server.listen((request) async {
+      if (request.uri.path == '/dev/auth/resume') {
+        await request.drain<void>();
+        request.response.write(jsonEncode({'userId': user}));
+        await request.response.close();
+      } else if (request.method == 'POST') {
+        final body = jsonDecode(await utf8.decoder.bind(request).join());
+        expect(request.uri.path, '/dev/ws');
+        expect(body, {'path': '/games/tic-tac-toe/$room/watch'});
+        expect(request.headers.value('authorization'), 'Bearer $token');
+        expect(request.headers.value('origin'), 'http://127.0.0.1:${server.port}');
+        final secret = List.filled(43, ++tickets == 1 ? 'c' : 'd').join();
+        secrets.add(secret);
+        request.response.write(jsonEncode({'protocol': 'brain.v1', 'ticket': secret}));
+        await request.response.close();
+      } else {
+        expect(request.uri.path, '/dev/ws');
+        expect(request.headers.value('authorization'), isNull);
+        expect(request.headers.value('origin'), 'http://127.0.0.1:${server.port}');
+        final expected = secrets[sockets++];
+        final socket = await WebSocketTransformer.upgrade(request, protocolSelector: (protocols) {
+          expect(protocols, ['brain.v1', 'ticket.$expected']);
+          return 'brain.v1';
+        });
+        socket.add(snapshot(0));
+        if (sockets == 1) {
+          await socket.close(1012);
+        } else {
+          socket.add(snapshot(5));
+        }
+      }
+    });
+    final client = await player(server);
+    final values = await client.watchGame(room).toList().timeout(const Duration(seconds: 10));
+    expect(values.map((s) => s.revision), [0, 5]);
+    expect(values.last.winnerId, user);
+    expect(tickets, 2);
+    expect(sockets, 2);
+  });
+
+  test('policy close is terminal and does not issue another ticket', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    var tickets = 0;
+    server.listen((request) async {
+      if (request.uri.path == '/dev/auth/resume') {
+        await request.drain<void>();
+        request.response.write(jsonEncode({'userId': user}));
+        await request.response.close();
+      } else if (request.method == 'POST') {
+        tickets++;
+        await request.drain<void>();
+        request.response.write(jsonEncode({'protocol': 'brain.v1', 'ticket': List.filled(43, 'c').join()}));
+        await request.response.close();
+      } else {
+        final socket = await WebSocketTransformer.upgrade(request, protocolSelector: (_) => 'brain.v1');
+        await socket.close(1008, 'private reason');
+      }
+    });
+    final client = await player(server);
+    await expectLater(client.watchGame(room).toList().timeout(const Duration(seconds: 5)),
+        throwsA(isA<StateError>().having((e) => e.message, 'message', 'game watch closed: 1008')));
+    expect(tickets, 1);
+  });
+}

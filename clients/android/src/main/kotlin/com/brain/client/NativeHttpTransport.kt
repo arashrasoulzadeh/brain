@@ -123,6 +123,18 @@ class AndroidNativeHttpTransport(origin: URI, val projectId: String) : AndroidTr
         return snapshot
     }
 
+    internal suspend fun watchTicket(roomId: String, session: Map<String, Any>): WatchTicket {
+        requireMatchId(roomId)
+        val token = session["token"] as? String
+        val caller = session["userId"] as? String
+        require(validAccess(token) && caller != null) { "invalid player session" }
+        val value = post("/ws", mapOf("path" to "/games/tic-tac-toe/$roomId/watch"), token)
+        val ticket = value["ticket"]
+        check(value["protocol"] == "brain.v1" && ticket is String &&
+            Regex("[A-Za-z0-9_-]{43}").matches(ticket)) { "invalid watch ticket" }
+        return WatchTicket(base + "/ws", ticket, caller, base.substringBeforeLast("/"))
+    }
+
     private suspend fun post(path: String, payload: Map<String, Any>, token: String?): Map<String, Any> =
         withContext(Dispatchers.IO) {
             val encoded = JSONObject(payload).toString().toRequestBody("application/json".toMediaType())
@@ -135,7 +147,10 @@ class AndroidNativeHttpTransport(origin: URI, val projectId: String) : AndroidTr
             }
             val request = Request.Builder().url(base + path).post(body)
                 .header("Accept", "application/json").header("Cache-Control", "no-store")
-                .apply { if (token != null) header("Authorization", "Bearer $token") }.build()
+                .apply {
+                    if (token != null) header("Authorization", "Bearer $token")
+                    if (path == "/ws") header("Origin", base.substringBeforeLast("/"))
+                }.build()
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) throw NativeHttpException(response.code)
                 val source = response.body?.source() ?: error("missing native response")

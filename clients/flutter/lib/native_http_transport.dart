@@ -9,6 +9,7 @@ import 'secure_token_storage.dart';
 
 part 'matched_arena.dart';
 part 'game_snapshot.dart';
+part 'game_watch.dart';
 
 /// Deliberately excludes response bodies and credentials from HTTP errors.
 class NativeHttpException implements Exception {
@@ -93,6 +94,19 @@ class NativeHttpTransport {
       }
     }
     return snapshot;
+  }
+
+  Future<_WatchTicket> _watchTicket(String roomId, Map<String, Object?> session) async {
+    final token = session['token'];
+    final caller = session['userId'];
+    if (!_validAccess(token) || caller is! String) throw StateError('invalid player session');
+    final value = await _post('/ws', {'path': '/games/tic-tac-toe/$roomId/watch'}, token: token as String);
+    final ticket = value['ticket'];
+    if (value['protocol'] != 'brain.v1' || ticket is! String || ticket.length != 43 ||
+        RegExp(r'^[A-Za-z0-9_-]{43}$').firstMatch(ticket)?.end != 43) {
+      throw StateError('invalid watch ticket');
+    }
+    return _WatchTicket(_base.replace(path: '${_base.path}/ws'), ticket, caller);
   }
 
   Future<Map<String, Object?>> _post(String path, Map<String, Object?> body, {String? token}) async {
