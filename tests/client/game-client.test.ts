@@ -121,3 +121,142 @@ test("game watch stops on authorization denial, bad snapshot or revision rollbac
   await rejects(exhausted.client.watch(() => {}, signal), /reconnect exhausted/);
   equal(exhausted.sockets.length, 6);
 });
+
+test("game client rejects every malformed snapshot field without delivering it", async () => {
+  const valid = snapshot(1);
+  const game = valid.game;
+  const history = valid.history;
+  const move = history.moves[0];
+  const malformed: unknown[] = [
+    null, { ...valid, projectId: "other" }, { ...valid, roomId: "other" },
+    { ...valid, pluginVersion: 1 }, { ...valid, pluginVersion: "" },
+    { ...valid, players: null }, { ...valid, players: ["dev:alice"] },
+    { ...valid, players: ["dev:alice", "dev:alice"] },
+    { ...valid, players: ["dev:alice", 1] }, { ...valid, players: ["dev:alice", "other:bob"] },
+    ...["1", 1.5, -1, 10].map(revision => ({ ...valid, revision })),
+    { ...valid, game: null }, { ...valid, game: { ...game, board: null } },
+    { ...valid, game: { ...game, board: [] } },
+    { ...valid, game: { ...game, board: ["Z", ...Array(8).fill(null)] } },
+    { ...valid, game: { ...game, turn: "dev:other" } },
+    { ...valid, game: { ...game, status: "pending" } },
+    { ...valid, game: { ...game, draw: 0 } },
+    { ...valid, game: { ...game, winnerId: "dev:other" } },
+    { ...valid, history: null },
+    ...[0.5, -1, 2].map(fromRevision => ({ ...valid, history: { ...history, fromRevision } })),
+    { ...valid, history: { ...history, moves: null } },
+    { ...valid, history: { ...history, moves: [] } },
+    ...[null, { ...move, revision: 1 }, { ...move, playerId: "dev:other" },
+      { ...move, cell: 0.5 }, { ...move, cell: -1 }, { ...move, cell: 9 }]
+      .map(entry => ({ ...valid, history: { ...history, moves: [entry] } })),
+  ];
+  for (const raw of malformed) {
+    const client = new GameClient("https://brain.example", "dev", "match-1", () => "session", {
+      fetch: async () => new Response(JSON.stringify(raw)),
+    });
+    await rejects(client.snapshot(), /invalid game snapshot/);
+  }
+  const truncated = { ...valid, history: { fromRevision: 1, moves: [] } };
+  const finished = { ...valid, game: { ...game, status: "finished", winnerId: "dev:alice" } };
+  for (const raw of [truncated, finished]) {
+    const client = new GameClient("https://brain.example", "dev", "match-1", () => "session", {
+      fetch: async () => new Response(JSON.stringify(raw)),
+    });
+    deepEqual(await client.snapshot(), raw);
+  }
+});
+
+test("game client validates constructor, move and session boundaries", async () => {
+  for (const delay of [0, 0.5, 1001, NaN]) {
+    throws(() => new GameClient("https://brain.example", "dev", "match-1", () => "token", { retryBaseMs: delay }), /retry delay/);
+  }
+  throws(() => new GameClient("https://brain.example", "dev", "a".repeat(129), () => "token"), /invalid game room/);
+  const f = fixture();
+  for (const [cell, revision] of [[0.5, 0], [-1, 0], [9, 0], [0, 0.5], [0, -1], [0, 10]]) {
+    throws(() => f.client.move(cell, revision), /invalid game move/);
+  }
+  for (const token of ["", "a".repeat(1025), "two words", 123]) {
+    const client = new GameClient("https://brain.example", "dev", "match-1", () => token as string, {
+      fetch: async () => { throw new Error("unexpected HTTP dispatch"); },
+    });
+    await rejects(client.start(), /session required/);
+  }
+});
+
+test("game watch rejects malformed tickets and limits retryable HTTP statuses", async () => {
+  const signal = new AbortController().signal;
+  for (const ticket of [null, {}, { ticket: 1 }, { ticket: "short" }, { ticket: "a".repeat(43), protocol: "other" }]) {
+    let calls = 0;
+    const client = new GameClient("https://brain.example", "dev", "match-1", () => "session", {
+      fetch: async () => { calls++; return new Response(JSON.stringify(ticket)); },
+      retryBaseMs: 1,
+    });
+    await rejects(client.watch(() => {}, signal), /invalid game socket ticket/);
+    equal(calls, 1);
+  }
+  for (const status of [429, 500, 599]) {
+    const f = fixture();
+    f.setStatus(status);
+    await rejects(f.client.watch(() => {}, signal), /reconnect exhausted/);
+    equal(f.calls.length, 6);
+    equal(f.sockets.length, 0);
+  }
+  for (const status of [428, 430, 499]) {
+    const f = fixture();
+    f.setStatus(status);
+    await rejects(f.client.watch(() => {}, signal), new RegExp("HTTP " + status));
+    equal(f.calls.length, 1);
+  }
+  let failures = 0;
+  const client = new GameClient("https://brain.example", "dev", "match-1", () => "session", {
+    fetch: async () => { failures++; throw new TypeError("network disconnected"); },
+    retryBaseMs: 1,
+  });
+  await rejects(client.watch(() => {}, signal), /reconnect exhausted/);
+  equal(failures, 6);
+});
+
+test("game watch validates socket protocol, frame bytes and downstream errors", async () => {
+  for (const data of [new Uint8Array(1), "x".repeat(65537), JSON.stringify({ ...snapshot(0), padding: "é".repeat(33000) })]) {
+    const f = fixture();
+    f.setFrames(socket => socket.onmessage?.call(socket, { data } as MessageEvent));
+    await rejects(f.client.watch(() => {}, new AbortController().signal), /invalid game socket frame/);
+    equal(f.sockets.length, 1);
+  }
+  const changed = fixture();
+  changed.setFrames(socket => {
+    emit(socket, snapshot(0));
+    emit(socket, { ...snapshot(1), pluginVersion: "other" });
+  });
+  await rejects(changed.client.watch(() => {}, new AbortController().signal), /plugin version changed/);
+  const rejected = fixture();
+  rejected.setFrames(socket => emit(socket, snapshot(0)));
+  await rejects(rejected.client.watch(() => { throw "fixture"; }, new AbortController().signal), /snapshot rejected/);
+  const protocol = new GameClient("https://brain.example", "dev", "match-1", () => "session", {
+    fetch: async () => new Response(JSON.stringify({ ticket: "a".repeat(43), protocol: "brain.v1" })),
+    socket: () => {
+      const socket = { protocol: "other", close() {}, onopen: null } as unknown as WebSocket;
+      queueMicrotask(() => socket.onopen?.call(socket, new Event("open")));
+      return socket;
+    },
+  });
+  await rejects(protocol.watch(() => {}, new AbortController().signal), /invalid game socket protocol/);
+});
+
+test("game watch observes cancellation before and during admission", async () => {
+  const controller = new AbortController();
+  controller.abort();
+  const f = fixture();
+  await f.client.watch(() => {}, controller.signal);
+  equal(f.calls.length, 0);
+  const duringToken = new AbortController();
+  const client = new GameClient("https://brain.example", "dev", "match-1", () => {
+    duringToken.abort();
+    return "session";
+  }, { fetch: async () => { throw new Error("unexpected HTTP dispatch"); } });
+  await client.watch(() => {}, duringToken.signal);
+  const duringFetch = new AbortController();
+  const waiting = new GameClient("https://brain.example", "dev", "match-1", () => "session", {
+    fetch: async () => { duringFetch.abort(); throw new Error("cancelled"); },
+  });
+  await waiting.watch(() => {}, duringFetch.signal);
+});

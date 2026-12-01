@@ -90,7 +90,7 @@ export class GameClient {
         ticket = value.ticket;
       } catch (error) {
         if (signal.aborted) return;
-        if (!(error instanceof TypeError) && !(error instanceof GameHTTPError && (error.status === 429 || error.status >= 500))) throw error;
+        if (!(error instanceof TypeError) && !(error instanceof GameHTTPError && (error.status === 429 || (error.status >= 500 && error.status <= 599)))) throw error;
         if (++failures > 5) throw new Error("game watch reconnect exhausted");
         await delay(this.retryBaseMs * 2 ** (failures - 1), signal);
         continue;
@@ -184,7 +184,7 @@ export class GameClient {
       };
       socket.onmessage = event => {
         try {
-          if (typeof event.data !== "string" || event.data.length > 65536) throw new Error("invalid game socket frame");
+          if (typeof event.data !== "string" || new TextEncoder().encode(event.data).byteLength > 65536) throw new Error("invalid game socket frame");
           accept(this.parseSnapshot(JSON.parse(event.data)));
           received = true;
           clearTimeout(timeout);
