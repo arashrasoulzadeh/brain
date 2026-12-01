@@ -118,4 +118,62 @@ class GameWatchTest {
             assertEquals(3, server.requestCount)
         }
     }
+
+
+    @Test
+    fun rejectsMalformedOrForeignFramesAndRegressionsWithoutReconnect(): Unit = runBlocking {
+        val cases = listOf(
+            listOf("not-json"),
+            listOf(JSONObject(snapshot(0)).put("projectId", "other").toString()),
+            listOf(JSONObject(snapshot(0)).put("roomId", "match-other").toString()),
+            listOf(JSONObject(snapshot(0)).put("players", JSONArray(listOf(peer, "dev:outsider"))).toString()),
+            listOf(snapshot(1), snapshot(0)),
+            listOf(snapshot(0), JSONObject(snapshot(0)).put("pluginVersion", "2.0.0").toString()),
+            listOf(snapshot(1), JSONObject(snapshot(1)).apply {
+                getJSONObject("history").getJSONArray("moves").getJSONObject(0).put("cell", 8)
+            }.toString())
+        )
+        for (frames in cases) {
+            MockWebServer().use { server ->
+                server.enqueue(MockResponse().setBody(JSONObject().put("userId", user).toString()))
+                server.enqueue(MockResponse().setBody(JSONObject().put("protocol", "brain.v1").put("ticket", "c".repeat(43)).toString()))
+                server.enqueue(MockResponse().setHeader("Sec-WebSocket-Protocol", "brain.v1")
+                    .withWebSocketUpgrade(object : WebSocketListener() {
+                        override fun onOpen(webSocket: WebSocket, response: Response) {
+                            for (frame in frames) webSocket.send(frame)
+                        }
+                    }))
+                server.start()
+                val player = AndroidPlayerClient(AndroidNativeHttpTransport(URI(server.url("/").toString()), "dev"), storage()) { 1_000_000L }
+                assertFailsWith<IllegalStateException> {
+                    withTimeout(5_000) { player.watchGame(room).toList() }
+                }
+                assertEquals(3, server.requestCount)
+            }
+        }
+    }
+
+    @Test
+    fun rejectsInvalidTicketAndUpgradeRedirectWithoutLeakingCredentials(): Unit = runBlocking {
+        for (redirect in listOf(false, true)) {
+            MockWebServer().use { server ->
+                MockWebServer().use { foreign ->
+                    foreign.start()
+                    server.enqueue(MockResponse().setBody(JSONObject().put("userId", user).toString()))
+                    server.enqueue(MockResponse().setBody(JSONObject().put("protocol", "brain.v1")
+                        .put("ticket", if (redirect) "c".repeat(43) else "bad").toString()))
+                    if (redirect) {
+                        server.enqueue(MockResponse().setResponseCode(307).setHeader("Location", foreign.url("/")))
+                    }
+                    server.start()
+                    val player = AndroidPlayerClient(AndroidNativeHttpTransport(URI(server.url("/").toString()), "dev"), storage()) { 1_000_000L }
+                    assertFailsWith<IllegalStateException> {
+                        withTimeout(5_000) { player.watchGame(room).toList() }
+                    }
+                    assertEquals(if (redirect) 3 else 2, server.requestCount)
+                    assertEquals(0, foreign.requestCount)
+                }
+            }
+        }
+    }
 }

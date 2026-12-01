@@ -66,7 +66,8 @@ void main() {
         });
         socket.add(snapshot(0));
         if (sockets == 1) {
-          await socket.close(1012);
+          // Dart reserves 1012 for application close calls; 1001 is portable.
+          await socket.close(1001);
         } else {
           socket.add(snapshot(5));
         }
@@ -103,5 +104,90 @@ void main() {
     await expectLater(client.watchGame(room).toList().timeout(const Duration(seconds: 5)),
         throwsA(isA<StateError>().having((e) => e.message, 'message', 'game watch closed: 1008')));
     expect(tickets, 1);
+  });
+
+
+  test('malformed, foreign and regressed watch frames fail closed', () async {
+    final cases = <List<String>>[
+      ['not-json'],
+      [jsonEncode({...jsonDecode(snapshot(0)) as Map, 'projectId': 'other'})],
+      [jsonEncode({...jsonDecode(snapshot(0)) as Map, 'roomId': 'match-other'})],
+      [jsonEncode({...jsonDecode(snapshot(0)) as Map, 'players': [peer, 'dev:outsider']})],
+      [snapshot(1), snapshot(0)],
+      [snapshot(0), jsonEncode({...jsonDecode(snapshot(0)) as Map, 'pluginVersion': '2.0.0'})],
+    ];
+    for (final frames in cases) {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      var tickets = 0;
+      var upgrades = 0;
+      try {
+        server.listen((request) async {
+          if (request.uri.path == '/dev/auth/resume') {
+            await request.drain<void>();
+            request.response.write(jsonEncode({'userId': user}));
+            await request.response.close();
+          } else if (request.method == 'POST') {
+            tickets++;
+            await request.drain<void>();
+            request.response.write(jsonEncode({'protocol': 'brain.v1', 'ticket': List.filled(43, 'c').join()}));
+            await request.response.close();
+          } else {
+            upgrades++;
+            final socket = await WebSocketTransformer.upgrade(request, protocolSelector: (_) => 'brain.v1');
+            for (final frame in frames) {
+              socket.add(frame);
+            }
+          }
+        });
+        final client = await player(server);
+        await expectLater(client.watchGame(room).toList().timeout(const Duration(seconds: 5)), throwsStateError);
+        expect(tickets, 1);
+        expect(upgrades, 1);
+      } finally {
+        await server.close(force: true);
+      }
+    }
+  });
+
+  test('invalid ticket and upgrade redirect never send credentials elsewhere', () async {
+    for (final redirect in [false, true]) {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      final foreign = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      var foreignCalls = 0;
+      var tickets = 0;
+      var upgrades = 0;
+      try {
+        foreign.listen((request) async {
+          foreignCalls++;
+          request.response.statusCode = 403;
+          await request.response.close();
+        });
+        server.listen((request) async {
+          if (request.uri.path == '/dev/auth/resume') {
+            await request.drain<void>();
+            request.response.write(jsonEncode({'userId': user}));
+          } else if (request.method == 'POST') {
+            tickets++;
+            await request.drain<void>();
+            request.response.write(jsonEncode({'protocol': 'brain.v1',
+              'ticket': redirect ? List.filled(43, 'c').join() : 'bad'}));
+          } else {
+            upgrades++;
+            request.response.statusCode = 307;
+            request.response.headers.set('location', 'http://127.0.0.1:${foreign.port}/ws');
+          }
+          await request.response.close();
+        });
+        final client = await player(server);
+        await expectLater(client.watchGame(room).toList().timeout(const Duration(seconds: 5)),
+            throwsA(anyOf(isA<StateError>(), isA<WebSocketException>())));
+        expect(tickets, 1);
+        expect(upgrades, redirect ? 1 : 0);
+        expect(foreignCalls, 0);
+      } finally {
+        await server.close(force: true);
+        await foreign.close(force: true);
+      }
+    }
   });
 }
