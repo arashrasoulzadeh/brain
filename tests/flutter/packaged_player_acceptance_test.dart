@@ -60,12 +60,40 @@ void main() {
     expect(renewed['token'], isNot(oldToken));
     expect((await client(0).restoreOrCreate())['userId'], users[0]);
     await _fixture(['tickets', ...users]);
+    final conflict = throwsA(isA<NativeHttpException>().having((e) => e.status, 'status', 409));
     for (var i = 0; i < users.length; i++) {
-      expect((await client(i).queue('ticket-$i', 'native-ci')).status, 'queued');
+      final player = client(i);
+      final cancelledId = 'cancelled-$i';
+      final ticketId = 'ticket-$i';
+      expect((await player.queue(cancelledId, 'cancel-fixture')).status, 'queued');
+      await expectLater(player.queue(cancelledId, 'cancel-fixture'), conflict);
+      await expectLater(player.queue(ticketId, 'native-ci'), conflict);
+      expect((await player.cancel(cancelledId)).status, 'cancelled');
+      expect((await client(i).status(cancelledId)).status, 'cancelled');
+      await expectLater(player.cancel(cancelledId), conflict);
+      await expectLater(player.queue(cancelledId, 'cancel-fixture'), conflict);
+      expect((await player.queue(ticketId, 'native-ci')).status, 'queued');
     }
     await expectLater(client(0).status('ticket-1'), throwsA(isA<NativeHttpException>()));
-    final room = (await client(0).match('ticket-0')).matchId!;
-    expect((await client(1).status('ticket-1')).matchId, room);
+    // Independent players race to assign the same FIFO group.
+    final competing = await Future.wait(List.generate(users.length, (i) async {
+      try {
+        return await client(i).match('ticket-$i');
+      } on NativeHttpException catch (failure) {
+        if (failure.status != 409) rethrow;
+        return null;
+      }
+    }));
+    final successful = competing.whereType<PlayerTicket>().toList();
+    expect(successful, isNotEmpty);
+    final assigned = await Future.wait(List.generate(users.length, (i) => client(i).status('ticket-$i')));
+    final room = assigned[0].matchId!;
+    expect(assigned.every((t) => t.status == 'assigned' && t.matchId == room), isTrue);
+    expect(successful.every((t) => t.status == 'assigned' && t.matchId == room), isTrue);
+    for (var i = 0; i < users.length; i++) {
+      expect((await client(i).match('ticket-$i')).matchId, room);
+      expect((await client(i).status('cancelled-$i')).status, 'cancelled');
+    }
     await _fixture(['room', ...users, room]);
     expect((await client(0).provisionRoom(room)).created, isTrue);
     expect((await client(1).provisionRoom(room)).created, isFalse);

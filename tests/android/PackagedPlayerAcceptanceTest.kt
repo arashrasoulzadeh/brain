@@ -73,10 +73,50 @@ class PackagedPlayerAcceptanceTest {
                 assertNotEquals(oldToken, renewed["token"])
                 assertEquals(users[0], client(0).restoreOrCreate()["userId"])
                 fixture("tickets", *users.toTypedArray())
-                for (i in users.indices) assertEquals("queued", client(i).queue("ticket-$i", "native-ci").status)
+                for (i in users.indices) {
+                    val player = client(i)
+                    val cancelledId = "cancelled-$i"
+                    val ticketId = "ticket-$i"
+                    assertEquals("queued", player.queue(cancelledId, "cancel-fixture").status)
+                    assertEquals(409, assertFailsWith<NativeHttpException> {
+                        player.queue(cancelledId, "cancel-fixture")
+                    }.status)
+                    // One active ticket across different scopes, not just within a queue.
+                    assertEquals(409, assertFailsWith<NativeHttpException> {
+                        player.queue(ticketId, "native-ci")
+                    }.status)
+                    assertEquals("cancelled", player.cancel(cancelledId).status)
+                    assertEquals("cancelled", client(i).status(cancelledId).status)
+                    assertEquals(409, assertFailsWith<NativeHttpException> {
+                        player.cancel(cancelledId)
+                    }.status)
+                    assertEquals(409, assertFailsWith<NativeHttpException> {
+                        player.queue(cancelledId, "cancel-fixture")
+                    }.status)
+                    assertEquals("queued", player.queue(ticketId, "native-ci").status)
+                }
                 assertFailsWith<NativeHttpException> { client(0).status("ticket-1") }
-                val room = client(0).match("ticket-0").matchId ?: error("match not assigned")
-                assertEquals(room, client(1).status("ticket-1").matchId)
+                // Independent players race to assign the same FIFO group.
+                val competing = users.indices.map { i ->
+                    async {
+                        try {
+                            client(i).match("ticket-$i")
+                        } catch (failure: NativeHttpException) {
+                            if (failure.status != 409) throw failure
+                            null
+                        }
+                    }
+                }.map { it.await() }
+                val successful = competing.filterNotNull()
+                assertTrue(successful.isNotEmpty(), "at least one competing assignment must commit")
+                val assigned = users.indices.map { i -> client(i).status("ticket-$i") }
+                val room = assigned[0].matchId ?: error("match not assigned")
+                assertTrue(assigned.all { it.status == "assigned" && it.matchId == room })
+                assertTrue(successful.all { it.status == "assigned" && it.matchId == room })
+                for (i in users.indices) {
+                    assertEquals(room, client(i).match("ticket-$i").matchId)
+                    assertEquals("cancelled", client(i).status("cancelled-$i").status)
+                }
                 fixture("room", *(users + room).toTypedArray())
                 assertTrue(client(0).provisionRoom(room).created)
                 assertEquals(false, client(1).provisionRoom(room).created)
