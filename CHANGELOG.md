@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `540bf2f5` — 2026-12-01 19:36:44 +0330 — test(android): verify player argument and session rejection before side effects
+  Files: tests/android/NativeHttpBoundaryTest.kt
+- `9f45c5a6` — 2026-12-01 16:04:58 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `a9675901` — 2026-12-01 19:34:41 +0330 — fix(ci): run Flutter Chrome acceptance from conventional test root
   Files: .github/workflows/coverage.yml
 - `b1928276` — 2026-12-01 16:04:16 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: tests/android/GameWatchTest.kt,tests/flutter/game_watch_test.dart
 - `f81948bd` — 2026-12-01 11:59:09 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
-- `2a9f4d34` — 2026-12-01 15:28:56 +0330 — Merge native HTTP boundary regression coverage
-  Files: 
-- `b88286fd` — 2026-12-01 15:28:50 +0330 — fix(tests): type Flutter guest request fixture explicitly
-  Files: tests/flutter/native_http_boundary_test.dart
