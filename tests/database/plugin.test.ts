@@ -146,3 +146,75 @@ test("owner write intent requires authenticated same-principal resource authoriz
   assert.throws(() => preparePublishedWrite({ ...writeContext, auth: { ...writeContext.auth!, can: () => false } }, payload), /authorization/);
   assert.throws(() => preparePublishedWrite(writeContext, { ...payload, table: "other" }), /resource mismatch/);
 });
+
+test("database intent rejects malformed projections, filters and record fields", () => {
+  for (const [payload, message] of [
+    [{ table: 1 }, /invalid table/],
+    [{ table: "x".repeat(64) }, /invalid table/],
+    [{ fields: null }, /invalid record fields/],
+    [{ fields: "name" }, /invalid record fields/],
+    [{ fields: [] }, /invalid record fields/],
+    [{ filters: {} }, /invalid filters/],
+    [{ filters: Array(33).fill({}) }, /invalid filters/],
+    [{ columns: {} }, /invalid projection/],
+    [{ columns: Array(129).fill("name") }, /invalid projection/],
+    [{ columns: [1] }, /invalid projection/],
+    [{ columns: ["x".repeat(64)] }, /invalid projection/],
+    [{ order_by: Array(5).fill({ column: "name" }) }, /ordering/],
+    ...["1", 0.5, 0].map(limit => [{ limit }, /page size/] as const),
+  ] as const) {
+    assert.throws(() => prepare(context, { table: "users", ...payload }), message);
+  }
+  assert.throws(() => prepare(context, { table: "users", columns: ["bad/name"] }));
+  assert.deepEqual(prepare(context, { table: "users", fields: {}, filters: [], columns: ["name"], limit: 100 }),
+    { approved: true, operation: "database.records.list", table: "users" });
+  for (const invalid of [
+    { ...context, plugin: { ...context.plugin, id: "other" } },
+    { ...context, auth: { ...context.auth!, permissions: [] } },
+    { ...context, auth: { ...context.auth!, permissions: [...context.auth!.permissions, ...context.auth!.permissions] } },
+  ]) assert.throws(() => prepare(invalid, { table: "users" }), /permission required/);
+});
+
+test("database aggregate, bulk and transaction approvals enforce bounded collection shapes", () => {
+  const withOperation = (operation: string, resource = "users"): PluginContext => ({
+    ...context, execution: { operation },
+    auth: { actor, caller: actor, permissions: [{ operation, capability: operation, resource }], can: () => true },
+  });
+  const aggregate = withOperation("database.records.aggregate");
+  const metrics = [{ function: "count" }];
+  for (const bad of [null, {}, Array(9).fill(metrics[0])]) {
+    assert.throws(() => prepare(aggregate, { table: "users", metrics: bad }), /invalid database metrics/);
+  }
+  for (const max_rows of ["1", 0.5, 0, 1000001]) {
+    assert.throws(() => prepare(aggregate, { table: "users", metrics, max_rows }), /aggregate limit/);
+  }
+  assert.equal(prepare(aggregate, { table: "users", metrics }).approved, true);
+  for (const op of ["bulk_insert", "bulk_update", "bulk_delete"]) {
+    const ctx = withOperation("database.records." + op);
+    for (const rows of [null, {}, [], Array(101).fill({})]) {
+      assert.throws(() => prepare(ctx, { table: "users", rows }), /bulk size/);
+    }
+    assert.equal(prepare(ctx, { table: "users", rows: [{}] }).approved, true);
+  }
+  const transaction = withOperation("database.records.transaction", "");
+  assert.throws(() => prepare(transaction, {}), /transaction size/);
+  assert.throws(() => prepare(transaction, { operations: {} }), /transaction size/);
+  assert.equal(prepare(transaction, { operations: Array(16).fill({}) }).approved, true);
+});
+
+test("published database routes reject missing resources and delegated same-kind identities", () => {
+  const user = { kind: "user", id: "alpha:alice", authenticated: true, level: "authenticated" } as const;
+  const operation = "database.published.user.list";
+  const ctx: PluginContext = {
+    ...context, execution: { operation },
+    auth: { actor: user, caller: user, permissions: [{ operation, capability: "database.published.read", resource: "users" }], can: () => true },
+  };
+  assert.equal(preparePublishedRead(ctx, { table: "users" }).approved, true);
+  for (const auth of [
+    { ...ctx.auth!, actor: { ...user, id: "alpha:bob" } },
+    { ...ctx.auth!, caller: { ...user, authenticated: false } },
+    { ...ctx.auth!, can: () => false },
+  ]) assert.throws(() => preparePublishedRead({ ...ctx, auth }, { table: "users" }), /authorization required/);
+  const emptyResource = { ...ctx, auth: { ...ctx.auth!, permissions: [{ operation, capability: "database.published.read", resource: "" }] } };
+  assert.throws(() => preparePublishedRead(emptyResource, {}), /authorization required/);
+});
