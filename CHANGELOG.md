@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `1651c51a` — 2026-12-01 17:51:29 +0330 — test(ios): run production Keychain bridge on simulator
+  Files: .github/workflows/ios-keychain.yml,tests/native/ios-keychain/AppDelegate.swift tests/native/ios-keychain/README.md,tests/native/ios-keychain/keychain_test.dart tests/native/ios-keychain/run.sh,tests/native/ios-keychain/verify-integration.py
+- `b735deee` — 2026-12-01 14:07:18 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `1594de53` — 2026-12-01 17:37:04 +0330 — Merge verified packaged expiry and terminal draw acceptance
   Files: 
 - `7ce1b3bf` — 2026-12-01 17:20:51 +0330 — fix(tests): verify draw watch requires its declared connect grant
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: 
 - `2700fb50` — 2026-12-01 12:15:46 +0330 — fix(clients): repair Flutter watch ticket validator source
   Files: clients/flutter/lib/native_http_transport.dart
-- `aef97687` — 2026-12-01 12:14:06 +0330 — fix(clients): bind native socket upgrades to exact API origin
-  Files: clients/android/src/main/kotlin/com/brain/client/GameWatch.kt,clients/android/src/main/kotlin/com/brain/client/NativeHttpTransport.kt clients/flutter/lib/game_watch.dart,clients/flutter/lib/native_http_transport.dart tests/android/GameWatchTest.kt,tests/flutter/game_watch_test.dart
-- `cd4b6983` — 2026-12-01 12:13:22 +0330 — feat(clients): reconnect native game watches with fresh session tickets
-  Files: clients/android/README.md,clients/android/build.gradle.kts clients/android/src/main/kotlin/com/brain/client/GameWatch.kt,clients/android/src/main/kotlin/com/brain/client/NativeHttpTransport.kt clients/android/src/main/kotlin/com/brain/client/PlayerClient.kt,clients/flutter/lib/game_watch.dart clients/flutter/lib/native_http_transport.dart,docs/flutter-quickstart.md tests/android/GameWatchTest.kt,tests/flutter/game_watch_test.dart
