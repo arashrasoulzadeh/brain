@@ -10,3 +10,5 @@ gradle connectedDebugAndroidTest
 ```
 
 Check the connected test report under `build/outputs/androidTest-results/connected/`: all four named cases must execute successfully. Tests use randomly isolated scopes and synthetic records, check encrypted non-backup files, non-exportable keys, atomic record replacement, fresh nonces, namespace isolation, deletion, tampering, missing keys and cross-scope ciphertext transplantation. Device/emulator setup must be available; JVM and Flutter mocked channel tests do not count as this gate. Emulator verification does not establish hardware-backed key protection, real Android process-death behavior or iOS Keychain acceptance.
+
+The dedicated `android-keystore` CI workflow builds both APKs, checks access to the runner's emulator accelerator, executes the instrumentation suite on API 35 and requires all four named cases to pass. It fails instead of substituting JVM-only tests or silently skipping device execution. CI does not alter production permissions or export credential files.
