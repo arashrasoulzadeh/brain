@@ -23,6 +23,41 @@ internal class WatchTicket(val url: String, val secret: String, val caller: Stri
 
 private class WatchDisconnected : IOException("game watch disconnected")
 
+/** Bounds incoming frames and translates transport failures without exposing secrets. */
+internal class WatchFrameListener(private val frames: Channel<String>) : WebSocketListener() {
+    override fun onOpen(webSocket: WebSocket, response: Response) {
+        if (response.header("Sec-WebSocket-Protocol") != "brain.v1") {
+            frames.close(IllegalStateException("invalid watch protocol"))
+            webSocket.cancel()
+        }
+    }
+    override fun onMessage(webSocket: WebSocket, text: String) {
+        if (text.toByteArray(Charsets.UTF_8).size > 65536 || !frames.trySend(text).isSuccess) {
+            frames.close(IllegalStateException("invalid or overflowing watch frame"))
+            webSocket.cancel()
+        }
+    }
+    override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
+        frames.close(IllegalStateException("invalid binary watch frame"))
+        webSocket.cancel()
+    }
+    override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
+        frames.close(if (code in setOf(1000, 1001, 1006, 1011, 1012, 1013))
+            WatchDisconnected() else IllegalStateException("game watch closed: $code"))
+        webSocket.close(code, null)
+    }
+    override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+        frames.close(if (code in setOf(1000, 1001, 1006, 1011, 1012, 1013))
+            WatchDisconnected() else IllegalStateException("game watch closed: $code"))
+    }
+    override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+        val error = if (response != null) NativeHttpException(response.code)
+            else if (t is IOException && t !is SSLException && t !is ProtocolException) WatchDisconnected()
+            else IllegalStateException("game watch handshake failed")
+        frames.close(error)
+    }
+}
+
 private val watchHttp = OkHttpClient.Builder()
     .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
     .connectTimeout(15, TimeUnit.SECONDS).pingInterval(20, TimeUnit.SECONDS).build()
@@ -39,39 +74,7 @@ internal fun watchGameSnapshots(project: String, room: String, ticket: suspend (
                  .header("Origin", admission.origin)
                 .header("Sec-WebSocket-Protocol", "brain.v1, ticket.${admission.secret}")
                 .build()
-            val socket = watchHttp.newWebSocket(request, object : WebSocketListener() {
-                override fun onOpen(webSocket: WebSocket, response: Response) {
-                    if (response.header("Sec-WebSocket-Protocol") != "brain.v1") {
-                        frames.close(IllegalStateException("invalid watch protocol"))
-                        webSocket.cancel()
-                    }
-                }
-                override fun onMessage(webSocket: WebSocket, text: String) {
-                    if (text.toByteArray(Charsets.UTF_8).size > 65536 || !frames.trySend(text).isSuccess) {
-                        frames.close(IllegalStateException("invalid or overflowing watch frame"))
-                        webSocket.cancel()
-                    }
-                }
-                override fun onMessage(webSocket: WebSocket, bytes: ByteString) {
-                    frames.close(IllegalStateException("invalid binary watch frame"))
-                    webSocket.cancel()
-                }
-                override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
-                    frames.close(if (code in setOf(1000, 1001, 1006, 1011, 1012, 1013))
-                        WatchDisconnected() else IllegalStateException("game watch closed: $code"))
-                    webSocket.close(code, null)
-                }
-                override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                    frames.close(if (code in setOf(1000, 1001, 1006, 1011, 1012, 1013))
-                        WatchDisconnected() else IllegalStateException("game watch closed: $code"))
-                }
-                override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                    val error = if (response != null) NativeHttpException(response.code)
-                        else if (t is IOException && t !is SSLException && t !is ProtocolException) WatchDisconnected()
-                        else IllegalStateException("game watch handshake failed")
-                    frames.close(error)
-                }
-            })
+            val socket = watchHttp.newWebSocket(request, WatchFrameListener(frames))
             try {
                 var frame = withTimeoutOrNull(15_000) { frames.receive() } ?: throw WatchDisconnected()
                 while (true) {
