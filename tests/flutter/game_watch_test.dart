@@ -65,7 +65,7 @@ void main() {
           expect(protocols, ['brain.v1', 'ticket.$expected']);
           return 'brain.v1';
         });
-        socket.add(snapshot(0));
+        socket.add(snapshot(1));
         if (sockets == 1) {
           // Dart reserves 1012 for application close calls; 1001 is portable.
           await socket.close(1001);
@@ -76,7 +76,7 @@ void main() {
     });
     final client = await player(server);
     final values = await client.watchGame(room).toList().timeout(const Duration(seconds: 10));
-    expect(values.map((s) => s.revision), [0, 5]);
+    expect(values.map((s) => s.revision), [1, 5]);
     expect(values.last.winnerId, user);
     expect(tickets, 2);
     expect(sockets, 2);
@@ -404,7 +404,12 @@ void main() {
     final foreign = jsonDecode(snapshot(1)) as Map;
     foreign['players'] = [user, 'dev:guest-1111111111111111'];
     (foreign['game'] as Map)['turn'] = 'dev:guest-1111111111111111';
-    for (final next in [changedHistory, jsonEncode(foreign)]) {
+    // Same board and revision, but two already committed moves have been reordered.
+    final reordered = jsonDecode(snapshot(3)) as Map;
+    final moves = (reordered['history'] as Map)['moves'] as List;
+    (moves[0] as Map)['cell'] = 1;
+    (moves[2] as Map)['cell'] = 0;
+    for (final (revision, next) in [(1, changedHistory), (1, jsonEncode(foreign)), (3, jsonEncode(reordered))]) {
       final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       var tickets = 0;
       try {
@@ -420,7 +425,7 @@ void main() {
             await request.response.close();
           } else {
             final socket = await WebSocketTransformer.upgrade(request, protocolSelector: (_) => 'brain.v1');
-            socket.add(snapshot(1));
+            socket.add(snapshot(revision));
             socket.add(next);
             socket.listen((_) {}, onError: (Object _) {});
           }
@@ -430,7 +435,7 @@ void main() {
         await expectLater(client.watchGame(room).forEach((value) => received.add(value.revision))
           .timeout(const Duration(seconds: 5)), throwsA(isA<StateError>()
           .having((e) => e.message, 'message', 'game watch state regressed or changed')));
-        expect(received, [1]);
+        expect(received, [revision]);
         expect(tickets, 1);
       } finally {
         await server.close(force: true);

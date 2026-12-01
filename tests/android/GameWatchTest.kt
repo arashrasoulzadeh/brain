@@ -82,7 +82,7 @@ class GameWatchTest {
                             MockResponse().setHeader("Sec-WebSocket-Protocol", "brain.v1")
                                 .withWebSocketUpgrade(object : WebSocketListener() {
                                     override fun onOpen(webSocket: WebSocket, response: Response) {
-                                        webSocket.send(snapshot(0))
+                                        webSocket.send(snapshot(1))
                                         if (count == 1) webSocket.close(1012, null)
                                         else webSocket.send(snapshot(5))
                                     }
@@ -95,7 +95,7 @@ class GameWatchTest {
             server.start()
             val player = AndroidPlayerClient(AndroidNativeHttpTransport(URI(server.url("/").toString()), "dev"), storage()) { 1_000_000L }
             val snapshots = withTimeout(10_000) { player.watchGame(room).toList() }
-            assertEquals(listOf(0, 5), snapshots.map { it.revision })
+            assertEquals(listOf(1, 5), snapshots.map { it.revision })
             assertEquals(user, snapshots.last().winnerId)
             assertEquals(2, tickets.get())
             assertEquals(2, sockets.get())
@@ -360,14 +360,20 @@ class GameWatchTest {
             put("players", JSONArray(listOf(user, "dev:guest-1111111111111111")))
             getJSONObject("game").put("turn", "dev:guest-1111111111111111")
         }.toString()
-        for (next in listOf(changedHistory, changedRoster)) {
+        // Same board and revision, but two already committed moves have been reordered.
+        val reordered = JSONObject(snapshot(3)).apply {
+            val moves = getJSONObject("history").getJSONArray("moves")
+            moves.getJSONObject(0).put("cell", 1)
+            moves.getJSONObject(2).put("cell", 0)
+        }.toString()
+        for ((revision, next) in listOf(1 to changedHistory, 1 to changedRoster, 3 to reordered)) {
             MockWebServer().use { server ->
                 server.enqueue(MockResponse().setBody(JSONObject().put("userId", user).toString()))
                 server.enqueue(MockResponse().setBody(JSONObject().put("protocol", "brain.v1").put("ticket", "c".repeat(43)).toString()))
                 server.enqueue(MockResponse().setHeader("Sec-WebSocket-Protocol", "brain.v1")
                     .withWebSocketUpgrade(object : WebSocketListener() {
                         override fun onOpen(webSocket: WebSocket, response: Response) {
-                            webSocket.send(snapshot(1))
+                            webSocket.send(snapshot(revision))
                             webSocket.send(next)
                         }
                     }))
@@ -378,7 +384,7 @@ class GameWatchTest {
                     withTimeout(5_000) { player.watchGame(room).collect { received.add(it.revision) } }
                 }
                 assertEquals("game watch state regressed or changed", failure.message)
-                assertEquals(listOf(1), received)
+                assertEquals(listOf(revision), received)
                 assertEquals(3, server.requestCount)
             }
         }
