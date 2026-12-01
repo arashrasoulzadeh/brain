@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `7d4e0ea8` — 2026-12-01 22:13:40 +0330 — test(functions): assert exact malformed bridge error and missing transaction routes
+  Files: tests/coverage/function-worker.test.ts,tests/plugin/database_function_transaction_test.go
+- `f94b807f` — 2026-12-01 22:13:08 +0330 — test(functions): cover worker deadline and persisted transaction authorization
+  Files: internal/admin/function_database_intent_coverage_test.go,tests/coverage/function-worker.test.ts
+- `c138c5c8` — 2026-12-01 17:17:47 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `b0e8f7b3` — 2026-12-01 20:45:27 +0330 — test(go): use a write-bearing staged transaction fixture
   Files: internal/admin/function_database_intent_coverage_test.go
 - `5f35e37d` — 2026-12-01 20:45:12 +0330 — test(go): verify staged function intent lifecycle and execution error redaction
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: .github/workflows/android-keystore.yml
 - `f880ddd5` — 2026-12-01 17:42:36 +0330 — ci(android): require emulator Keystore instrumentation acceptance
   Files: .github/workflows/android-keystore.yml,tests/native/android-keystore/README.md tests/native/android-keystore/verify-instrumentation.py
-- `130dfa45` — 2026-12-01 17:38:23 +0330 — test(android): add real Keystore instrumentation acceptance harness
-  Files: tests/native/android-keystore/.gitignore,tests/native/android-keystore/README.md tests/native/android-keystore/build.gradle.kts,tests/native/android-keystore/gradle.properties tests/native/android-keystore/settings.gradle.kts,tests/native/android-keystore/src/androidTest/java/com/brain/client/keystoretest/KeystoreAcceptanceTest.kt tests/native/android-keystore/src/main/AndroidManifest.xml
-- `b735deee` — 2026-12-01 14:07:18 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `1594de53` — 2026-12-01 17:37:04 +0330 — Merge verified packaged expiry and terminal draw acceptance
-  Files: 
