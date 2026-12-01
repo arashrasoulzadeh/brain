@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `76cd8a26` — 2026-12-02 01:28:25 +0330 — test(database): verify operator function transaction commit and retry against PostgreSQL
+  Files: tests/plugin/database_published_function_postgres_test.go
+- `fe8e84f2` — 2026-12-01 21:56:59 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `b898db47` — 2026-12-02 01:26:46 +0330 — test(sdk): exercise guest credential rejection and renewal boundaries
   Files: tests/client/guest-auth-client.test.ts
 - `56e670d3` — 2026-12-01 21:52:18 +0000 — docs: update changelog [skip ci]
@@ -98,8 +102,4 @@ Automatically generated from commits on main.
 - `d0f9ad0e` — 2026-12-01 19:12:33 +0330 — test(clients): exercise committed move history in watch deduplication
   Files: tests/android/GameWatchTest.kt,tests/flutter/game_watch_test.dart
 - `6d5cb177` — 2026-12-01 15:08:36 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `3e97355e` — 2026-12-01 18:36:48 +0330 — fix(ci): correct Kotlin query test typing and hosted emulator access
-  Files: .github/workflows/android-keystore.yml,tests/android/DatabaseClientTest.kt tests/native/android-keystore/README.md
-- `9eb0a4fb` — 2026-12-01 15:05:36 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
