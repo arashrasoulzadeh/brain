@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `71ed6ad1` — 2026-12-01 19:54:41 +0330 — test(android): verify canonical origins and reject malformed watch admission tickets
+  Files: tests/android/NativeHttpBoundaryTest.kt
+- `0c759e10` — 2026-12-01 16:23:39 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `c6c22a32` — 2026-12-01 19:52:56 +0330 — test(clients): verify arena roster limits and explicit recovery sequence validation
   Files: clients/android/src/main/kotlin/com/brain/client/MatchedArena.kt,tests/native/arena-responses.json
 - `9092cdd6` — 2026-12-01 16:17:42 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `ecadf4d6` — 2026-12-01 16:46:33 +0330 — Merge verified live native SDK acceptance
   Files: 
-- `e90f38bb` — 2026-12-01 16:18:45 +0330 — ci(clients): execute native SDK acceptance against isolated macOS host
-  Files: .github/workflows/test.yml,tests/native/README.md tests/native/verify-acceptance.py
-- `6ca6ee3f` — 2026-12-01 12:47:55 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
