@@ -411,3 +411,97 @@ const nativeArena = await nativeJSON(arenaPath+"/snapshot",{},nativeGuests[0].to
 assert.equal(nativeArena.state,"finished");
 assert.deepEqual(nativeArena.result.winnerIds,[nativeGame.players[0]]);
 console.log("Packaged two-player HTTP and socket-ticket acceptance passed");
+
+// Packaged expiry and draw acceptance use the same verified player identities
+// and exact resource-scoped grants as the completed winning game above.
+const expiredID = "native-ci-expiry";
+for (const op of ["queue","status","cancel","match"]) {
+  const operation = "matchmaking.player."+op;
+  await playerRule("native-expiry-"+op,"user:"+nativeUsers[0],"matchmaking",operation,operation,expiredID);
+}
+await action("plugin.configure",{plugin_id:"matchmaking",values:{matchSize:2,ticketTtlSeconds:1}});
+const expiryTicket = await nativeJSON("/matchmaking/player/queue",{id:expiredID,scope:"native-expiry"},nativeGuests[0].token);
+assert.equal(expiryTicket.status,"queued");
+assert.ok(Number.isSafeInteger(expiryTicket.expiresAt));
+let expired;
+for (let attempt=0;attempt<30;attempt++) {
+  expired = await nativeJSON("/matchmaking/player/status",{id:expiredID},nativeGuests[0].token);
+  if (expired.status==="expired") break;
+  await delay(100);
+}
+assert.equal(expired.status,"expired","short-lived ticket did not expire");
+assert.equal(expired.id,expiryTicket.id);
+assert.equal(expired.expiresAt,expiryTicket.expiresAt);
+assert.equal((await nativePost("/matchmaking/player/cancel",{id:expiredID},nativeGuests[0].token)).status,409);
+const expiredMatch = await nativePost("/matchmaking/player/match",{id:expiredID},nativeGuests[0].token);
+if (expiredMatch.ok) {
+  const outcome = await expiredMatch.json();
+  assert.equal(outcome.status,"expired");
+  assert.ok(!outcome.matchId);
+} else {
+  assert.equal(expiredMatch.status,409);
+}
+assert.equal((await nativePost("/matchmaking/player/queue",{id:expiredID,scope:"native-expiry"},nativeGuests[0].token)).status,409);
+await action("plugin.configure",{plugin_id:"matchmaking",values:{matchSize:2,ticketTtlSeconds:3600}});
+const drawIDs = ["native-ci-draw-a","native-ci-draw-b"];
+for (let i=0;i<2;i++) {
+  for (const op of ["queue","status","cancel","match"]) {
+    const operation = "matchmaking.player."+op;
+    await playerRule("native-draw-"+i+"-"+op,"user:"+nativeUsers[i],"matchmaking",operation,operation,drawIDs[i]);
+  }
+  assert.equal((await nativeJSON("/matchmaking/player/queue",{id:drawIDs[i],scope:"native-draw"},nativeGuests[i].token)).status,"queued");
+}
+const drawAssignment = await nativeJSON("/matchmaking/player/match",{id:drawIDs[0]},nativeGuests[0].token);
+assert.equal(drawAssignment.status,"assigned");
+const drawRoom = drawAssignment.matchId;
+assert.match(drawRoom,/^match-[a-zA-Z0-9_-]+$/);
+assert.notEqual(drawRoom,nativeRoom);
+assert.equal((await nativeJSON("/matchmaking/player/status",{id:drawIDs[1]},nativeGuests[1].token)).matchId,drawRoom);
+for (let i=0;i<2;i++) {
+  const principal = "user:"+nativeUsers[i];
+  await playerRule("native-draw-"+i+"-room",principal,"rooms","rooms.player.provision","rooms.player.provision",drawRoom);
+  await playerRule("native-draw-"+i+"-arena",principal,"arena","arena.player.start","arena.player.start",drawRoom);
+  await playerRule("native-draw-"+i+"-snapshot",principal,"arena","arena.player.snapshot","arena.snapshot",drawRoom);
+  for (const op of ["start","move","snapshot","watch"]) {
+    await playerRule("native-draw-"+i+"-game-"+op,principal,"games","games.player."+op,"games.play",drawRoom);
+  }
+}
+assert.deepEqual(await nativeJSON("/rooms/player/provision",{id:drawRoom},nativeGuests[0].token),{roomId:drawRoom,memberCount:2,created:true});
+assert.equal((await nativeJSON("/rooms/player/provision",{id:drawRoom},nativeGuests[1].token)).created,false);
+const drawArenaPath="/arena/"+drawRoom;
+assert.equal((await nativeJSON(drawArenaPath+"/start",{},nativeGuests[0].token)).created,true);
+const drawGamePath="/games/tic-tac-toe/"+drawRoom;
+let drawGame = await nativeJSON(drawGamePath+"/start",{},nativeGuests[0].token);
+assert.equal(drawGame.revision,0);
+const drawCells=[0,1,2,4,3,5,7,6,8];
+for (let revision=0;revision<drawCells.length;revision++) {
+  const actor = nativeGuests.find(g=>g.userId===drawGame.game.turn);
+  assert.ok(actor,"unknown draw-game turn");
+  drawGame = await nativeJSON(drawGamePath+"/move",{cell:drawCells[revision],expectedRevision:revision},actor.token);
+  assert.equal(drawGame.revision,revision+1);
+  assert.equal(drawGame.history.moves.length,revision+1);
+  assert.equal(drawGame.history.moves[revision].cell,drawCells[revision]);
+  assert.equal(drawGame.game.status,revision===8?"finished":"active");
+}
+assert.deepEqual(drawGame.game.board,["X","O","X","X","O","O","O","X","X"]);
+assert.equal(drawGame.game.draw,true);
+assert.equal(drawGame.game.winnerId,null);
+const drawArena = await nativeJSON(drawArenaPath+"/snapshot",{},nativeGuests[0].token);
+assert.equal(drawArena.state,"finished");
+assert.equal(drawArena.result.draw,true);
+assert.deepEqual(drawArena.result.winnerIds,[]);
+assert.ok(drawArena.result.completedAt);
+for (const guest of nativeGuests) {
+  assert.deepEqual(await nativeJSON(drawGamePath+"/snapshot",{},guest.token),drawGame);
+  assert.deepEqual(await nativeJSON(drawArenaPath+"/snapshot",{},guest.token),drawArena);
+  const ticket = await nativeJSON("/ws",{path:drawGamePath+"/watch"},guest.token);
+  assert.equal(ticket.protocol,"brain.v1");
+  assert.match(ticket.ticket,/^[A-Za-z0-9_-]{43}$/);
+}
+assert.equal((await nativePost(drawGamePath+"/move",{cell:0,expectedRevision:9},nativeGuests[0].token)).status,409);
+assert.deepEqual(await nativeJSON(drawGamePath+"/start",{},nativeGuests[1].token),drawGame);
+assert.deepEqual(await nativeJSON(drawArenaPath+"/snapshot",{},nativeGuests[1].token),drawArena);
+assert.deepEqual(await nativeJSON(gamePath+"/snapshot",{},nativeGuests[0].token),nativeGame);
+assert.deepEqual(await nativeJSON(arenaPath+"/snapshot",{},nativeGuests[0].token),nativeArena);
+assert.equal((await nativeJSON("/matchmaking/player/status",{id:expiredID},nativeGuests[0].token)).status,"expired");
+console.log("Packaged ticket expiry and terminal draw acceptance passed");
