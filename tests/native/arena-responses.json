@@ -1,0 +1,1271 @@
+[
+  {
+    "action": "provision",
+    "name": "created room",
+    "accepted": true,
+    "value": {
+      "roomId": "match-123",
+      "memberCount": 2,
+      "created": true
+    }
+  },
+  {
+    "action": "provision",
+    "name": "existing room",
+    "accepted": true,
+    "value": {
+      "roomId": "match-123",
+      "memberCount": 64,
+      "created": false
+    }
+  },
+  {
+    "action": "provision",
+    "name": "wrong room",
+    "accepted": false,
+    "value": {
+      "roomId": "match-other",
+      "memberCount": 2,
+      "created": true
+    }
+  },
+  {
+    "action": "provision",
+    "name": "missing member count",
+    "accepted": false,
+    "value": {
+      "roomId": "match-123",
+      "created": true
+    }
+  },
+  {
+    "action": "provision",
+    "name": "fractional member count",
+    "accepted": false,
+    "value": {
+      "roomId": "match-123",
+      "memberCount": 2.5,
+      "created": true
+    }
+  },
+  {
+    "action": "provision",
+    "name": "too few members",
+    "accepted": false,
+    "value": {
+      "roomId": "match-123",
+      "memberCount": 1,
+      "created": true
+    }
+  },
+  {
+    "action": "provision",
+    "name": "too many members",
+    "accepted": false,
+    "value": {
+      "roomId": "match-123",
+      "memberCount": 65,
+      "created": true
+    }
+  },
+  {
+    "action": "provision",
+    "name": "nonboolean created",
+    "accepted": false,
+    "value": {
+      "roomId": "match-123",
+      "memberCount": 2,
+      "created": "true"
+    }
+  },
+  {
+    "action": "provision",
+    "name": "large member count",
+    "accepted": false,
+    "value": {
+      "roomId": "match-123",
+      "memberCount": 4294967296,
+      "created": true
+    }
+  },
+  {
+    "action": "start",
+    "name": "created arena",
+    "accepted": true,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "state": "active",
+      "created": true
+    }
+  },
+  {
+    "action": "start",
+    "name": "existing arena",
+    "accepted": true,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "state": "active",
+      "created": false
+    }
+  },
+  {
+    "action": "start",
+    "name": "wrong start state",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "state": "interrupted",
+      "created": true
+    }
+  },
+  {
+    "action": "start",
+    "name": "missing created",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "state": "active"
+    }
+  },
+  {
+    "action": "start",
+    "name": "invalid created",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "state": "active",
+      "created": 1
+    }
+  },
+  {
+    "action": "start",
+    "name": "start with sequence",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "state": "active",
+      "created": true,
+      "lastSequence": 0
+    }
+  },
+  {
+    "action": "start",
+    "name": "start with result",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "state": "active",
+      "created": true,
+      "result": {
+        "projectId": "dev",
+        "roomId": "match-123",
+        "resultId": "dev:match-123-123",
+        "completedAt": "2026-11-30T00:00:00Z",
+        "winnerIds": [
+          "dev:guest-0123456789abcdef"
+        ]
+      }
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "active arena",
+    "accepted": true,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "state": "active",
+      "lastSequence": 0
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "maximum sequence",
+    "accepted": true,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "state": "active",
+      "lastSequence": 9007199254740991
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "interrupted arena",
+    "accepted": true,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "state": "interrupted",
+      "lastSequence": 2
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "winner",
+    "accepted": true,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "state": "finished",
+      "lastSequence": 9,
+      "result": {
+        "projectId": "dev",
+        "roomId": "match-123",
+        "resultId": "dev:match-123-123",
+        "completedAt": "2026-11-30T00:00:00Z",
+        "winnerIds": [
+          "dev:guest-0123456789abcdef"
+        ]
+      }
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "explicit nondraw",
+    "accepted": true,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "state": "finished",
+      "lastSequence": 9,
+      "result": {
+        "projectId": "dev",
+        "roomId": "match-123",
+        "resultId": "dev:match-123-123",
+        "completedAt": "2026-11-30T00:00:00Z",
+        "winnerIds": [
+          "dev:guest-0123456789abcdef"
+        ],
+        "draw": false
+      }
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "draw",
+    "accepted": true,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "state": "finished",
+      "lastSequence": 9,
+      "result": {
+        "projectId": "dev",
+        "roomId": "match-123",
+        "resultId": "dev:match-123-123",
+        "completedAt": "2026-11-30T00:00:00Z",
+        "winnerIds": [],
+        "draw": true
+      }
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "foreign project",
+    "accepted": false,
+    "value": {
+      "projectId": "other",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "state": "active",
+      "lastSequence": 0
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "foreign room",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-other",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "state": "active",
+      "lastSequence": 0
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "missing roster",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "state": "active",
+      "lastSequence": 0
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "not an array",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": {},
+      "state": "active",
+      "lastSequence": 0
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "short roster",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef"
+      ],
+      "state": "active",
+      "lastSequence": 0
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "oversized roster",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef"
+      ],
+      "state": "active",
+      "lastSequence": 0
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "nonstring member",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        7
+      ],
+      "state": "active",
+      "lastSequence": 0
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "duplicate members",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-0123456789abcdef"
+      ],
+      "state": "active",
+      "lastSequence": 0
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "caller absent",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-fedcba9876543210",
+        "dev:guest-other"
+      ],
+      "state": "active",
+      "lastSequence": 0
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "foreign member",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "other:guest"
+      ],
+      "state": "active",
+      "lastSequence": 0
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "invalid identifier",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:../peer"
+      ],
+      "state": "active",
+      "lastSequence": 0
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "invalid state",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "state": "unknown",
+      "lastSequence": 0
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "nonstring state",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "state": 1,
+      "lastSequence": 0
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "created on snapshot",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "state": "active",
+      "lastSequence": 0,
+      "created": false
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "missing sequence",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "state": "active"
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "fractional sequence",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "state": "active",
+      "lastSequence": 0.5
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "negative sequence",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "state": "active",
+      "lastSequence": -1
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "oversized sequence",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "state": "active",
+      "lastSequence": 9007199254740992
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "active result",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "state": "active",
+      "lastSequence": 0,
+      "result": {
+        "projectId": "dev",
+        "roomId": "match-123",
+        "resultId": "dev:match-123-123",
+        "completedAt": "2026-11-30T00:00:00Z",
+        "winnerIds": [
+          "dev:guest-0123456789abcdef"
+        ]
+      }
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "missing terminal result",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "state": "finished",
+      "lastSequence": 9
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "invalid result",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "state": "finished",
+      "lastSequence": 9,
+      "result": []
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "wrong result project",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "state": "finished",
+      "lastSequence": 9,
+      "result": {
+        "projectId": "other",
+        "roomId": "match-123",
+        "resultId": "dev:match-123-123",
+        "completedAt": "2026-11-30T00:00:00Z",
+        "winnerIds": [
+          "dev:guest-0123456789abcdef"
+        ]
+      }
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "wrong result room",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "state": "finished",
+      "lastSequence": 9,
+      "result": {
+        "projectId": "dev",
+        "roomId": "match-other",
+        "resultId": "dev:match-123-123",
+        "completedAt": "2026-11-30T00:00:00Z",
+        "winnerIds": [
+          "dev:guest-0123456789abcdef"
+        ]
+      }
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "wrong result ID",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "state": "finished",
+      "lastSequence": 9,
+      "result": {
+        "projectId": "dev",
+        "roomId": "match-123",
+        "resultId": "other",
+        "completedAt": "2026-11-30T00:00:00Z",
+        "winnerIds": [
+          "dev:guest-0123456789abcdef"
+        ]
+      }
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "empty result ID suffix",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "state": "finished",
+      "lastSequence": 9,
+      "result": {
+        "projectId": "dev",
+        "roomId": "match-123",
+        "resultId": "dev:match-123-",
+        "completedAt": "2026-11-30T00:00:00Z",
+        "winnerIds": [
+          "dev:guest-0123456789abcdef"
+        ]
+      }
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "nonstring result ID",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "state": "finished",
+      "lastSequence": 9,
+      "result": {
+        "projectId": "dev",
+        "roomId": "match-123",
+        "resultId": 1,
+        "completedAt": "2026-11-30T00:00:00Z",
+        "winnerIds": [
+          "dev:guest-0123456789abcdef"
+        ]
+      }
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "missing completion",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "state": "finished",
+      "lastSequence": 9,
+      "result": {
+        "projectId": "dev",
+        "roomId": "match-123",
+        "resultId": "dev:match-123-123",
+        "winnerIds": [
+          "dev:guest-0123456789abcdef"
+        ]
+      }
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "empty completion",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "state": "finished",
+      "lastSequence": 9,
+      "result": {
+        "projectId": "dev",
+        "roomId": "match-123",
+        "resultId": "dev:match-123-123",
+        "completedAt": "",
+        "winnerIds": [
+          "dev:guest-0123456789abcdef"
+        ]
+      }
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "missing winners",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "state": "finished",
+      "lastSequence": 9,
+      "result": {
+        "projectId": "dev",
+        "roomId": "match-123",
+        "resultId": "dev:match-123-123",
+        "completedAt": "2026-11-30T00:00:00Z"
+      }
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "nonstring winner",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "state": "finished",
+      "lastSequence": 9,
+      "result": {
+        "projectId": "dev",
+        "roomId": "match-123",
+        "resultId": "dev:match-123-123",
+        "completedAt": "2026-11-30T00:00:00Z",
+        "winnerIds": [
+          7
+        ]
+      }
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "duplicate winners",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "state": "finished",
+      "lastSequence": 9,
+      "result": {
+        "projectId": "dev",
+        "roomId": "match-123",
+        "resultId": "dev:match-123-123",
+        "completedAt": "2026-11-30T00:00:00Z",
+        "winnerIds": [
+          "dev:guest-0123456789abcdef",
+          "dev:guest-0123456789abcdef"
+        ]
+      }
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "foreign winner",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "state": "finished",
+      "lastSequence": 9,
+      "result": {
+        "projectId": "dev",
+        "roomId": "match-123",
+        "resultId": "dev:match-123-123",
+        "completedAt": "2026-11-30T00:00:00Z",
+        "winnerIds": [
+          "dev:outsider"
+        ]
+      }
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "no winner without draw",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "state": "finished",
+      "lastSequence": 9,
+      "result": {
+        "projectId": "dev",
+        "roomId": "match-123",
+        "resultId": "dev:match-123-123",
+        "completedAt": "2026-11-30T00:00:00Z",
+        "winnerIds": []
+      }
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "draw with winner",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "state": "finished",
+      "lastSequence": 9,
+      "result": {
+        "projectId": "dev",
+        "roomId": "match-123",
+        "resultId": "dev:match-123-123",
+        "completedAt": "2026-11-30T00:00:00Z",
+        "winnerIds": [
+          "dev:guest-0123456789abcdef"
+        ],
+        "draw": true
+      }
+    }
+  },
+  {
+    "action": "snapshot",
+    "name": "nonboolean draw",
+    "accepted": false,
+    "value": {
+      "projectId": "dev",
+      "roomId": "match-123",
+      "players": [
+        "dev:guest-0123456789abcdef",
+        "dev:guest-fedcba9876543210"
+      ],
+      "state": "finished",
+      "lastSequence": 9,
+      "result": {
+        "projectId": "dev",
+        "roomId": "match-123",
+        "resultId": "dev:match-123-123",
+        "completedAt": "2026-11-30T00:00:00Z",
+        "winnerIds": [
+          "dev:guest-0123456789abcdef"
+        ],
+        "draw": "false"
+      }
+    }
+  },
+  {
+    "action": "queue",
+    "name": "queued ticket",
+    "accepted": true,
+    "value": {
+      "id": "ticket-1",
+      "scope": "casual",
+      "status": "queued",
+      "expiresAt": 2000000
+    }
+  },
+  {
+    "action": "status",
+    "name": "assigned ticket",
+    "accepted": true,
+    "value": {
+      "id": "ticket-1",
+      "scope": "casual",
+      "status": "assigned",
+      "expiresAt": 4294967296,
+      "matchId": "match-123"
+    }
+  },
+  {
+    "action": "status",
+    "name": "expired ticket",
+    "accepted": true,
+    "value": {
+      "id": "ticket-1",
+      "scope": "casual",
+      "status": "expired",
+      "expiresAt": 2000000
+    }
+  },
+  {
+    "action": "cancel",
+    "name": "cancelled ticket",
+    "accepted": true,
+    "value": {
+      "id": "ticket-1",
+      "scope": "casual",
+      "status": "cancelled",
+      "expiresAt": 2000000
+    }
+  },
+  {
+    "action": "queue",
+    "name": "wrong ticket ID",
+    "accepted": false,
+    "value": {
+      "id": "other",
+      "scope": "casual",
+      "status": "queued",
+      "expiresAt": 2000000
+    }
+  },
+  {
+    "action": "queue",
+    "name": "missing scope",
+    "accepted": false,
+    "value": {
+      "id": "ticket-1",
+      "status": "queued",
+      "expiresAt": 2000000
+    }
+  },
+  {
+    "action": "queue",
+    "name": "invalid scope",
+    "accepted": false,
+    "value": {
+      "id": "ticket-1",
+      "scope": "../bad",
+      "status": "queued",
+      "expiresAt": 2000000
+    }
+  },
+  {
+    "action": "queue",
+    "name": "scope mismatch",
+    "accepted": false,
+    "value": {
+      "id": "ticket-1",
+      "scope": "ranked",
+      "status": "queued",
+      "expiresAt": 2000000
+    }
+  },
+  {
+    "action": "queue",
+    "name": "wrong queue state",
+    "accepted": false,
+    "value": {
+      "id": "ticket-1",
+      "scope": "casual",
+      "status": "assigned",
+      "expiresAt": 2000000
+    }
+  },
+  {
+    "action": "queue",
+    "name": "unknown status",
+    "accepted": false,
+    "value": {
+      "id": "ticket-1",
+      "scope": "casual",
+      "status": "unknown",
+      "expiresAt": 2000000
+    }
+  },
+  {
+    "action": "queue",
+    "name": "nonstring status",
+    "accepted": false,
+    "value": {
+      "id": "ticket-1",
+      "scope": "casual",
+      "status": 3,
+      "expiresAt": 2000000
+    }
+  },
+  {
+    "action": "queue",
+    "name": "missing expiry",
+    "accepted": false,
+    "value": {
+      "id": "ticket-1",
+      "scope": "casual",
+      "status": "queued"
+    }
+  },
+  {
+    "action": "queue",
+    "name": "fractional expiry",
+    "accepted": false,
+    "value": {
+      "id": "ticket-1",
+      "scope": "casual",
+      "status": "queued",
+      "expiresAt": 2.5
+    }
+  },
+  {
+    "action": "queue",
+    "name": "expired expiry",
+    "accepted": false,
+    "value": {
+      "id": "ticket-1",
+      "scope": "casual",
+      "status": "queued",
+      "expiresAt": 0
+    }
+  },
+  {
+    "action": "queue",
+    "name": "queued with match",
+    "accepted": false,
+    "value": {
+      "id": "ticket-1",
+      "scope": "casual",
+      "status": "queued",
+      "expiresAt": 2000000,
+      "matchId": "match-123"
+    }
+  },
+  {
+    "action": "status",
+    "name": "invalid match prefix",
+    "accepted": false,
+    "value": {
+      "id": "ticket-1",
+      "scope": "casual",
+      "status": "assigned",
+      "expiresAt": 2000000,
+      "matchId": "room-1"
+    }
+  },
+  {
+    "action": "status",
+    "name": "empty match suffix",
+    "accepted": false,
+    "value": {
+      "id": "ticket-1",
+      "scope": "casual",
+      "status": "assigned",
+      "expiresAt": 2000000,
+      "matchId": "match-"
+    }
+  },
+  {
+    "action": "status",
+    "name": "invalid match characters",
+    "accepted": false,
+    "value": {
+      "id": "ticket-1",
+      "scope": "casual",
+      "status": "assigned",
+      "expiresAt": 2000000,
+      "matchId": "match-../"
+    }
+  },
+  {
+    "action": "status",
+    "name": "oversized match identifier",
+    "accepted": false,
+    "value": {
+      "id": "ticket-1",
+      "scope": "casual",
+      "status": "assigned",
+      "expiresAt": 2000000,
+      "matchId": "match-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+    }
+  },
+  {
+    "action": "status",
+    "name": "nonstring match",
+    "accepted": false,
+    "value": {
+      "id": "ticket-1",
+      "scope": "casual",
+      "status": "assigned",
+      "expiresAt": 2000000,
+      "matchId": 5
+    }
+  },
+  {
+    "action": "cancel",
+    "name": "cancel did not cancel",
+    "accepted": false,
+    "value": {
+      "id": "ticket-1",
+      "scope": "casual",
+      "status": "queued",
+      "expiresAt": 2000000
+    }
+  }
+]
