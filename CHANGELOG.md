@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `5ab960a1` — 2026-12-01 20:10:55 +0330 — fix(android): dispatch blocking HTTP directly and verify remaining coverage boundaries
+  Files: clients/android/src/main/kotlin/com/brain/client/NativeHttpTransport.kt,tests/android/GameWatchTest.kt tests/android/NativeHttpTransportTest.kt
+- `d37e531a` — 2026-12-01 16:38:08 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `fc054a98` — 2026-12-01 20:07:54 +0330 — fix(android): reject malformed HTTP decoding and cover transport retry boundaries
   Files: clients/android/src/main/kotlin/com/brain/client/NativeHttpTransport.kt,tests/android/GameWatchTest.kt tests/android/NativeHttpBoundaryTest.kt
 - `b14b1c5d` — 2026-12-01 16:30:42 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: scripts/test-runtime-api.mjs
 - `56369ddf` — 2026-12-01 17:05:31 +0330 — test(clients): verify native state across full host restart
   Files: .github/workflows/test.yml,tests/android/PackagedPlayerAcceptanceTest.kt tests/flutter/packaged_player_acceptance_test.dart,tests/native/README.md
-- `dc53d428` — 2026-12-01 13:32:56 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `5e7476d0` — 2026-12-01 17:02:33 +0330 — test(clients): verify native sessions and game recovery across worker interruptions
-  Files: tests/android/PackagedPlayerAcceptanceTest.kt,tests/flutter/packaged_player_acceptance_test.dart tests/native/README.md,tests/native/packaged-fixture.mjs
