@@ -389,7 +389,7 @@ assert.equal(watchTicket.protocol,"brain.v1");
 assert.match(watchTicket.ticket,/^[A-Za-z0-9_-]{43}$/);
 const cells = [0,3,1,4,2];
 for (let revision=0;revision<cells.length;revision++) {
-  const actor = nativeGuests.find(g=>g.userId===nativeGame.turn);
+  const actor = nativeGuests.find(g=>g.userId===nativeGame.game.turn);
   assert.ok(actor,"unknown player turn");
   nativeGame = await nativeJSON(gamePath+"/move",{cell:cells[revision],expectedRevision:revision},actor.token);
   assert.equal(nativeGame.revision,revision+1);

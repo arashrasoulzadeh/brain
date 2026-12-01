@@ -120,6 +120,7 @@ class NativeHttpTransport {
         request.headers.set('accept', 'application/json');
         request.headers.set('cache-control', 'no-store');
         if (token != null) request.headers.set('authorization', 'Bearer $token');
+        if (path == '/ws') request.headers.set('origin', _base.origin);
         final bytes = utf8.encode(jsonEncode(body));
         request.contentLength = bytes.length;
         request.add(bytes);
@@ -193,6 +194,7 @@ class NativePlayerClient {
   final NativeHttpTransport _http;
   final FlutterGuestAuthClient _guest;
   bool _busy = false;
+  Completer<void>? _idle;
 
   Future<Map<String, Object?>> restoreOrCreate() => _exclusive(_guest.restoreOrCreate);
   Future<PlayerTicket> queue(String id, String scope) => _request('queue', id, scope);
@@ -234,6 +236,17 @@ class NativePlayerClient {
         {'cell': cell, 'expectedRevision': expectedRevision}, session));
   }
 
+  /// Listen within the app lifecycle; cancel the subscription on disposal.
+  Stream<GameSnapshot> watchGame(String roomId) {
+    _requireMatchId(roomId);
+    return _watchGame(_http.projectId, roomId, () async {
+      while (_busy) {
+        await _idle!.future;
+      }
+      return _authenticated((session) => _http._watchTicket(roomId, session));
+    });
+  }
+
   Future<PlayerTicket> _request(String action, String id, String? scope) async {
     if (!_identifier(id) || (scope != null && !_identifier(scope))) {
       throw ArgumentError('invalid matchmaking identifier');
@@ -247,10 +260,13 @@ class NativePlayerClient {
   Future<T> _exclusive<T>(Future<T> Function() action) async {
     if (_busy) throw StateError('native player operation already in progress');
     _busy = true;
+    _idle = Completer<void>();
     try {
       return await action();
     } finally {
       _busy = false;
+      _idle!.complete();
+      _idle = null;
     }
   }
 }
