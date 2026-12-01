@@ -475,4 +475,33 @@ func testDatabasePublishedFunction(t *testing.T, native bool) {
 	if !found {
 		t.Fatal("missing sanitized operator database denial diagnostic")
 	}
+
+	// Exercise the trusted operator transaction boundary with real PostgreSQL,
+	// not only an unreachable connection or a worker approval fixture.
+	invokeRoute, _ := functions.Route("functions.invoke")
+	transactionRoute, _ := m.Route("database.records.transaction")
+	insertRoute, _ := m.Route("database.records.insert")
+	createAccessRule(t, r, projectID, "operator-function", "operator:root", functions, invokeRoute, "sample", true)
+	createAccessRule(t, r, projectID, "operator-transaction", "operator:root", m, transactionRoute, "", true)
+	createAccessRule(t, r, projectID, "operator-insert", "operator:root", m, insertRoute, "public_items", true)
+	if err := r.GrantResource(projectID, m.ID, m.Version, insertRoute.Capability, "public_items"); err != nil {
+		t.Fatal(err)
+	}
+	batch := json.RawMessage(`{"idempotency_key":"operator-batch","operations":[{"operation":"records.insert","payload":{"table":"public_items","fields":{"name":"operator fixture","owner":"operator:root"}}}]}`)
+	allow := func(capability string) error {
+		if capability != transactionRoute.Capability && capability != insertRoute.Capability {
+			t.Fatalf("unexpected transaction capability: %s", capability)
+		}
+		return nil
+	}
+	for i := 0; i < 2; i++ {
+		response, err := r.InvokeFunctionTransactionContext(ctx, projectID, "operator:root", "sample", batch, allow)
+		if err != nil || !response.Success || !json.Valid(response.Payload) {
+			t.Fatalf("operator transaction attempt %d: %v", i, err)
+		}
+	}
+	var count int
+	if err := admin.QueryRowContext(ctx, "SELECT count(*) FROM "+schema+`."public_items" WHERE name=$1`, "operator fixture").Scan(&count); err != nil || count != 1 {
+		t.Fatalf("transaction retry committed %d rows: %v", count, err)
+	}
 }
