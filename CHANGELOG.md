@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `3e97355e` — 2026-12-01 18:36:48 +0330 — fix(ci): correct Kotlin query test typing and hosted emulator access
+  Files: .github/workflows/android-keystore.yml,tests/android/DatabaseClientTest.kt tests/native/android-keystore/README.md
+- `9eb0a4fb` — 2026-12-01 15:05:36 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `99355cbb` — 2026-12-01 18:35:22 +0330 — Merge outstanding Android Keystore and native database acceptance branches
   Files: 
 - `1692ca89` — 2026-12-01 18:30:59 +0330 — fix(android): reject published database responses for other tables
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `57418e7c` — 2026-12-01 13:10:28 +0330 — test(clients): exercise native watch rejection and redirect boundaries
   Files: tests/android/GameWatchTest.kt,tests/flutter/game_watch_test.dart
-- `56dbdabd` — 2026-12-01 13:09:41 +0330 — Merge native packaged acceptance and socket verification fixes
-  Files: 
-- `3893c422` — 2026-12-01 13:09:36 +0330 — fix(tests): preserve exact watch destination across Dart and CI relay
-  Files: clients/flutter/lib/game_watch.dart,scripts/admin-ci-backend-relay.mjs
