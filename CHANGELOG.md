@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `fc054a98` — 2026-12-01 20:07:54 +0330 — fix(android): reject malformed HTTP decoding and cover transport retry boundaries
+  Files: clients/android/src/main/kotlin/com/brain/client/NativeHttpTransport.kt,tests/android/GameWatchTest.kt tests/android/NativeHttpBoundaryTest.kt
+- `b14b1c5d` — 2026-12-01 16:30:42 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `82666ca3` — 2026-12-01 20:00:08 +0330 — test(android): verify initial snapshot timeout and admission retry policy
   Files: clients/android/src/main/kotlin/com/brain/client/GameWatch.kt,tests/android/GameWatchTest.kt
 - `cbfa5f91` — 2026-12-01 16:28:19 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `5e7476d0` — 2026-12-01 17:02:33 +0330 — test(clients): verify native sessions and game recovery across worker interruptions
   Files: tests/android/PackagedPlayerAcceptanceTest.kt,tests/flutter/packaged_player_acceptance_test.dart tests/native/README.md,tests/native/packaged-fixture.mjs
-- `86342e0d` — 2026-12-01 17:01:44 +0330 — Merge verified native live matchmaking acceptance
-  Files: 
-- `de2287b1` — 2026-12-01 17:01:28 +0330 — Merge verified active native watch revocation
-  Files: 
