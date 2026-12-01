@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `f9d86e5c` — 2026-12-01 22:23:10 +0330 — test(sdk): cover database operations, query isolation and table identifier boundaries
+  Files: clients/javascript/src/database.ts,tests/client/database-boundary-coverage.test.ts
+- `be24178c` — 2026-12-01 18:45:37 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `7d4e0ea8` — 2026-12-01 22:13:40 +0330 — test(functions): assert exact malformed bridge error and missing transaction routes
   Files: tests/coverage/function-worker.test.ts,tests/plugin/database_function_transaction_test.go
 - `f94b807f` — 2026-12-01 22:13:08 +0330 — test(functions): cover worker deadline and persisted transaction authorization
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `1651c51a` — 2026-12-01 17:51:29 +0330 — test(ios): run production Keychain bridge on simulator
   Files: .github/workflows/ios-keychain.yml,tests/native/ios-keychain/AppDelegate.swift tests/native/ios-keychain/README.md,tests/native/ios-keychain/keychain_test.dart tests/native/ios-keychain/run.sh,tests/native/ios-keychain/verify-integration.py
-- `fdc1b5a2` — 2026-12-01 17:50:27 +0330 — fix(ci): provision Android command-line SDK before instrumentation
-  Files: .github/workflows/android-keystore.yml
-- `f880ddd5` — 2026-12-01 17:42:36 +0330 — ci(android): require emulator Keystore instrumentation acceptance
-  Files: .github/workflows/android-keystore.yml,tests/native/android-keystore/README.md tests/native/android-keystore/verify-instrumentation.py
