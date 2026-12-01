@@ -29,7 +29,7 @@ data class ArenaView(
             val players = strings(value["players"])
             val state = value["state"]
             check(value["projectId"] == project && value["roomId"] == room &&
-                players.size in 2..64 && players.toSet().size == players.size &&
+                players.size >= 2 && players.toSet().size == players.size &&
                 caller in players && players.all { player ->
                     player.startsWith("$project:") &&
                         Regex("[a-zA-Z0-9][a-zA-Z0-9_-]*").matches(player.substringAfter(':'))
@@ -37,10 +37,19 @@ data class ArenaView(
                 "invalid arena identity"
             }
             val created = value["created"]
-            val sequence = if (start) null else integer(value["lastSequence"])
-            check(if (start) state == "active" && created is Boolean && value["lastSequence"] == null
-                else created == null && sequence != null && sequence in 0L..9007199254740991L) {
-                "invalid arena recovery response"
+            // strings() already enforces the maximum roster size. Recovery
+            // requires an integral sequence, while start must not supply one.
+            val sequence = if (start) {
+                check(state == "active" && created is Boolean && value["lastSequence"] == null) {
+                    "invalid arena recovery response"
+                }
+                null
+            } else {
+                val recovered = integer(value["lastSequence"])
+                check(created == null && recovered in 0L..9007199254740991L) {
+                    "invalid arena recovery response"
+                }
+                recovered
             }
             val rawResult = value["result"]
             val result = if (state == "finished") parseResult(rawResult, project, room, players)
