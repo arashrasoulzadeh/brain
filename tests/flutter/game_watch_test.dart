@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -189,5 +190,116 @@ void main() {
         await foreign.close(force: true);
       }
     }
+  });
+
+
+  test('ticket admission retries exhaust bounded budget', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    var tickets = 0;
+    var resumes = 0;
+    server.listen((request) async {
+      await request.drain<void>();
+      if (request.uri.path == '/dev/auth/resume') {
+        resumes++;
+        request.response.write(jsonEncode({'userId': user}));
+      } else {
+        expect(request.method, 'POST');
+        expect(request.uri.path, '/dev/ws');
+        request.response.statusCode = ++tickets % 2 == 1 ? 429 : 503;
+      }
+      await request.response.close();
+    });
+    final client = await player(server);
+    await expectLater(client.watchGame(room).toList().timeout(const Duration(seconds: 15)),
+        throwsA(isA<StateError>().having((e) => e.message, 'message', 'game watch reconnect exhausted')));
+    expect(tickets, 6);
+    expect(resumes, 6);
+  });
+
+  test('ticket admission denial never retries', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    var tickets = 0;
+    var status = 401;
+    server.listen((request) async {
+      await request.drain<void>();
+      if (request.uri.path == '/dev/auth/resume') {
+        request.response.write(jsonEncode({'userId': user}));
+      } else {
+        tickets++;
+        request.response.statusCode = status;
+        request.response.write('private reason');
+      }
+      await request.response.close();
+    });
+    final client = await player(server);
+    for (final code in [401, 403, 404]) {
+      status = code;
+      await expectLater(client.watchGame(room).toList().timeout(const Duration(seconds: 5)),
+          throwsA(isA<NativeHttpException>().having((e) => e.status, 'status', code)));
+    }
+    expect(tickets, 3);
+  });
+
+  test('binary, oversized and missing protocol frames fail closed', () async {
+    for (final kind in ['binary', 'oversized', 'protocol']) {
+      final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+      var tickets = 0;
+      var upgrades = 0;
+      try {
+        server.listen((request) async {
+          if (request.uri.path == '/dev/auth/resume') {
+            await request.drain<void>();
+            request.response.write(jsonEncode({'userId': user}));
+            await request.response.close();
+          } else if (request.method == 'POST') {
+            tickets++;
+            await request.drain<void>();
+            request.response.write(jsonEncode({'protocol': 'brain.v1', 'ticket': List.filled(43, 'c').join()}));
+            await request.response.close();
+          } else {
+            upgrades++;
+            final socket = kind == 'protocol'
+                ? await WebSocketTransformer.upgrade(request)
+                : await WebSocketTransformer.upgrade(request, protocolSelector: (_) => 'brain.v1');
+            if (kind == 'binary') socket.add([1, 2, 3]);
+            if (kind == 'oversized') socket.add(List.filled(65537, 'x').join());
+          }
+        });
+        final client = await player(server);
+        await expectLater(client.watchGame(room).toList().timeout(const Duration(seconds: 5)),
+            throwsA(anyOf(isA<StateError>(), isA<WebSocketException>())));
+        expect(tickets, 1);
+        expect(upgrades, 1);
+      } finally {
+        await server.close(force: true);
+      }
+    }
+  });
+
+  test('cancellation during ticket failure stops retry and permits next operation', () async {
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    addTearDown(() => server.close(force: true));
+    final requested = Completer<void>();
+    var tickets = 0;
+    server.listen((request) async {
+      await request.drain<void>();
+      if (request.uri.path == '/dev/auth/resume') {
+        request.response.write(jsonEncode({'userId': user}));
+      } else {
+        tickets++;
+        request.response.statusCode = 503;
+      }
+      await request.response.close();
+      if (request.uri.path == '/dev/ws' && !requested.isCompleted) requested.complete();
+    });
+    final client = await player(server);
+    final subscription = client.watchGame(room).listen((_) {}, onError: (Object _) {});
+    await requested.future.timeout(const Duration(seconds: 5));
+    await subscription.cancel();
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+    expect(tickets, 1);
+    expect((await client.restoreOrCreate())['userId'], user);
   });
 }

@@ -1,6 +1,9 @@
 package com.brain.client
 
 import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import okhttp3.Response
@@ -174,6 +177,117 @@ class GameWatchTest {
                     assertEquals(0, foreign.requestCount)
                 }
             }
+        }
+    }
+
+
+    @Test
+    fun retriesTicketAdmissionOnlyWithinBoundedBudget(): Unit = runBlocking {
+        MockWebServer().use { server ->
+            repeat(6) { attempt ->
+                server.enqueue(MockResponse().setBody(JSONObject().put("userId", user).toString()))
+                server.enqueue(MockResponse().setResponseCode(if (attempt % 2 == 0) 429 else 503))
+            }
+            server.start()
+            val player = AndroidPlayerClient(AndroidNativeHttpTransport(URI(server.url("/").toString()), "dev"), storage()) { 1_000_000L }
+            val failure = assertFailsWith<IllegalStateException> {
+                withTimeout(15_000) { player.watchGame(room).toList() }
+            }
+            assertEquals("game watch reconnect exhausted", failure.message)
+            assertEquals(12, server.requestCount)
+        }
+    }
+
+    @Test
+    fun ticketDenialDoesNotRetry(): Unit = runBlocking {
+        for (code in listOf(401, 403, 404)) {
+            MockWebServer().use { server ->
+                server.enqueue(MockResponse().setBody(JSONObject().put("userId", user).toString()))
+                server.enqueue(MockResponse().setResponseCode(code).setBody("private reason"))
+                server.start()
+                val player = AndroidPlayerClient(AndroidNativeHttpTransport(URI(server.url("/").toString()), "dev"), storage()) { 1_000_000L }
+                val failure = assertFailsWith<NativeHttpException> {
+                    withTimeout(5_000) { player.watchGame(room).toList() }
+                }
+                assertEquals(code, failure.status)
+                assertEquals(2, server.requestCount)
+            }
+        }
+    }
+
+    @Test
+    fun rejectsBinaryOversizedAndWrongProtocol(): Unit = runBlocking {
+        for (kind in listOf("binary", "oversized", "protocol")) {
+            MockWebServer().use { server ->
+                server.enqueue(MockResponse().setBody(JSONObject().put("userId", user).toString()))
+                server.enqueue(MockResponse().setBody(JSONObject().put("protocol", "brain.v1").put("ticket", "c".repeat(43)).toString()))
+                server.enqueue(MockResponse().apply {
+                    if (kind != "protocol") setHeader("Sec-WebSocket-Protocol", "brain.v1")
+                    withWebSocketUpgrade(object : WebSocketListener() {
+                        override fun onOpen(webSocket: WebSocket, response: Response) {
+                            if (kind == "binary") webSocket.send(okio.ByteString.of(1, 2, 3))
+                            if (kind == "oversized") webSocket.send("x".repeat(65537))
+                        }
+                    })
+                })
+                server.start()
+                val player = AndroidPlayerClient(AndroidNativeHttpTransport(URI(server.url("/").toString()), "dev"), storage()) { 1_000_000L }
+                val failure = assertFailsWith<IllegalStateException> {
+                    withTimeout(5_000) { player.watchGame(room).toList() }
+                }
+                assertEquals(when (kind) {
+                    "binary" -> "invalid binary watch frame"
+                    "oversized" -> "invalid or overflowing watch frame"
+                    else -> "invalid watch protocol"
+                }, failure.message)
+                assertEquals(3, server.requestCount)
+            }
+        }
+    }
+
+    @Test
+    fun downstreamFailureIsNotRetried(): Unit = runBlocking {
+        MockWebServer().use { server ->
+            server.enqueue(MockResponse().setBody(JSONObject().put("userId", user).toString()))
+            server.enqueue(MockResponse().setBody(JSONObject().put("protocol", "brain.v1").put("ticket", "c".repeat(43)).toString()))
+            server.enqueue(MockResponse().setHeader("Sec-WebSocket-Protocol", "brain.v1")
+                .withWebSocketUpgrade(object : WebSocketListener() {
+                    override fun onOpen(webSocket: WebSocket, response: Response) {
+                        webSocket.send(snapshot(0))
+                    }
+                }))
+            server.start()
+            val player = AndroidPlayerClient(AndroidNativeHttpTransport(URI(server.url("/").toString()), "dev"), storage()) { 1_000_000L }
+            val failure = assertFailsWith<java.io.IOException> {
+                withTimeout(5_000) {
+                    player.watchGame(room).collect { throw java.io.IOException("collector failed") }
+                }
+            }
+            assertEquals("collector failed", failure.message)
+            assertEquals(3, server.requestCount)
+        }
+    }
+
+    @Test
+    fun cancellationDuringBackoffStopsTicketRequests(): Unit = runBlocking {
+        val requested = kotlinx.coroutines.CompletableDeferred<Unit>()
+        MockWebServer().use { server ->
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse =
+                    if (request.path == "/dev/auth/resume") {
+                        MockResponse().setBody(JSONObject().put("userId", user).toString())
+                    } else {
+                        requested.complete(Unit)
+                        MockResponse().setResponseCode(503)
+                    }
+            }
+            server.start()
+            val player = AndroidPlayerClient(AndroidNativeHttpTransport(URI(server.url("/").toString()), "dev"), storage()) { 1_000_000L }
+            val job = launch { player.watchGame(room).toList() }
+            withTimeout(5_000) { requested.await() }
+            job.cancelAndJoin()
+            kotlinx.coroutines.delay(600)
+            assertEquals(2, server.requestCount)
         }
     }
 }
