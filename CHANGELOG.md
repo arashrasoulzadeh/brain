@@ -3,6 +3,14 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `28fc21bb` — 2026-12-01 15:58:41 +0330 — Merge native watch retry and cancellation regression coverage
+  Files: 
+- `4fbd6c2f` — 2026-12-01 15:58:36 +0330 — fix(tests): omit Dart protocol selector for unnegotiated upgrade
+  Files: tests/flutter/game_watch_test.dart
+- `35b70f55` — 2026-12-01 15:30:06 +0330 — test(clients): exercise native watch retry budgets and cancellation
+  Files: tests/android/GameWatchTest.kt,tests/flutter/game_watch_test.dart
+- `f81948bd` — 2026-12-01 11:59:09 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `2a9f4d34` — 2026-12-01 15:28:56 +0330 — Merge native HTTP boundary regression coverage
   Files: 
 - `b88286fd` — 2026-12-01 15:28:50 +0330 — fix(tests): type Flutter guest request fixture explicitly
@@ -95,11 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `81996545` — 2026-11-30 16:45:59 +0330 — Fix gofmt on guest recovery regression
   Files: internal/plugin/legacy_auth_storage_test.go
-- `8d1d3f4a` — 2026-11-30 13:12:30 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `46a7d0d7` — 2026-11-30 16:42:18 +0330 — Recover JavaScript guest sessions across access expiry
-  Files: clients/javascript/src/guest-auth.ts,docs/browser-quickstart.md tests/client/guest-auth-client.test.ts
-- `7e1b207e` — 2026-11-30 13:11:20 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `7ce268a6` — 2026-11-30 16:41:09 +0330 — Persist fixed-lifetime guest recovery credentials
-  Files: docs/plugin-guides/auth.md,internal/app/project_http.go internal/plugin/legacy_auth_storage.go,internal/plugin/legacy_auth_storage_test.go plugins/auth/plugin.yaml,plugins/auth/service.ts plugins/sdk-typescript/src/manifest-operations.generated.d.ts,scripts/test-runtime-api.mjs tests/auth/durable-dispatch.test.ts
