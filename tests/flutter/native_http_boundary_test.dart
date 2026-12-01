@@ -80,7 +80,7 @@ void main() {
       request.response.write(body);
       await request.response.close();
     });
-    Future<Object?> guest() => http.send('auth.guest', {});
+    Future<Object?> guest() => http.send('auth.guest', <String, Object?>{});
     var calls = 0;
     for (final code in [301, 302, 307, 308, 401, 403, 408, 429, 500, 503]) {
       status = code;
