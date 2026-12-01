@@ -114,7 +114,11 @@ jobs:
           go build -o .local/brain-dev ./cmd/brain
           BRAIN_LOCAL_MACOS=1 HTTP_ADDRESS=127.0.0.1:18092 PROJECTS_FILE=.local/macos-ci.sqlite OPERATOR_USERNAME=ci-operator OPERATOR_SECRET=ci-fixture-only .local/brain-dev > /tmp/brain-macos.log 2>&1 &
           pid=$!
-          trap 'kill "$pid" 2>/dev/null || true; cat /tmp/brain-macos.log' EXIT
+          checkpoint="$(mktemp -d "${RUNNER_TEMP}/brain-native-checkpoint.XXXXXX")"
+          chmod 700 "$checkpoint"
+          trap 'kill "$pid" 2>/dev/null || true; rm -rf "$checkpoint"; cat /tmp/brain-macos.log' EXIT
+          export BRAIN_NATIVE_TEST_CHECKPOINT_DIR="$checkpoint"
+          export BRAIN_NATIVE_TEST_PHASE=play
           BRAIN_TEST_ORIGIN=http://127.0.0.1:18092 node scripts/test-runtime-api.mjs
           # Both SDKs must connect directly to the existing isolated host.
           export BRAIN_NATIVE_TEST_ORIGIN=http://127.0.0.1:18092
@@ -122,6 +126,30 @@ jobs:
           python3 tests/native/verify-acceptance.py kotlin clients/android/build/test-results/test/TEST-com.brain.client.PackagedPlayerAcceptanceTest.xml
           (cd clients/flutter && flutter test --machine ../../tests/flutter/packaged_player_acceptance_test.dart) | tee /tmp/brain-native-flutter.jsonl
           python3 tests/native/verify-acceptance.py flutter /tmp/brain-native-flutter.jsonl
+          # Stop the complete host, not just a plugin worker. Reuse its database.
+          kill "$pid"
+          wait "$pid" || true
+          BRAIN_LOCAL_MACOS=1 HTTP_ADDRESS=127.0.0.1:18092 PROJECTS_FILE=.local/macos-ci.sqlite OPERATOR_USERNAME=ci-operator OPERATOR_SECRET=ci-fixture-only .local/brain-dev >> /tmp/brain-macos.log 2>&1 &
+          pid=$!
+          node --input-type=module -e '
+            import assert from "node:assert/strict";
+            import { setTimeout as delay } from "node:timers/promises";
+            let ready = false;
+            for (let attempt = 0; attempt < 30; attempt++) {
+              try {
+                ready = (await fetch("http://127.0.0.1:18092/_system/readyz", {signal: AbortSignal.timeout(1000)})).ok;
+                if (ready) break;
+              } catch {}
+              await delay(1000);
+            }
+            assert.ok(ready, "restarted host never became ready");
+          '
+          export BRAIN_NATIVE_TEST_PHASE=recover
+          (cd clients/android && gradle test --tests 'com.brain.client.PackagedPlayerAcceptanceTest' --rerun-tasks)
+          python3 tests/native/verify-acceptance.py kotlin clients/android/build/test-results/test/TEST-com.brain.client.PackagedPlayerAcceptanceTest.xml
+          (cd clients/flutter && flutter test --machine ../../tests/flutter/packaged_player_acceptance_test.dart) | tee /tmp/brain-native-flutter-restarted.jsonl
+          python3 tests/native/verify-acceptance.py flutter /tmp/brain-native-flutter-restarted.jsonl
+          echo "Native SDK full host restart acceptance executed successfully"
       - name: Verify four independently launched macOS Neurons
         run: BRAIN_TEST_DEV_NEURONS=1 python3 -m unittest discover -s tests/development -p test_dev_neurons.py
       - name: Verify native macOS worker with Homebrew Node

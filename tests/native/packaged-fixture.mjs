@@ -92,6 +92,19 @@ switch (phase) {
     }
     break;
   }
+  case "worker-stop":
+  case "worker-recover": {
+    assert.equal(args.length,1);
+    const plugin_id=args[0];
+    assert.ok(["auth","matchmaking","games"].includes(plugin_id));
+    if (phase==="worker-stop") {
+      await action("plugin.stop",{plugin_id,confirmed:true});
+    } else {
+      await action("plugin.recover",{plugin_id});
+      await action("plugin.worker.start",{plugin_id});
+    }
+    break;
+  }
   case "revoke-watch": {
     assert.equal(args.length,0);
     const id="p1-game-watch";
