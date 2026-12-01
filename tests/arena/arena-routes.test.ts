@@ -217,3 +217,15 @@ test("matched player snapshots support explicit draws without invented winners",
       winnerIds: [], completedAt, draw: true } });
   throws(() => playerSnapshot(admitted, { roomId, _brainArena: { ...stored, result: { winnerIds: [], completedAt } } }), /invalid stored arena result/);
 });
+
+test("operator snapshot preserves a durable draw result", () => {
+  const ctx = context("operator-draw", []);
+  const roomId = "room";
+  const players = ["alice", "bob"];
+  const completedAt = "2026-01-01T00:00:00Z";
+  const result = { winnerIds: [], completedAt, draw: true };
+  deepEqual(snapshot(ctx, { roomId, _brainArena: { state: "finished", players, sequences: {}, result } }), {
+    projectId: ctx.project.id, roomId, players, state: "finished",
+    result: { ...result, resultId: `${ctx.project.id}:${roomId}-${Date.parse(completedAt)}`, projectId: ctx.project.id, roomId },
+  });
+});

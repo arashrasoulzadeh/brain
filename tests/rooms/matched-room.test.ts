@@ -26,3 +26,28 @@ test("matched room provision validates the host-owned membership and emits only 
     { event: "membership.changed", payload: { roomId: room.id } },
   ]);
 });
+
+test("room provisioning rejects forged admission context before emitting any observation", () => {
+  const actor = { kind: "user" as const, id: "alpha:alice", authenticated: true, level: "authenticated" as const };
+  const ctx: PluginContext = {
+    project: { id: "alpha", active: true }, plugin: { id: "rooms", version: "1" },
+    execution: { operation: "rooms.player.provision" },
+    auth: { actor, caller: actor, permissions: [], can: () => true },
+    plugins: { observe: { fire() { throw new Error("unexpected observation"); } } },
+  };
+  const room = { id: "match-123", matchId: "match-123", members: ["alpha:alice", "alpha:bob"], maxPlayers: 2, closed: false };
+  const input = { id: room.id, room, created: false };
+  for (const id of [" match-123 ", "other-123", "match-" + "x".repeat(123)]) {
+    throws(() => provisionMatchedRoom(ctx, { ...input, id }), /player room authorization required/);
+  }
+  for (const invalid of [
+    { ...ctx, execution: { operation: "rooms.join" } },
+    { ...ctx, auth: undefined },
+    { ...ctx, auth: { ...ctx.auth!, caller: { ...actor, authenticated: false } } },
+    { ...ctx, auth: { ...ctx.auth!, caller: { ...actor, kind: "operator" as const } } },
+    { ...ctx, auth: { ...ctx.auth!, can: () => false } },
+  ]) {
+    throws(() => provisionMatchedRoom(invalid, input), /player room authorization required/);
+  }
+  deepEqual(provisionMatchedRoom(ctx, input), { roomId: room.id, memberCount: 2, created: false });
+});

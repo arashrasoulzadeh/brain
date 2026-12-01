@@ -74,3 +74,13 @@ test("game watch projects the current state only for admitted members", () => {
   throws(() => watchTicTacToe(context("alpha:outsider", "games.player.watch"), input), /membership required/);
   throws(() => watchTicTacToe(context(players[0], "games.player.move"), input), /authorization required/);
 });
+
+test("stored game rejects a forged winner, draw or terminal status", () => {
+  const base = { roomId: "match-1", players, _brainGame: null };
+  const state = startTicTacToe(context(players[0], "games.player.start"), base);
+  const reader = context(players[0], "games.player.snapshot");
+  for (const patch of [{ winnerId: players[1] }, { draw: true }, { status: "finished" }]) {
+    throws(() => snapshotTicTacToe(reader, { ...base, _brainGame: { ...state, game: { ...state.game, ...patch } } }), /invalid stored game/);
+  }
+  deepEqual(snapshotTicTacToe(reader, { ...base, _brainGame: state }), state);
+});
