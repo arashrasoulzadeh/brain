@@ -3,6 +3,16 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `86342e0d` — 2026-12-01 17:01:44 +0330 — Merge verified native live matchmaking acceptance
+  Files: 
+- `de2287b1` — 2026-12-01 17:01:28 +0330 — Merge verified active native watch revocation
+  Files: 
+- `eddbfacf` — 2026-12-01 16:55:35 +0330 — test(clients): exercise cancellation and competing live matchmaking
+  Files: tests/android/PackagedPlayerAcceptanceTest.kt,tests/flutter/packaged_player_acceptance_test.dart tests/native/README.md,tests/native/packaged-fixture.mjs
+- `4327e3c1` — 2026-12-01 16:47:42 +0330 — test(clients): verify live watch updates and active permission revocation
+  Files: tests/android/PackagedPlayerAcceptanceTest.kt,tests/flutter/packaged_player_acceptance_test.dart tests/native/README.md
+- `140228d3` — 2026-12-01 13:17:08 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `ecadf4d6` — 2026-12-01 16:46:33 +0330 — Merge verified live native SDK acceptance
   Files: 
 - `e90f38bb` — 2026-12-01 16:18:45 +0330 — ci(clients): execute native SDK acceptance against isolated macOS host
@@ -93,13 +103,3 @@ Automatically generated from commits on main.
   Files: tests/android/NativeHttpTransportTest.kt
 - `80ffaf36` — 2026-11-30 19:13:57 +0330 — feat(clients): provision matched rooms and recover native arena state
   Files: clients/android/README.md,clients/android/src/main/kotlin/com/brain/client/MatchedArena.kt clients/android/src/main/kotlin/com/brain/client/NativeHttpTransport.kt,clients/android/src/main/kotlin/com/brain/client/PlayerClient.kt clients/flutter/lib/matched_arena.dart,clients/flutter/lib/native_http_transport.dart docs/flutter-quickstart.md,tests/android/NativeHttpTransportTest.kt tests/flutter/native_http_transport_test.dart
-- `4a68d300` — 2026-11-30 15:41:44 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `6a334248` — 2026-11-30 17:35:07 +0330 — feat(clients): add native guest HTTP and authenticated matchmaking transports
-  Files: clients/android/README.md,clients/android/build.gradle.kts clients/android/src/main/kotlin/com/brain/client/NativeHttpTransport.kt,clients/android/src/main/kotlin/com/brain/client/PlayerClient.kt clients/flutter/lib/native_http_transport.dart,docs/flutter-quickstart.md tests/android/NativeHttpTransportTest.kt,tests/flutter/native_http_transport_test.dart
-- `8cde56dd` — 2026-11-30 13:56:05 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `5d34f46c` — 2026-11-30 17:25:49 +0330 — Add native Keystore and Keychain guest credential adapters
-  Files: clients/android/README.md,clients/android/platform/android/AndroidKeystoreGuestStorage.kt clients/flutter/lib/platform_secure_token_storage.dart,clients/flutter/platform/android/BrainSecureCredentialsChannel.kt clients/flutter/platform/ios/BrainSecureCredentialsChannel.swift,docs/flutter-quickstart.md tests/android/GuestAuthClientTest.kt,tests/flutter/guest_auth_client_test.dart tests/flutter/platform_secure_token_storage_test.dart
-- `5a9bb3df` — 2026-11-30 13:53:49 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
