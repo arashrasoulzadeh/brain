@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `faf3b444` — 2026-12-01 13:55:24 +0330 — Merge shared native guest session recovery contract coverage
+  Files: 
+- `68fb59c8` — 2026-12-01 13:53:51 +0330 — test(clients): share guest credential and session recovery contracts
+  Files: tests/android/GuestAuthContractTest.kt,tests/flutter/guest_auth_contract_test.dart tests/native/guest-credentials.json
+- `faa6dd68` — 2026-12-01 10:23:06 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `d66652bd` — 2026-12-01 13:52:51 +0330 — Merge shared native arena and matchmaking response coverage
   Files: 
 - `813ca77c` — 2026-12-01 13:38:11 +0330 — test(clients): share arena and matchmaking response validation fixtures
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `ed359a4b` — 2026-11-30 16:26:23 +0330 — fix(client): constrain game bearer transport and track remaining verification
   Files: clients/javascript/src/game.ts,tests/client/game-client.test.ts todo.md
-- `4560bf7d` — 2026-11-30 12:55:21 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `8b5ef013` — 2026-11-30 16:25:09 +0330 — feat(client): add browser game watch reconnect and revision recovery
-  Files: clients/javascript/src/game.ts,clients/javascript/src/index.ts docs/browser-quickstart.md,docs/sdk-reference.md tests/client/game-client.test.ts
-- `6fdb6a22` — 2026-11-30 12:33:10 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
