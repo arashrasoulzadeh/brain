@@ -135,7 +135,12 @@ jobs:
       - name: Verify native storage rejection in Chrome
         run: |
           command -v google-chrome
-          flutter test --platform chrome ../../tests/flutter-web/native_storage_policy_test.dart
+          # The browser compiler resolves sources relative to the Flutter package.
+          # Keep the canonical fixture under the repository's top-level tests.
+          browser_tests="$(mktemp -d "$PWD/browser-test.XXXXXX")"
+          trap 'rm -rf "$browser_tests"' EXIT
+          cp ../../tests/flutter-web/native_storage_policy_test.dart "$browser_tests/"
+          flutter test --platform chrome "${browser_tests#"$PWD/"}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
