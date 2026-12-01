@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `c6c22a32` — 2026-12-01 19:52:56 +0330 — test(clients): verify arena roster limits and explicit recovery sequence validation
+  Files: clients/android/src/main/kotlin/com/brain/client/MatchedArena.kt,tests/native/arena-responses.json
+- `9092cdd6` — 2026-12-01 16:17:42 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `01deb4c6` — 2026-12-01 19:47:27 +0330 — test(clients): extend malformed game fixtures and simplify explicit parser rejection
   Files: clients/android/src/main/kotlin/com/brain/client/GameSnapshot.kt,tests/native/game-snapshots.json
 - `14409d61` — 2026-12-01 16:13:27 +0000 — docs: update changelog [skip ci]
@@ -98,8 +102,4 @@ Automatically generated from commits on main.
 - `e90f38bb` — 2026-12-01 16:18:45 +0330 — ci(clients): execute native SDK acceptance against isolated macOS host
   Files: .github/workflows/test.yml,tests/native/README.md tests/native/verify-acceptance.py
 - `6ca6ee3f` — 2026-12-01 12:47:55 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `b22fde81` — 2026-12-01 16:12:56 +0330 — test(clients): validate move acknowledgements and active watch lifecycle
-  Files: tests/android/GameWatchTest.kt,tests/flutter/game_watch_test.dart
-- `894d5038` — 2026-12-01 12:28:54 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
