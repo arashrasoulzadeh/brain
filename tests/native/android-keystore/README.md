@@ -1,0 +1,12 @@
+# Android Keystore device acceptance
+
+This isolated test application compiles the existing Kotlin SDK and Android Keystore adapter directly from their source directories. It does not contain a production app, operator credentials, networking permissions or a substitute storage provider.
+
+With JDK 17, Gradle 8.10.2, Android SDK 35 and a running Android API 23+ emulator or connected test device:
+
+```sh
+cd tests/native/android-keystore
+gradle connectedDebugAndroidTest
+```
+
+Check the connected test report under `build/outputs/androidTest-results/connected/`: all four named cases must execute successfully. Tests use randomly isolated scopes and synthetic records, check encrypted non-backup files, non-exportable keys, atomic record replacement, fresh nonces, namespace isolation, deletion, tampering, missing keys and cross-scope ciphertext transplantation. Device/emulator setup must be available; JVM and Flutter mocked channel tests do not count as this gate. Emulator verification does not establish hardware-backed key protection, real Android process-death behavior or iOS Keychain acceptance.
