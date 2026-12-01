@@ -15,9 +15,9 @@ data class GameSnapshot(
     internal companion object {
         fun parse(value: Map<String, Any>, project: String, room: String, caller: String): GameSnapshot {
             val version = value["pluginVersion"]
-            val roster = value["players"] as? JSONArray ?: invalidGame()
+            val roster = value["players"] as? JSONArray ?: throw invalidGame()
             check(roster.length() == 2) { "invalid game roster" }
-            val players = List(2) { roster.opt(it) as? String ?: invalidGame() }
+            val players = List(2) { roster.opt(it) as? String ?: throw invalidGame() }
             val revision = gameInt(value["revision"], 9)
             val prefix = "$project:"
             check(value["projectId"] == project && value["roomId"] == room &&
@@ -26,21 +26,22 @@ data class GameSnapshot(
                     Regex("[a-zA-Z0-9][a-zA-Z0-9_-]*").matches(it.substring(prefix.length)) }) {
                 "invalid game identity"
             }
-            val game = value["game"] as? JSONObject ?: invalidGame()
-            val cells = game.opt("board") as? JSONArray ?: invalidGame()
+            val game = value["game"] as? JSONObject ?: throw invalidGame()
+            val cells = game.opt("board") as? JSONArray ?: throw invalidGame()
             check(cells.length() == 9) { "invalid game board" }
             val board = List(9) { index ->
                 when (val cell = cells.opt(index)) {
                     JSONObject.NULL -> null
-                    "X", "O" -> cell as String
-                    else -> invalidGame()
+                    "X" -> "X"
+                    "O" -> "O"
+                    else -> throw invalidGame()
                 }
             }
             val turn = game.opt("turn")
             val status = game.opt("status")
             val draw = game.opt("draw")
             val winner = if (game.has("winnerId") && game.isNull("winnerId")) null
-                else game.opt("winnerId") as? String ?: invalidGame()
+                else game.opt("winnerId") as? String ?: throw invalidGame()
             val x = board.count { it == "X" }
             val o = board.count { it == "O" }
             check(x + o == revision && (x == o || x == o + 1) &&
@@ -49,12 +50,12 @@ data class GameSnapshot(
                 (winner == null || winner in players) &&
                 (if (status == "active") !draw && winner == null
                  else if (draw) winner == null && revision == 9 else winner != null)) { "invalid game state" }
-            val history = value["history"] as? JSONObject ?: invalidGame()
+            val history = value["history"] as? JSONObject ?: throw invalidGame()
             val from = gameInt(history.opt("fromRevision"), revision)
-            val entries = history.opt("moves") as? JSONArray ?: invalidGame()
+            val entries = history.opt("moves") as? JSONArray ?: throw invalidGame()
             check(entries.length() == revision - from) { "invalid game history" }
             val moves = List(entries.length()) { index ->
-                val move = entries.opt(index) as? JSONObject ?: invalidGame()
+                val move = entries.opt(index) as? JSONObject ?: throw invalidGame()
                 val sequence = gameInt(move.opt("revision"), 8)
                 val cell = gameInt(move.opt("cell"), 8)
                 val player = move.opt("playerId")
@@ -69,13 +70,13 @@ data class GameSnapshot(
     }
 }
 
-private fun invalidGame(): Nothing = error("invalid game snapshot")
+private fun invalidGame(): IllegalStateException = IllegalStateException("invalid game snapshot")
 
 private fun gameInt(value: Any?, max: Int): Int {
     val number = when (value) {
         is Int -> value.toLong()
         is Long -> value
-        else -> invalidGame()
+        else -> throw invalidGame()
     }
     check(number in 0L..max.toLong()) { "invalid game revision or cell" }
     return number.toInt()

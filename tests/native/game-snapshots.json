@@ -2633,5 +2633,10 @@
         ]
       }
     }
-  }
+  },
+  {"name":"nonstring status","accepted":false,"value":{"projectId":"dev","roomId":"match-123","pluginVersion":"1.0.0","players":["dev:guest-0123456789abcdef","dev:guest-fedcba9876543210"],"revision":0,"game":{"board":[null,null,null,null,null,null,null,null,null],"turn":"dev:guest-0123456789abcdef","status":7,"winnerId":null,"draw":false},"history":{"fromRevision":0,"moves":[]}}},
+  {"name":"null status","accepted":false,"value":{"projectId":"dev","roomId":"match-123","pluginVersion":"1.0.0","players":["dev:guest-0123456789abcdef","dev:guest-fedcba9876543210"],"revision":0,"game":{"board":[null,null,null,null,null,null,null,null,null],"turn":"dev:guest-0123456789abcdef","status":null,"winnerId":null,"draw":false},"history":{"fromRevision":0,"moves":[]}}},
+  {"name":"null board","accepted":false,"value":{"projectId":"dev","roomId":"match-123","pluginVersion":"1.0.0","players":["dev:guest-0123456789abcdef","dev:guest-fedcba9876543210"],"revision":0,"game":{"board":null,"turn":"dev:guest-0123456789abcdef","status":"active","winnerId":null,"draw":false},"history":{"fromRevision":0,"moves":[]}}},
+  {"name":"null roster entry","accepted":false,"value":{"projectId":"dev","roomId":"match-123","pluginVersion":"1.0.0","players":["dev:guest-0123456789abcdef",null],"revision":0,"game":{"board":[null,null,null,null,null,null,null,null,null],"turn":"dev:guest-0123456789abcdef","status":"active","winnerId":null,"draw":false},"history":{"fromRevision":0,"moves":[]}}},
+  {"name":"null revision","accepted":false,"value":{"projectId":"dev","roomId":"match-123","pluginVersion":"1.0.0","players":["dev:guest-0123456789abcdef","dev:guest-fedcba9876543210"],"revision":null,"game":{"board":[null,null,null,null,null,null,null,null,null],"turn":"dev:guest-0123456789abcdef","status":"active","winnerId":null,"draw":false},"history":{"fromRevision":0,"moves":[]}}}
 ]
