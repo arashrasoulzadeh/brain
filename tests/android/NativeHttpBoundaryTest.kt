@@ -102,4 +102,71 @@ class NativeHttpBoundaryTest {
             }
         }
     }
+
+    @Test
+    fun publicPlayerValidationNeverReadsCredentialsOrSendsRequests(): Unit = runBlocking {
+        MockWebServer().use { server ->
+            server.start()
+            var reads = 0
+            val storage = object : GuestCredentialStorage {
+                override suspend fun read(): Map<String, Any>? {
+                    reads++
+                    error("invalid arguments must not read credentials")
+                }
+                override suspend fun write(record: Map<String, Any>) =
+                    error("invalid arguments must not write credentials")
+            }
+            val player = AndroidPlayerClient(AndroidNativeHttpTransport(URI(server.url("/").toString()), "dev"), storage)
+            for (id in listOf("", "../bad", "ticket\n", "a".repeat(129))) {
+                assertFailsWith<IllegalArgumentException> { player.queue(id, "casual") }
+                assertFailsWith<IllegalArgumentException> { player.status(id) }
+                assertFailsWith<IllegalArgumentException> { player.cancel(id) }
+                assertFailsWith<IllegalArgumentException> { player.match(id) }
+                assertFailsWith<IllegalArgumentException> { player.queue("ticket", id) }
+            }
+            for (room in listOf("room", "match-", "match-../bad", "match-" + "x".repeat(123))) {
+                assertFailsWith<IllegalArgumentException> { player.provisionRoom(room) }
+                assertFailsWith<IllegalArgumentException> { player.startArena(room) }
+                assertFailsWith<IllegalArgumentException> { player.arenaSnapshot(room) }
+                assertFailsWith<IllegalArgumentException> { player.startGame(room) }
+                assertFailsWith<IllegalArgumentException> { player.gameSnapshot(room) }
+                assertFailsWith<IllegalArgumentException> { player.moveGame(room, 0, 0) }
+                assertFailsWith<IllegalArgumentException> { player.watchGame(room) }
+            }
+            for ((cell, revision) in listOf(-1 to 0, 9 to 0, 0 to -1, 0 to 10)) {
+                assertFailsWith<IllegalArgumentException> { player.moveGame("match-1", cell, revision) }
+            }
+            assertEquals(0, reads)
+            assertEquals(0, server.requestCount)
+        }
+    }
+
+    @Test
+    fun internalPlayerSessionValidationRejectsMissingWrongTypeAndMalformedFields(): Unit = runBlocking {
+        MockWebServer().use { server ->
+            server.start()
+            val http = AndroidNativeHttpTransport(URI(server.url("/").toString()), "dev")
+            val user = "dev:guest-0123456789abcdef"
+            val sessions = listOf<Map<String, Any>>(
+                emptyMap(),
+                mapOf("userId" to user),
+                mapOf("userId" to user, "token" to 123),
+                mapOf("userId" to user, "token" to token.uppercase()),
+                mapOf("userId" to user, "token" to token.dropLast(1)),
+                mapOf("userId" to user, "token" to token + "a"),
+                mapOf("token" to token),
+                mapOf("token" to token, "userId" to 123),
+            )
+            for (session in sessions) {
+                assertFailsWith<IllegalArgumentException> { http.arena("match-1", true, session) }
+                assertFailsWith<IllegalArgumentException> { http.game("match-1", "snapshot", emptyMap(), session) }
+                assertFailsWith<IllegalArgumentException> { http.watchTicket("match-1", session) }
+            }
+            requireIdentifier("a".repeat(128))
+            for (bad in listOf("", "a".repeat(129), "_bad", "bad\n", "bad/path")) {
+                assertFailsWith<IllegalArgumentException> { requireIdentifier(bad) }
+            }
+            assertEquals(0, server.requestCount)
+        }
+    }
 }
