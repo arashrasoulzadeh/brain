@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `b898db47` — 2026-12-02 01:26:46 +0330 — test(sdk): exercise guest credential rejection and renewal boundaries
+  Files: tests/client/guest-auth-client.test.ts
+- `56e670d3` — 2026-12-01 21:52:18 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `07cb3ac9` — 2026-12-02 01:22:05 +0330 — test(sdk): close remaining game watch transport and cancellation coverage
   Files: clients/javascript/src/game.ts,tests/client/game-client.test.ts
 - `e16061f7` — 2026-12-01 19:22:21 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: .github/workflows/android-keystore.yml,tests/android/DatabaseClientTest.kt tests/native/android-keystore/README.md
 - `9eb0a4fb` — 2026-12-01 15:05:36 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
-- `99355cbb` — 2026-12-01 18:35:22 +0330 — Merge outstanding Android Keystore and native database acceptance branches
-  Files: 
-- `1692ca89` — 2026-12-01 18:30:59 +0330 — fix(android): reject published database responses for other tables
-  Files: clients/android/src/main/kotlin/com/brain/client/DatabaseClient.kt
