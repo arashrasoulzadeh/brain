@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `01deb4c6` — 2026-12-01 19:47:27 +0330 — test(clients): extend malformed game fixtures and simplify explicit parser rejection
+  Files: clients/android/src/main/kotlin/com/brain/client/GameSnapshot.kt,tests/native/game-snapshots.json
+- `14409d61` — 2026-12-01 16:13:27 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `dc0aff8d` — 2026-12-01 19:43:08 +0330 — test(android): exercise WebSocket upgrade retry and strict frame parsing
   Files: tests/android/GameWatchTest.kt
 - `d3017828` — 2026-12-01 16:08:33 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: tests/android/GameWatchTest.kt,tests/flutter/game_watch_test.dart
 - `894d5038` — 2026-12-01 12:28:54 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
-- `28fc21bb` — 2026-12-01 15:58:41 +0330 — Merge native watch retry and cancellation regression coverage
-  Files: 
-- `4fbd6c2f` — 2026-12-01 15:58:36 +0330 — fix(tests): omit Dart protocol selector for unnegotiated upgrade
-  Files: tests/flutter/game_watch_test.dart
