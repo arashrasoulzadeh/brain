@@ -3,6 +3,14 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `b49e4862` — 2026-12-01 12:51:43 +0330 — Merge packaged player acceptance and native watch repairs
+  Files: 
+- `a51eeb26` — 2026-12-01 12:51:18 +0330 — fix(clients): restore Flutter watch entrypoint and use nested game turn
+  Files: clients/flutter/lib/native_http_transport.dart,scripts/test-runtime-api.mjs
+- `d179e133` — 2026-12-01 12:19:28 +0330 — test(runtime): exercise packaged two-player guest game and access recovery
+  Files: scripts/test-runtime-api.mjs
+- `2c47849b` — 2026-12-01 08:46:34 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `85f310fb` — 2026-12-01 12:16:00 +0330 — Merge native game WebSocket recovery
   Files: 
 - `2700fb50` — 2026-12-01 12:15:46 +0330 — fix(clients): repair Flutter watch ticket validator source
@@ -95,11 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `d943f8b9` — 2026-11-30 12:40:44 +0330 — feat(analytics): capture durable game completion observations
   Files: docs/plugin-guides/analytics.md,docs/plugin-guides/games.md internal/plugin/legacy_storage_adapter.go,plugins/analytics/index.ts plugins/analytics/plugin.yaml,tests/analytics/coverage-edges.test.ts tests/plugin/matched_game_test.go
-- `bf41361e` — 2026-11-30 09:08:14 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `9971e3e7` — 2026-11-30 12:37:55 +0330 — feat(games): enqueue terminal match observations atomically
-  Files: docs/plugin-guides/games.md,internal/plugin/legacy_matched_game_storage.go plugins/games/matched-game.ts,plugins/games/plugin.yaml tests/games/matched-tic-tac-toe.test.ts,tests/plugin/matched_game_test.go
-- `21d06a19` — 2026-11-29 23:29:59 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `753d269f` — 2026-11-30 02:59:45 +0330 — fix(games): commit final board and Arena win or draw atomically
-  Files: docs/http-api.md,docs/plugin-guides/arena.md docs/plugin-guides/games.md,internal/plugin/legacy_arena_storage.go internal/plugin/legacy_matched_game_storage.go,plugins/arena/match-results.ts plugins/arena/state-machine.ts,plugins/arena/types.ts plugins/games/matched-game.ts,tests/arena/arena-routes.test.ts tests/plugin/matched_game_test.go,todo.md
