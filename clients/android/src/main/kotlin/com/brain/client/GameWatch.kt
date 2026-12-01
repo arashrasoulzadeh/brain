@@ -62,7 +62,12 @@ private val watchHttp = OkHttpClient.Builder()
     .followRedirects(false).followSslRedirects(false).retryOnConnectionFailure(false)
     .connectTimeout(15, TimeUnit.SECONDS).pingInterval(20, TimeUnit.SECONDS).build()
 
-internal fun watchGameSnapshots(project: String, room: String, ticket: suspend () -> WatchTicket): Flow<GameSnapshot> = flow {
+internal fun watchGameSnapshots(
+    project: String,
+    room: String,
+    initialSnapshotTimeoutMillis: Long = 15_000,
+    ticket: suspend () -> WatchTicket,
+): Flow<GameSnapshot> = flow {
     var latest: GameSnapshot? = null
     var failures = 0
     var delivering = false
@@ -76,7 +81,7 @@ internal fun watchGameSnapshots(project: String, room: String, ticket: suspend (
                 .build()
             val socket = watchHttp.newWebSocket(request, WatchFrameListener(frames))
             try {
-                var frame = withTimeoutOrNull(15_000) { frames.receive() } ?: throw WatchDisconnected()
+                var frame = withTimeoutOrNull(initialSnapshotTimeoutMillis) { frames.receive() } ?: throw WatchDisconnected()
                 while (true) {
                     val snapshot = parseWatchSnapshot(frame, project, room, admission.caller)
                     val prior = latest

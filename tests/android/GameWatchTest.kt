@@ -443,4 +443,71 @@ class GameWatchTest {
             }
         }
     }
+
+    @Test
+    fun initialSnapshotTimeoutClosesAttemptAndRequiresFreshTicket(): Unit = runBlocking {
+        MockWebServer().use { server ->
+            val first = "c".repeat(43)
+            val second = "d".repeat(43)
+            server.enqueue(MockResponse().setBody(JSONObject().put("protocol", "brain.v1").put("ticket", first).toString()))
+            server.enqueue(MockResponse().setHeader("Sec-WebSocket-Protocol", "brain.v1")
+                .withWebSocketUpgrade(object : WebSocketListener() {
+                    // Upgrade succeeds but the initial snapshot never arrives.
+                }))
+            server.enqueue(MockResponse().setBody(JSONObject().put("protocol", "brain.v1").put("ticket", second).toString()))
+            server.enqueue(MockResponse().setHeader("Sec-WebSocket-Protocol", "brain.v1")
+                .withWebSocketUpgrade(object : WebSocketListener() {
+                    override fun onOpen(webSocket: WebSocket, response: Response) {
+                        webSocket.send(snapshot(5))
+                    }
+                }))
+            server.start()
+            val http = AndroidNativeHttpTransport(URI(server.url("/").toString()), "dev")
+            val session = mapOf("userId" to user, "token" to token)
+            val result = withTimeout(10_000) {
+                watchGameSnapshots("dev", room, initialSnapshotTimeoutMillis = 2_000) {
+                    http.watchTicket(room, session)
+                }.toList()
+            }
+            assertEquals(listOf(5), result.map { it.revision })
+            assertEquals(4, server.requestCount)
+            val requests = List(4) {
+                server.takeRequest(1, java.util.concurrent.TimeUnit.SECONDS) ?: error("missing request")
+            }
+            assertEquals(listOf("POST", "GET", "POST", "GET"), requests.map { it.method })
+            assertEquals("brain.v1, ticket.$first", requests[1].getHeader("Sec-WebSocket-Protocol"))
+            assertEquals("brain.v1, ticket.$second", requests[3].getHeader("Sec-WebSocket-Protocol"))
+        }
+    }
+
+    @Test
+    fun admissionIoFailuresRetryButTlsAndProtocolFailuresDoNot(): Unit = runBlocking {
+        val terminal = NativeHttpException(403)
+        var attempts = 0
+        val error = assertFailsWith<NativeHttpException> {
+            withTimeout(5_000) {
+                watchGameSnapshots("dev", room) {
+                    if (++attempts == 1) throw java.io.IOException("connection interrupted")
+                    throw terminal
+                }.toList()
+            }
+        }
+        assertEquals(terminal, error)
+        assertEquals(2, attempts)
+
+        for (failure in listOf(javax.net.ssl.SSLException("TLS rejected"),
+            java.net.ProtocolException("protocol rejected"))) {
+            attempts = 0
+            val rejected = assertFailsWith<java.io.IOException> {
+                withTimeout(5_000) {
+                    watchGameSnapshots("dev", room) {
+                        attempts++
+                        throw failure
+                    }.toList()
+                }
+            }
+            assertEquals(failure, rejected)
+            assertEquals(1, attempts)
+        }
+    }
 }
