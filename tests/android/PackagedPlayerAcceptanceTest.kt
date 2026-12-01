@@ -1,5 +1,8 @@
 package com.brain.client
 
+import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -82,6 +85,13 @@ class PackagedPlayerAcceptanceTest {
                 val initial = client(0).startGame(room)
                 assertEquals(0, initial.revision)
                 assertEquals(0, client(1).watchGame(room).first().revision)
+                // The first short subscription above exercises explicit reconnection.
+                // Keep this second connection open across a committed move and revocation.
+                val updates = Channel<GameSnapshot>(10)
+                val watcher = async {
+                    runCatching { client(1).watchGame(room).collect { updates.send(it) } }
+                }
+                assertEquals(initial, withTimeout(20_000) { updates.receive() })
                 val order = initial.players.map { users.indexOf(it) }
                 assertTrue(order.all { it >= 0 })
                 val cells = listOf(0, 3, 1, 4, 2)
@@ -90,10 +100,18 @@ class PackagedPlayerAcceptanceTest {
                     val next = client(actor).moveGame(room, cell, revision)
                     assertEquals(revision + 1, next.revision)
                     if (revision == 0) {
-                        assertEquals(next, client(1).watchGame(room).first())
+                        assertEquals(next, withTimeout(20_000) { updates.receive() })
                         assertFailsWith<NativeHttpException> { client(actor).moveGame(room, cell, revision) }
                         fixture("revoke-watch")
+                        val denied = withTimeout(20_000) { watcher.await() }.exceptionOrNull()
+                        assertTrue(denied is IllegalStateException &&
+                            (denied.message == "game watch closed: 1008" ||
+                                (denied is NativeHttpException && denied.status in listOf(401, 403))),
+                            "open watch must terminate on authorization revocation")
+                        assertTrue(updates.tryReceive().isFailure, "revoked watch delivered an unexpected snapshot")
+                        updates.close()
                         assertFailsWith<NativeHttpException> { client(1).watchGame(room).first() }
+                        assertEquals(next, client(0).watchGame(room).first())
                     }
                 }
                 val result = client(1).gameSnapshot(room)
@@ -101,6 +119,7 @@ class PackagedPlayerAcceptanceTest {
                 assertEquals(initial.players[0], result.winnerId)
                 assertEquals(5, result.moves.size)
                 assertEquals("finished", client(0).arenaSnapshot(room).state)
+                assertEquals(result, client(0).watchGame(room).first())
             }
         } finally {
             dir.toFile().deleteRecursively()
