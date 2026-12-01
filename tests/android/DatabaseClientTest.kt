@@ -79,7 +79,7 @@ class DatabaseClientTest {
         runImmediate { public.get("record", listOf("id", "score")) }
         runImmediate { user.list(columns = listOf("score"), filters = filters, orderBy = order, limit = 2, after = "opaque-cursor") }
         runImmediate { public.list() }
-        assertEquals(listOf(
+        assertEquals<List<Pair<String, Map<String, Any?>>>>(listOf(
             "database.published.public.get" to mapOf("table" to "notes", "id" to "record", "columns" to listOf("id", "score")),
             "database.published.user.list" to mapOf("table" to "notes", "columns" to listOf("score"), "filters" to filters, "order_by" to order, "limit" to 2, "after" to "opaque-cursor"),
             "database.published.public.list" to mapOf("table" to "notes"),
