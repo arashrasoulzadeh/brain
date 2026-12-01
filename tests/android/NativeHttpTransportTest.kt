@@ -19,7 +19,7 @@ class NativeHttpTransportTest {
     }
 
     @Test
-    fun guestRestartAndAuthenticatedMatchmaking() = runBlocking {
+    fun guestRestartAndAuthenticatedMatchmaking(): Unit = runBlocking {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val access = "a".repeat(64)
         val recovery = "b".repeat(64)
@@ -76,7 +76,7 @@ class NativeHttpTransportTest {
     }
 
     @Test
-    fun originAndHttpFailureAreFailClosed() = runBlocking {
+    fun originAndHttpFailureAreFailClosed(): Unit = runBlocking {
         assertFailsWith<IllegalArgumentException> { AndroidNativeHttpTransport(URI("http://example.com"), "dev") }
         assertFailsWith<IllegalArgumentException> { AndroidNativeHttpTransport(URI("https://example.com/path"), "dev") }
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
@@ -105,7 +105,7 @@ class NativeHttpTransportTest {
     }
 
     @Test
-    fun provisionStartRecoverAndRejectForeignArena() = runBlocking {
+    fun provisionStartRecoverAndRejectForeignArena(): Unit = runBlocking {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val token = "a".repeat(64)
         val username = "guest-0123456789abcdef"
@@ -182,7 +182,7 @@ class NativeHttpTransportTest {
     }
 
     @Test
-    fun gameCommandsAndRestartRecoverCommittedRevision() = runBlocking {
+    fun gameCommandsAndRestartRecoverCommittedRevision(): Unit = runBlocking {
         val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
         val token = "a".repeat(64)
         val username = "guest-0123456789abcdef"
