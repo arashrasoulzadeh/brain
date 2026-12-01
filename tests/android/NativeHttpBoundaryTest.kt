@@ -169,4 +169,70 @@ class NativeHttpBoundaryTest {
             assertEquals(0, server.requestCount)
         }
     }
+
+    @Test
+    fun canonicalOriginsPreserveNonDefaultPortsAndLoopbackScope() {
+        for ((origin, scope) in listOf(
+            "https://example.test" to "https://example.test/dev/auth",
+            "https://EXAMPLE.test:8443/" to "https://example.test:8443/dev/auth",
+            "https://example.test:1" to "https://example.test:1/dev/auth",
+            "https://example.test:65535" to "https://example.test:65535/dev/auth",
+            "http://LOCALHOST:80/" to "http://localhost/dev/auth",
+            "http://localhost:8080/" to "http://localhost:8080/dev/auth",
+            "http://[::1]:8080/" to "http://[::1]:8080/dev/auth"
+        )) {
+            assertEquals(scope, AndroidNativeHttpTransport(URI(origin), "dev").credentialScope)
+        }
+        for (origin in listOf("https://example.test?", "https://example.test#",
+            "https://example.test:65536", "http://127.0.0.2", "https://example.test/%2F")) {
+            assertFailsWith<IllegalArgumentException>(origin) {
+                AndroidNativeHttpTransport(URI(origin), "dev")
+            }
+        }
+    }
+
+    @Test
+    fun malformedAdmissionTicketsNeverReachUpgrade(): Unit = runBlocking {
+        MockWebServer().use { server ->
+            server.start()
+            val http = AndroidNativeHttpTransport(URI(server.url("/").toString()), "dev")
+            val user = "dev:guest-0123456789abcdef"
+            val session = mapOf("userId" to user, "token" to token)
+            val valid = "c".repeat(43)
+            val invalid = listOf(
+                org.json.JSONObject().put("ticket", valid),
+                org.json.JSONObject().put("protocol", "brain.v2").put("ticket", valid),
+                org.json.JSONObject().put("protocol", 1).put("ticket", valid),
+                org.json.JSONObject().put("protocol", "brain.v1"),
+                org.json.JSONObject().put("protocol", "brain.v1").put("ticket", org.json.JSONObject.NULL),
+                org.json.JSONObject().put("protocol", "brain.v1").put("ticket", 123),
+                org.json.JSONObject().put("protocol", "brain.v1").put("ticket", valid + "c"),
+                org.json.JSONObject().put("protocol", "brain.v1").put("ticket", valid.dropLast(1) + "/")
+            )
+            for ((index, response) in invalid.withIndex()) {
+                server.enqueue(MockResponse().setBody(response.toString()))
+                assertEquals("invalid watch ticket", assertFailsWith<IllegalStateException> {
+                    http.watchTicket("match-1", session)
+                }.message)
+                assertEquals(index + 1, server.requestCount)
+            }
+            server.enqueue(MockResponse().setBody(org.json.JSONObject()
+                .put("protocol", "brain.v1").put("ticket", valid)
+                .put("optional", org.json.JSONObject.NULL).toString()))
+            val ticket = http.watchTicket("match-1", session)
+            assertEquals(valid, ticket.secret)
+            assertEquals(user, ticket.caller)
+            assertEquals(server.url("/dev/ws").toString(), ticket.url)
+            assertEquals(server.url("/").toString().trimEnd('/'), ticket.origin)
+            assertEquals(invalid.size + 1, server.requestCount)
+            repeat(invalid.size + 1) {
+                val request = server.takeRequest(1, java.util.concurrent.TimeUnit.SECONDS) ?: error("missing request")
+                assertEquals("POST", request.method)
+                assertEquals("/dev/ws", request.path)
+                assertEquals("Bearer $token", request.getHeader("Authorization"))
+                assertEquals(ticket.origin, request.getHeader("Origin"))
+                assertNull(request.getHeader("Sec-WebSocket-Protocol"))
+            }
+        }
+    }
 }
