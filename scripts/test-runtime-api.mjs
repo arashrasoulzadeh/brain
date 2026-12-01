@@ -494,6 +494,11 @@ assert.ok(drawArena.result.completedAt);
 for (const guest of nativeGuests) {
   assert.deepEqual(await nativeJSON(drawGamePath+"/snapshot",{},guest.token),drawGame);
   assert.deepEqual(await nativeJSON(drawArenaPath+"/snapshot",{},guest.token),drawArena);
+  // A watch grant is insufficient without the manifest-declared admission grant.
+  assert.equal((await nativePost("/ws",{path:drawGamePath+"/watch"},guest.token)).status,403);
+  const i = nativeUsers.indexOf(guest.userId);
+  assert.ok(i>=0);
+  await playerRule("native-draw-"+i+"-game-connect","user:"+guest.userId,"games","games.player.connect","games.play",drawRoom);
   const ticket = await nativeJSON("/ws",{path:drawGamePath+"/watch"},guest.token);
   assert.equal(ticket.protocol,"brain.v1");
   assert.match(ticket.ticket,/^[A-Za-z0-9_-]{43}$/);
