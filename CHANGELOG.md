@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `28f4e318` — 2026-12-01 13:33:00 +0330 — test(clients): share native game snapshot validation fixtures
+  Files: tests/android/GameSnapshotContractTest.kt,tests/flutter/game_snapshot_contract_test.dart tests/native/game-snapshots.json
+- `9b99ea15` — 2026-12-01 09:59:13 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `4c47edf5` — 2026-12-01 13:28:24 +0330 — Merge native watch rejection and redirect regression coverage
   Files: 
 - `62effdd3` — 2026-12-01 13:28:17 +0330 — fix(tests): use Dart-supported transient websocket close code
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `05bebe56` — 2026-11-30 16:01:21 +0330 — feat(games): push authorized committed snapshots to game watch sockets
   Files: docs/http-api.md,docs/plugin-guides/games.md internal/plugin/legacy_matched_game_storage.go,internal/plugin/registry_workers.go internal/plugin/websocket_gateway.go,internal/plugin/websocket_registry.go plugins/games/index.ts,plugins/games/matched-game.ts plugins/games/plugin.yaml,plugins/sdk-typescript/src/manifest-operations.generated.d.ts tests/games/matched-tic-tac-toe.test.ts,tests/plugin/matched_game_test.go
-- `d8e0ae70` — 2026-11-30 11:54:11 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `decf95e3` — 2026-11-30 15:23:57 +0330 — feat(games): admit authenticated game moves and snapshots on WebSocket gateway
-  Files: docs/http-api.md,docs/plugin-guides/games.md internal/plugin/legacy_matched_game_storage.go,plugins/games/index.ts plugins/games/matched-game.ts,plugins/games/plugin.yaml plugins/sdk-typescript/src/manifest-operations.generated.d.ts,tests/games/matched-tic-tac-toe.test.ts tests/plugin/matched_game_test.go
