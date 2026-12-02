@@ -47,8 +47,9 @@ function executeFileRoute(operation: FileOperation, input: unknown, context?: Pl
   const payload = (input ?? {}) as FileInput;
   const key = requiredString(payload.key, "file key is required");
   if (operation === "upload") {
-    const result = fileRouteStore.execute(operation, key, typeof payload.data === "string" ? payload.data : undefined);
-    context?.plugins.observe.fire("uploaded", { size: payload.metadata?.size_bytes ?? (typeof payload.data === "string" ? Buffer.byteLength(payload.data, "utf8") : 0) });
+    const data = typeof payload.data === "string" ? payload.data : "";
+    const result = fileRouteStore.execute(operation, key, data);
+    context?.plugins.observe.fire("uploaded", { size: payload.metadata?.size_bytes ?? Buffer.byteLength(data, "utf8") });
     return { ...(result as object), ...fileDetails(payload) };
   }
   if (operation === "publish" && payload.published === true) {
