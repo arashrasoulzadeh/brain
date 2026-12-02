@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `25181650` — 2026-12-02 16:36:15 +0330 — fix(test): restore PostgreSQL regression compilation after import coverage change
+  Files: tests/database/postgres_test.go
+- `68355d1b` — 2026-12-02 12:39:14 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `67e5a2e9` — 2026-12-02 16:05:23 +0330 — fix(execution): reject symlinked runtime source parent directories
   Files: internal/execution/runtime_identity.go,tests/execution/runtime_identity_symlink_test.go
 - `52fee53d` — 2026-12-02 16:02:53 +0330 — test(execution): verify function profile output size and envelope boundaries
@@ -98,8 +102,4 @@ Automatically generated from commits on main.
 - `d5b3f968` — 2026-12-02 13:23:01 +0330 — style(tests): format PostgreSQL observation rollback fixture
   Files: tests/database/observation_claims_postgres_test.go
 - `c4926301` — 2026-12-02 09:52:27 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `bb94fb2c` — 2026-12-02 13:21:52 +0330 — test(database): verify permanent observation failure rollback and replay fencing in PostgreSQL
-  Files: tests/database/observation_claims_postgres_test.go
-- `48191850` — 2026-12-02 09:50:08 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
