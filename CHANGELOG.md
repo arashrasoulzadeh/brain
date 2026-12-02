@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `f14002ac` — 2026-12-02 12:11:31 +0330 — test(relay): synchronize shutdown with admitted pending request
+  Files: tests/coverage/backend-relay.test.ts
+- `7b27d0f7` — 2026-12-02 12:11:15 +0330 — test(tooling): exercise relay request limits and shutdown; fix fixture lint
+  Files: tests/coverage/backend-relay.test.ts,tests/coverage/tooling.test.ts
+- `13f8e80e` — 2026-12-02 08:17:02 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `169a2a73` — 2026-12-02 11:43:37 +0330 — test(tooling): cover worker dispatch boundaries and portable formatter failures
   Files: scripts/format-typescript.mjs,tests/coverage/tooling.test.ts tests/coverage/typescript-worker-boundaries.test.ts
 - `de9d4597` — 2026-12-02 08:12:49 +0000 — docs: update changelog [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `dc0aff8d` — 2026-12-01 19:43:08 +0330 — test(android): exercise WebSocket upgrade retry and strict frame parsing
   Files: tests/android/GameWatchTest.kt
-- `d3017828` — 2026-12-01 16:08:33 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `540bf2f5` — 2026-12-01 19:36:44 +0330 — test(android): verify player argument and session rejection before side effects
-  Files: tests/android/NativeHttpBoundaryTest.kt
-- `9f45c5a6` — 2026-12-01 16:04:58 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
