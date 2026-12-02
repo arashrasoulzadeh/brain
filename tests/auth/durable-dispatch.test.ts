@@ -105,3 +105,30 @@ test("durable account management uses the exact operator scope and redacted sess
   assert.deepEqual(events, ["account.status.changed"]);
   await assert.rejects(async () => dispatchRequest("suspendAccount", durable("auth.admin.accounts.suspend", { username: "bob" }, {}), manage), /operator authorization/);
 });
+
+test("durable authentication validates recovery record types and operation binding", async () => {
+  const refresh = { projectId, username: "guest-0123456789abcdef", expiresAt: Date.now() + 60000 };
+  const input = { refreshToken: "a".repeat(64) };
+  for (const patch of [{ username: 1 }, { username: "" }, { expiresAt: 0.5 }, { expiresAt: Infinity }]) {
+    await assert.rejects(async () => dispatchRequest("refreshGuest", durable("auth.refresh", input, { refresh: { ...refresh, ...patch } }), authContext("auth.refresh")), /invalid guest recovery/);
+  }
+  for (const refreshToken of [undefined, 1, "", "z".repeat(64)]) {
+    await assert.rejects(async () => dispatchRequest("refreshGuest", durable("auth.refresh", { refreshToken }, { refresh }), authContext("auth.refresh")), /invalid guest recovery/);
+  }
+  await assert.rejects(async () => dispatchRequest("refreshGuest", durable("auth.refresh", input, { refresh }), authContext("auth.guest")), /invalid guest recovery/);
+});
+
+test("durable operator session summaries reject inconsistent counts and guest account changes", async () => {
+  const read = authContext("auth.admin.sessions.inspect", "auth.admin.read", "alice", operator);
+  const summary = { username: "alice", activeSessions: 2 };
+  for (const sessions of [undefined, { ...summary, username: "bob" }, { ...summary, activeSessions: 0.5 }, { ...summary, activeSessions: -1 }]) {
+    await assert.rejects(async () => dispatchRequest("inspectSessions", durable("auth.admin.sessions.inspect", { username: "alice" }, { sessions }), read), /invalid session summary/);
+  }
+  const events: string[] = [];
+  const manage = authContext("auth.admin.accounts.reactivate", "auth.admin.manage", "alice", operator, events);
+  assert.deepEqual(await dispatchRequest("reactivateAccount", durable("auth.admin.accounts.reactivate", { username: "alice" }, {}), manage), { username: "alice", suspended: false });
+  const guest = "guest-0123456789abcdef";
+  const guestContext = authContext("auth.admin.accounts.suspend", "auth.admin.manage", guest, operator, events);
+  await assert.rejects(async () => dispatchRequest("suspendAccount", durable("auth.admin.accounts.suspend", { username: guest }, {}), guestContext), /registered account required/);
+  assert.deepEqual(events, ["account.status.changed"]);
+});
