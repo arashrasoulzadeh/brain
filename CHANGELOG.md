@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `bb94fb2c` — 2026-12-02 13:21:52 +0330 — test(database): verify permanent observation failure rollback and replay fencing in PostgreSQL
+  Files: tests/database/observation_claims_postgres_test.go
+- `48191850` — 2026-12-02 09:50:08 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `e63eb9ed` — 2026-12-02 13:19:53 +0330 — docs(todo): consolidate remaining feature, verification and release checklists
   Files: todo.md
 - `f8c6d8a3` — 2026-12-02 09:44:58 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `82666ca3` — 2026-12-01 20:00:08 +0330 — test(android): verify initial snapshot timeout and admission retry policy
   Files: clients/android/src/main/kotlin/com/brain/client/GameWatch.kt,tests/android/GameWatchTest.kt
-- `cbfa5f91` — 2026-12-01 16:28:19 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `807991de` — 2026-12-01 19:57:56 +0330 — test(android): verify bounded socket callbacks and failure classification
-  Files: clients/android/src/main/kotlin/com/brain/client/GameWatch.kt,tests/android/WatchFrameListenerTest.kt
