@@ -66,6 +66,10 @@ func allowedIdentifier(value string, allowed []string) (string, error) {
 // must obtain the namespace from WithinProject and the relation from trusted
 // exposure metadata. It must not pass metadata supplied by an untrusted client.
 func BuildSelect(namespace Namespace, relation Relation, query Select) (Statement, error) {
+	return buildSelect(namespace, relation, query, nil)
+}
+
+func buildSelect(namespace Namespace, relation Relation, query Select, footprint map[string]bool) (Statement, error) {
 	if query.Limit < 1 || query.Limit > 100 || len(query.Columns) == 0 || len(query.Columns) > 128 || len(query.Filters) > 32 {
 		return Statement{}, ErrQuery
 	}
@@ -99,7 +103,7 @@ func BuildSelect(namespace Namespace, relation Relation, query Select) (Statemen
 	if err := validateFilterTree(query.Filters); err != nil {
 		return Statement{}, err
 	}
-	conditions, err := compileFilters(&statement, relation, query.Filters)
+	conditions, err := compileFiltersWithFootprint(&statement, relation, query.Filters, footprint)
 	if err != nil {
 		return Statement{}, err
 	}
@@ -154,6 +158,11 @@ func BuildSelect(namespace Namespace, relation Relation, query Select) (Statemen
 		statement.SQL += " WHERE " + strings.Join(conditions, " AND ")
 	}
 	statement.SQL += " ORDER BY " + orderSQL + " LIMIT " + statement.bind(query.Limit+1)
+	if footprint != nil {
+		for column := range seen {
+			footprint[column] = true
+		}
+	}
 	return statement, nil
 }
 
@@ -216,10 +225,14 @@ func validateFilterTree(filters []Predicate) error {
 }
 
 func compileFilters(statement *Statement, relation Relation, filters []Predicate) ([]string, error) {
+	return compileFiltersWithFootprint(statement, relation, filters, nil)
+}
+
+func compileFiltersWithFootprint(statement *Statement, relation Relation, filters []Predicate, footprint map[string]bool) ([]string, error) {
 	conditions := make([]string, 0, len(filters))
 	for _, predicate := range filters {
 		if children, separator := predicate.group(); children != nil {
-			nested, err := compileFilters(statement, relation, children)
+			nested, err := compileFiltersWithFootprint(statement, relation, children, footprint)
 			if err != nil {
 				return nil, err
 			}
@@ -229,6 +242,9 @@ func compileFilters(statement *Statement, relation Relation, filters []Predicate
 		column, err := allowedIdentifier(predicate.Column, relation.FilterColumns)
 		if err != nil {
 			return nil, err
+		}
+		if footprint != nil {
+			footprint[predicate.Column] = true
 		}
 		switch predicate.Operator {
 		case "is_null", "is_not_null":
