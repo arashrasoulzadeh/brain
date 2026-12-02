@@ -37,6 +37,8 @@ func validObservationKey(key ObservationKey) bool {
 
 // ClaimObservations acquires project-scoped work using the database clock.
 // An expired final attempt is retained as a dead letter, never dispatched.
+// Return each claimed batch in due-time and stable identity order; UPDATE
+// RETURNING alone does not preserve the order of the candidate selection.
 func (s *Store) ClaimObservations(ctx context.Context, limit int, lease time.Duration, authorize func() error) ([]ObservationLease, error) {
 	if !observationQueueContext(ctx) {
 		return nil, ErrScopeRequired
@@ -69,11 +71,13 @@ FROM expired AS e WHERE (q.target_plugin,q.target_version,q.observation_id)=(e.t
 		rows, err := tx.QueryContext(ctx, "WITH due AS (SELECT target_plugin,target_version,observation_id FROM "+queue+`
 WHERE attempts<3 AND ((delivery_state='pending' AND due_at<=pg_catalog.statement_timestamp())
 OR (delivery_state='leased' AND lease_until<=pg_catalog.statement_timestamp()))
-ORDER BY due_at,observation_id,target_plugin,target_version LIMIT $1 FOR UPDATE SKIP LOCKED)
+ORDER BY due_at,observation_id,target_plugin,target_version LIMIT $1 FOR UPDATE SKIP LOCKED), claimed AS (
 UPDATE `+queue+` AS q SET delivery_state='leased',attempts=q.attempts+1,
 lease_token=$2::uuid,lease_until=pg_catalog.statement_timestamp()+($3::bigint*interval '1 millisecond')
 FROM due AS d WHERE (q.target_plugin,q.target_version,q.observation_id)=(d.target_plugin,d.target_version,d.observation_id)
-RETURNING q.target_plugin,q.target_version,q.observation_id,q.publisher,q.delivery_json,q.attempts,q.lease_token,q.lease_until`, limit, token, lease.Milliseconds())
+RETURNING q.target_plugin,q.target_version,q.observation_id,q.publisher,q.delivery_json,q.attempts,q.lease_token,q.lease_until,q.due_at)
+SELECT target_plugin,target_version,observation_id,publisher,delivery_json,attempts,lease_token,lease_until
+FROM claimed ORDER BY due_at,observation_id,target_plugin,target_version`, limit, token, lease.Milliseconds())
 		if err != nil {
 			return err
 		}

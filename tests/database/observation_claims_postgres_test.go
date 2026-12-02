@@ -108,6 +108,9 @@ func verifyObservationClaims(t *testing.T, ctx context.Context, admin *sql.DB, s
 	t.Run("permanent_failure_rollback", func(t *testing.T) {
 		verifyObservationPermanentFailure(t, ctx, admin, store, projectID)
 	})
+	t.Run("ordered_claim_batch", func(t *testing.T) {
+		verifyObservationClaimOrder(t, ctx, admin, store, projectID)
+	})
 }
 
 func verifyObservationPermanentFailure(t *testing.T, ctx context.Context, admin *sql.DB, store *database.Store, projectID string) {
@@ -204,5 +207,57 @@ func verifyObservationPermanentFailure(t *testing.T, ctx context.Context, admin 
 	var receipts int
 	if err := admin.QueryRowContext(ctx, "SELECT count(*) FROM "+schema+`."_brain_observation_receipts"`+" WHERE "+predicate, args...).Scan(&receipts); err != nil || receipts != 0 {
 		t.Fatalf("permanent failure produced a success receipt: %d %v", receipts, err)
+	}
+}
+
+func verifyObservationClaimOrder(t *testing.T, ctx context.Context, admin *sql.DB, store *database.Store, projectID string) {
+	t.Helper()
+	caller := project.WithCaller(ctx, projectID, database.ObservationQueuePrincipal)
+	allow := func() error { return nil }
+	names, _ := database.Names(projectID)
+	schema, _ := database.QuoteIdentifier(names.Schema)
+	queue := schema + `."_brain_observation_queue"`
+	olderID, newerID := strings.Repeat("4", 64), strings.Repeat("3", 64)
+	// Insert in reverse expected order, then explicitly assign due times
+	// independently of insertion order or the host wall clock.
+	for _, id := range []string{newerID, olderID} {
+		plan := database.ObservationHandoff{
+			Publisher: "rooms", ID: id, Digest: strings.Repeat("9", 64),
+			Deliveries: []database.ObservationQueueItem{
+				{TargetPlugin: "subscriptions", TargetVersion: "2.0.0", Envelope: json.RawMessage(`{}`)},
+				{TargetPlugin: "analytics", TargetVersion: "2.0.0", Envelope: json.RawMessage(`{}`)},
+				{TargetPlugin: "analytics", TargetVersion: "1.0.0", Envelope: json.RawMessage(`{}`)},
+			},
+		}
+		if err := store.WithinProject(caller, false, func(ctx context.Context, tx *sql.Tx, ns database.Namespace) error {
+			return database.EnqueueObservationHandoff(ctx, tx, ns, plan)
+		}, allow); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := admin.ExecContext(ctx, "UPDATE "+queue+` SET due_at=pg_catalog.statement_timestamp()-CASE WHEN observation_id=$1 THEN interval '2 minutes' ELSE interval '1 minute' END WHERE observation_id IN ($1,$2)`, olderID, newerID); err != nil {
+		t.Fatal(err)
+	}
+	expected := []database.ObservationKey{}
+	for _, id := range []string{olderID, newerID} {
+		expected = append(expected,
+			database.ObservationKey{TargetPlugin: "analytics", TargetVersion: "1.0.0", ID: id},
+			database.ObservationKey{TargetPlugin: "analytics", TargetVersion: "2.0.0", ID: id},
+			database.ObservationKey{TargetPlugin: "subscriptions", TargetVersion: "2.0.0", ID: id},
+		)
+	}
+	for offset := 0; offset < len(expected); offset += 3 {
+		leases, err := store.ClaimObservations(caller, 3, time.Minute, allow)
+		if err != nil || len(leases) != 3 {
+			t.Fatalf("ordered claim batch: %d %v", len(leases), err)
+		}
+		for i, lease := range leases {
+			if lease.Key != expected[offset+i] || lease.Attempt != 1 {
+				t.Fatalf("claim order at %d: got %+v want %+v", offset+i, lease.Key, expected[offset+i])
+			}
+			if err := store.FinishObservation(caller, lease.Key, lease.Token, database.DeliveryOutcome{Status: "delivered"}, false, allow); err != nil {
+				t.Fatal(err)
+			}
+		}
 	}
 }
