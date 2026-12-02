@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `5988feb8` — 2026-12-02 15:41:20 +0330 — test(database): verify scoped handoff and terminal receipt revocation checkpoints
+  Files: tests/database/scoped_capture_postgres_test.go
+- `72ec83f5` — 2026-12-02 15:40:12 +0330 — test(plugin): cover published function database admission and permission denial
+  Files: tests/plugin/database_published_function_admission_test.go,todo.md
+- `180a1c4b` — 2026-12-02 11:35:52 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `f0d2fc23` — 2026-12-02 15:02:29 +0330 — test(database): fence final outbox retry and crash reaping with atomic capacity rollback
   Files: tests/database/outbox_final_attempt_postgres_test.go,tests/database/postgres_test.go
 - `0d194cb1` — 2026-12-02 15:01:36 +0330 — fix(database): fail closed on missing claim authorization and test retention rollback
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: plugins/files/routes.ts,tests/coverage/invite-https-boundaries.test.ts
 - `76bccaf9` — 2026-12-02 11:39:34 +0330 — test(plugins): cover durable auth and dashboard page validation
   Files: tests/auth/durable-dispatch.test.ts,tests/coverage/dashboard-page-edges.test.ts
-- `1c1bdd98` — 2026-12-02 11:38:48 +0330 — test(plugins): apply pending matchmaking, subscriptions and table boundary coverage
-  Files: tests/coverage/matchmaking-subscription-edges.test.ts,tests/coverage/subscription-table-route-edges.test.ts
-- `7e1e5805` — 2026-12-02 11:38:27 +0330 — fix(tests): correct strict TypeScript conversion in stale version fixture
-  Files: tests/coverage/function-validation-edges.test.ts
-- `58235a78` — 2026-12-01 22:51:23 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
