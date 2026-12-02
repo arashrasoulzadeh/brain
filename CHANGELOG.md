@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `a6cf6ff4` — 2026-12-02 20:47:23 +0330 — fix(database): pin credential transactions to read committed isolation
+  Files: internal/database/server_credential.go,internal/database/transaction.go tests/database/postgres_test.go,tests/database/server_credential_isolation_postgres_test.go
+- `9c0b6dca` — 2026-12-02 15:17:49 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `ccdc3efa` — 2026-12-02 18:44:12 +0330 — feat(database): fence complete multi-operation credential scopes
   Files: internal/database/server_credential.go,internal/database/server_credential_fence.go internal/database/server_credential_scope.go,tests/database/server_credential_fence_postgres_test.go
 - `5bc31b80` — 2026-12-02 15:12:11 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: todo.md
 - `52c08b03` — 2026-12-02 11:24:01 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
-- `15b56641` — 2026-12-02 14:50:57 +0330 — test(database): exercise native command pagination and typed validation failures
-  Files: tests/database/postgres_test.go
-- `e3947d07` — 2026-12-02 14:49:43 +0330 — fix(database): return outbox claims in deterministic sequence order
-  Files: internal/database/outbox.go,tests/database/outbox_order_postgres_test.go tests/database/postgres_test.go
