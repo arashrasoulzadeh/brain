@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `cba453e4` — 2026-12-02 23:19:07 +0330 — test(database): verify credential receipt recovery and revocation across independent hosts
+  Files: tests/database/postgres_test.go,tests/database/server_credential_cross_host_postgres_test.go
+- `0ff6a7bb` — 2026-12-02 19:33:13 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `c4883442` — 2026-12-02 23:01:05 +0330 — feat(database): isolate fenced write receipts by server credential generation
   Files: internal/database/server_credential_receipt.go,tests/database/server_credential_fence_postgres_test.go tests/database/server_credential_receipt_postgres_test.go
 - `ee1de824` — 2026-12-02 18:27:27 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `61a486fc` — 2026-12-02 15:45:25 +0330 — fix(database): reject ambiguous case aliases in typed command objects
   Files: docs/plugin-guides/database.md,internal/database/command_json.go tests/database/command_test.go
-- `37ca890b` — 2026-12-02 15:44:13 +0330 — fix(database): reject malformed command UTF-8 and exercise handoff admission fences
-  Files: docs/plugin-guides/database.md,internal/database/command.go tests/database/command_test.go,tests/database/outbox_admission_test.go
-- `744c3ebd` — 2026-12-02 12:13:25 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
