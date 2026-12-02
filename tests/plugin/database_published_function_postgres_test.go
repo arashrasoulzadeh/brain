@@ -506,9 +506,10 @@ func testDatabasePublishedFunction(t *testing.T, native bool) {
 		t.Fatalf("transaction retry committed %d rows: %v", count, err)
 	}
 
-	// The third parent authorization is inside WithinProject, after the
-	// transaction body has run. Reject there and verify that neither the
-	// row nor its idempotency receipt is committed.
+	// The fourth parent authorization is inside WithinProject, after the
+	// transaction body has run: initial admission, invocation-context
+	// construction and post-worker admission precede it. Reject there and
+	// verify that neither the row nor its idempotency receipt is committed.
 	guardBatch := json.RawMessage(`{"idempotency_key":"operator-final-guard","operations":[{"operation":"records.insert","payload":{"table":"public_items","fields":{"name":"operator final guard","owner":"operator:root"}}}]}`)
 	assertGuardRows := func(want int) {
 		t.Helper()
@@ -527,7 +528,7 @@ func testDatabasePublishedFunction(t *testing.T, native bool) {
 			if capability == transactionRoute.Capability {
 				parentChecks++
 			}
-			if parentChecks >= 3 && capability == denied {
+			if parentChecks == 4 && capability == denied {
 				guardDenied = true
 				return plugin.ErrGrantDenied
 			}
