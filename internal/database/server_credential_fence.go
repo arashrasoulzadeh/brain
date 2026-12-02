@@ -51,3 +51,22 @@ func (s *Store) WithinServerCredentialScope(ctx context.Context, binding ServerC
 		return work(ctx, tx, ns)
 	})
 }
+
+// WithinServerCredentialBatch merges repeated host-compiled operation
+// footprints before entering the same durable credential fence. No work may
+// run until the entire union is authorized. This does not grant application
+// row access; the caller must independently authorize all effects and use
+// only the supplied transaction for trusted host work.
+func (s *Store) WithinServerCredentialBatch(ctx context.Context, binding ServerCredentialBinding, operations []ServerCredentialGrant, work func(context.Context, *sql.Tx, Namespace) error, guard func() error) error {
+	if work == nil || guard == nil {
+		return ErrScopeRequired
+	}
+	if !validServerCredentialBinding(ctx, binding) {
+		return ErrServerCredential
+	}
+	requests, err := MergeServerCredentialFootprints(operations)
+	if err != nil {
+		return err
+	}
+	return s.WithinServerCredentialScope(ctx, binding, requests, work, guard)
+}

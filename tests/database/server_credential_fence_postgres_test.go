@@ -145,6 +145,55 @@ func verifyServerCredentialFence(t *testing.T, ctx context.Context, admin *sql.D
 				t.Fatalf("point-in-time footprint changed at admission: %v", err)
 			}
 		})
+		t.Run("merged_batch_effects", func(t *testing.T) {
+			read := database.ServerCredentialGrant{Database: "database", Table: "items", Operation: "read", ReadColumns: []string{"id", "name"}}
+			write := database.ServerCredentialGrant{Database: "database", Table: "items", Operation: "update", WriteColumns: []string{"rank"}}
+			batch, _, err := store.IssueServerCredential(caller, []database.ServerCredentialGrant{read, write}, time.Hour, allow)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, tc := range []struct {
+				name, column string
+				commitErr    error
+				want         error
+				calls, rows  int
+			}{
+				{"commit", "name", nil, nil, 1, 1},
+				{"denied", "amount", nil, database.ErrServerCredential, 0, 0},
+				{"rollback", "name", denied, denied, 1, 0},
+			} {
+				t.Run(tc.name, func(t *testing.T) {
+					key := "batch-" + tc.name + "-" + batch.ID
+					requests := []database.ServerCredentialGrant{
+						{Database: "database", Table: "items", Operation: "read", ReadColumns: []string{"id"}},
+						write,
+						{Database: "database", Table: "items", Operation: "read", ReadColumns: []string{tc.column}},
+					}
+					calls, guards := 0, 0
+					err := store.WithinServerCredentialBatch(caller, batch, requests, func(ctx context.Context, tx *sql.Tx, got database.Namespace) error {
+						calls++
+						_, err := database.ReplayWrite(ctx, tx, got, database.ServerCredentialPrincipal, "credential.batch.test", "items", key, strings.Repeat("a", 64), func() (json.RawMessage, error) {
+							return json.RawMessage(`{"accepted":true}`), nil
+						})
+						return err
+					}, func() error {
+						guards++
+						requests[2].ReadColumns[0] = "name"
+						if guards == 2 {
+							return tc.commitErr
+						}
+						return nil
+					})
+					if !errors.Is(err, tc.want) || calls != tc.calls {
+						t.Fatalf("batch effects: calls=%d err=%v", calls, err)
+					}
+					var rows int
+					if err := admin.QueryRowContext(ctx, "SELECT count(*) FROM "+journal+" WHERE actor_id=$1 AND retry_key=$2", database.ServerCredentialPrincipal, key).Scan(&rows); err != nil || rows != tc.rows {
+						t.Fatalf("batch receipt count=%d want=%d err=%v", rows, tc.rows, err)
+					}
+				})
+			}
+		})
 		if err := store.RevokeServerCredential(caller, binding.ID, allow); err != nil {
 			t.Fatal("revocation after fence release failed", err)
 		}
