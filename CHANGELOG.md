@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `b5c069b7` — 2026-12-02 15:50:40 +0330 — test(database): exercise delivery runner failure, cancellation and identity boundaries
+  Files: tests/database/delivery_runner_test.go
+- `e115dc21` — 2026-12-02 12:16:56 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `61a486fc` — 2026-12-02 15:45:25 +0330 — fix(database): reject ambiguous case aliases in typed command objects
   Files: docs/plugin-guides/database.md,internal/database/command_json.go tests/database/command_test.go
 - `37ca890b` — 2026-12-02 15:44:13 +0330 — fix(database): reject malformed command UTF-8 and exercise handoff admission fences
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: tests/coverage/backend-relay.test.ts
 - `7b27d0f7` — 2026-12-02 12:11:15 +0330 — test(tooling): exercise relay request limits and shutdown; fix fixture lint
   Files: tests/coverage/backend-relay.test.ts,tests/coverage/tooling.test.ts
-- `13f8e80e` — 2026-12-02 08:17:02 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `169a2a73` — 2026-12-02 11:43:37 +0330 — test(tooling): cover worker dispatch boundaries and portable formatter failures
-  Files: scripts/format-typescript.mjs,tests/coverage/tooling.test.ts tests/coverage/typescript-worker-boundaries.test.ts
