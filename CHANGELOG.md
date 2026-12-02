@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `2afce5d6` — 2026-12-02 18:38:45 +0330 — fix(database): enforce final projection limit across query paths
+  Files: internal/database/query.go,tests/database/query_projection_limit_test.go
+- `700f835b` — 2026-12-02 18:36:51 +0330 — fix(broker): release invocation token lock before external authorization
+  Files: internal/plugin/broker.go,tests/plugin/broker_lock_test.go
+- `471b13fd` — 2026-12-02 14:02:40 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `9fe2dc7c` — 2026-12-02 17:30:02 +0330 — feat(database): derive server credential mutation permission footprints
   Files: internal/database/server_credential_mutation.go,tests/database/server_credential_mutation_test.go
 - `7a776cdf` — 2026-12-02 13:58:05 +0000 — docs: update changelog [skip ci]
@@ -96,10 +102,4 @@ Automatically generated from commits on main.
 - `7b363d37` — 2026-12-02 14:49:00 +0330 — fix(ci): restore Go formatting and record verified observation rollback
   Files: tests/database/batch_test.go,tests/plugin/database_published_function_postgres_test.go todo.md
 - `4db16340` — 2026-12-02 10:34:30 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `02db1df4` — 2026-12-02 13:57:36 +0330 — fix(database): align observation lease key validation and test rollback fences
-  Files: internal/database/observation_claims.go,internal/database/observation_handoff.go tests/database/observation_claims_postgres_test.go,tests/database/observation_lease_test.go
-- `430df261` — 2026-12-02 13:55:57 +0330 — fix(database): preserve deterministic observation claim batch order
-  Files: internal/database/observation_claims.go,tests/database/observation_claims_postgres_test.go
-- `55131223` — 2026-12-02 10:24:45 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
