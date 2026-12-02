@@ -6,7 +6,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"strings"
 	"unicode/utf8"
 
 	"brain/internal/project"
@@ -50,9 +49,8 @@ func validateObservationHandoff(plan ObservationHandoff) error {
 	}
 	for _, item := range plan.Deliveries {
 		body := bytes.TrimSpace(item.Envelope)
-		if !keyPattern.MatchString(item.TargetPlugin) || item.TargetPlugin == plan.Publisher ||
-			item.TargetVersion == "" || len(item.TargetVersion) > 128 ||
-			!utf8.ValidString(item.TargetVersion) || strings.ContainsRune(item.TargetVersion, 0) ||
+		if !validObservationKey(ObservationKey{TargetPlugin: item.TargetPlugin, TargetVersion: item.TargetVersion, ID: plan.ID}) ||
+			item.TargetPlugin == plan.Publisher ||
 			len(item.Envelope) > maxObservationEnvelopeBytes || len(body) == 0 || body[0] != '{' ||
 			!utf8.Valid(item.Envelope) || !json.Valid(body) {
 			return ErrQuery

@@ -47,6 +47,16 @@ func verifyObservationClaims(t *testing.T, ctx context.Context, admin *sql.DB, s
 	if first.Attempt != 1 || second.Attempt != 1 || first.Key == second.Key || first.Token == second.Token {
 		t.Fatal("duplicate claim or consumed attempt")
 	}
+	if until, err := store.RenewObservation(caller, first.Key, first.Token, 3*time.Minute, func() error { return denied }); !errors.Is(err, denied) || !until.IsZero() {
+		t.Fatalf("denied renewal exposed a deadline: %v %v", until, err)
+	}
+	names, _ := database.Names(projectID)
+	schema, _ := database.QuoteIdentifier(names.Schema)
+	queue := schema + `."_brain_observation_queue"`
+	var originalDeadline time.Time
+	if err := admin.QueryRowContext(ctx, "SELECT lease_until FROM "+queue+" WHERE target_plugin=$1 AND target_version=$2 AND observation_id=$3", first.Key.TargetPlugin, first.Key.TargetVersion, first.Key.ID).Scan(&originalDeadline); err != nil || !originalDeadline.Equal(first.LeaseUntil) {
+		t.Fatalf("denied renewal changed original lease: %v %v", originalDeadline, err)
+	}
 	if _, err := store.RenewObservation(caller, first.Key, first.Token, 2*time.Minute, allow); err != nil {
 		t.Fatal(err)
 	}
@@ -60,9 +70,6 @@ func verifyObservationClaims(t *testing.T, ctx context.Context, admin *sql.DB, s
 	if err := store.FinishObservation(caller, second.Key, second.Token, delivered, true, allow); !errors.Is(err, database.ErrDeliveryLease) {
 		t.Fatalf("duplicate acknowledgement: %v", err)
 	}
-	names, _ := database.Names(projectID)
-	schema, _ := database.QuoteIdentifier(names.Schema)
-	queue := schema + `."_brain_observation_queue"`
 	expire := func() {
 		t.Helper()
 		if _, err := admin.ExecContext(ctx, "UPDATE "+queue+" SET lease_until=pg_catalog.clock_timestamp()-interval '1 second' WHERE target_plugin=$1 AND target_version=$2 AND observation_id=$3", first.Key.TargetPlugin, first.Key.TargetVersion, first.Key.ID); err != nil {
@@ -79,6 +86,15 @@ func verifyObservationClaims(t *testing.T, ctx context.Context, admin *sql.DB, s
 	}
 	if err := store.FinishObservation(caller, first.Key, first.Token, delivered, true, allow); !errors.Is(err, database.ErrDeliveryLease) {
 		t.Fatalf("stale worker acknowledged: %v", err)
+	}
+	retryOutcome := database.DeliveryOutcome{Status: "retry", Code: "unavailable"}
+	if err := store.FinishObservation(caller, first.Key, recovered[0].Token, retryOutcome, false, func() error { return denied }); !errors.Is(err, denied) {
+		t.Fatalf("denied retry did not roll back: %v", err)
+	}
+	var stillLeased bool
+	if err := admin.QueryRowContext(ctx, "SELECT delivery_state='leased' AND attempts=2 AND lease_token=$4::uuid AND lease_until=$5 AND finished_at IS NULL AND failure_code IS NULL FROM "+queue+" WHERE target_plugin=$1 AND target_version=$2 AND observation_id=$3",
+		first.Key.TargetPlugin, first.Key.TargetVersion, first.Key.ID, recovered[0].Token, recovered[0].LeaseUntil).Scan(&stillLeased); err != nil || !stillLeased {
+		t.Fatalf("denied retry changed lease: %v %v", stillLeased, err)
 	}
 	if err := store.FinishObservation(caller, first.Key, recovered[0].Token, database.DeliveryOutcome{Status: "retry", Code: "unavailable"}, false, allow); err != nil {
 		t.Fatal(err)

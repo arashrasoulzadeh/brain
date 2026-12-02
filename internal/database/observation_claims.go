@@ -5,7 +5,9 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
+	"unicode/utf8"
 
 	"brain/internal/project"
 )
@@ -32,7 +34,8 @@ func observationQueueContext(ctx context.Context) bool {
 
 func validObservationKey(key ObservationKey) bool {
 	return keyPattern.MatchString(key.TargetPlugin) && key.TargetVersion != "" &&
-		len(key.TargetVersion) <= 128 && validFingerprint(key.ID)
+		len(key.TargetVersion) <= 128 && utf8.ValidString(key.TargetVersion) &&
+		!strings.ContainsRune(key.TargetVersion, 0) && validFingerprint(key.ID)
 }
 
 // ClaimObservations acquires project-scoped work using the database clock.
