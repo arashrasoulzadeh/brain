@@ -3,6 +3,16 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `39b13256` — 2026-12-02 17:10:27 +0330 — fix(database): recheck durable credential reads after commit authorization
+  Files: internal/database/server_credential.go,tests/database/server_credential_postgres_test.go
+- `68066709` — 2026-12-02 17:08:35 +0330 — fix(database): reject unknown and case-aliased durable credential grant fields
+  Files: internal/database/server_credential.go,tests/database/server_credential_postgres_test.go
+- `a6add093` — 2026-12-02 17:05:20 +0330 — test(database): verify durable credential corruption and storage privilege failures
+  Files: tests/database/server_credential_postgres_test.go
+- `83a51752` — 2026-12-02 17:04:08 +0330 — fix(database): fence server credential admission against cancellation
+  Files: internal/database/server_credential.go,tests/database/server_credential_admission_test.go
+- `4cc1b8ea` — 2026-12-02 13:32:42 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `d002639f` — 2026-12-02 17:01:27 +0330 — fix(execution): reject malformed UTF-8 host-call payloads
   Files: internal/execution/host_call.go,tests/execution/host_call_utf8_test.go
 - `ea3983a3` — 2026-12-02 13:21:25 +0000 — docs: update changelog [skip ci]
@@ -93,13 +103,3 @@ Automatically generated from commits on main.
   Files: tests/database/batch_test.go
 - `1a899a5f` — 2026-12-02 13:37:27 +0330 — test(database): assert atomic receipt rollback and deny revoked actor replay
   Files: tests/plugin/database_published_function_postgres_test.go
-- `8787c3f0` — 2026-12-02 13:36:12 +0330 — test(database): recheck persisted actor revocations after dispatch
-  Files: tests/plugin/database_function_transaction_test.go
-- `081267f2` — 2026-12-02 10:03:50 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `2efd6569` — 2026-12-02 13:33:25 +0330 — test(database): distinguish final SQL guard from invocation-context authorization
-  Files: tests/plugin/database_published_function_postgres_test.go
-- `6bd50c95` — 2026-12-02 13:32:38 +0330 — test(database): prove final authorization rollback and receipt retry in PostgreSQL
-  Files: tests/plugin/database_published_function_postgres_test.go
-- `6be04554` — 2026-12-02 13:32:18 +0330 — test(database): reject multi-table scope gaps and post-worker child revocation
-  Files: tests/plugin/database_function_transaction_test.go
