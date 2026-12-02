@@ -758,8 +758,8 @@ func TestPostgresNativeRecords(t *testing.T) {
 	if _, err := run(alpha, actor, "records.list", `{"table":"ambiguous_import"}`, allow); !errors.Is(err, database.ErrSchemaDrift) {
 		t.Fatalf("failed import exposed: %v", err)
 	}
-	var retained string
-	if err := legacySource.QueryRowContext(ctx, "SELECT rows_json FROM plugin_table_rows WHERE project_id=? AND table_name=?", alpha, "ambiguous-rows").Scan(&retained); err != nil || retained != ambiguous {
+	var retainedSource string
+	if err := legacySource.QueryRowContext(ctx, "SELECT rows_json FROM plugin_table_rows WHERE project_id=? AND table_name=?", alpha, "ambiguous-rows").Scan(&retainedSource); err != nil || retainedSource != ambiguous {
 		t.Fatalf("ambiguous source modified: %v", err)
 	}
 	verifyBoundedLegacySnapshot(t, ctx, admin, store, legacySource, beta, alpha)
