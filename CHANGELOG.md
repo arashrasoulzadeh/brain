@@ -3,6 +3,14 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `b5bb4a1c` — 2026-12-02 21:57:11 +0330 — feat(database): derive credential aggregate read footprints
+  Files: internal/database/aggregate.go,tests/database/server_credential_aggregate_test.go
+- `af3b2956` — 2026-12-02 21:53:40 +0330 — feat(database): admit merged credential batches within a single durable fence
+  Files: internal/database/server_credential_fence.go,tests/database/server_credential_batch_test.go tests/database/server_credential_fence_postgres_test.go
+- `8b40b20b` — 2026-12-02 21:50:22 +0330 — feat(database): merge complete credential footprints for batch admission
+  Files: internal/database/server_credential_scope.go,tests/database/server_credential_scope_merge_test.go
+- `6c771f91` — 2026-12-02 17:54:14 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `a5a03cf5` — 2026-12-02 21:24:02 +0330 — fix(database): stop cancelled transactions before commit authorization
   Files: internal/database/transaction.go,tests/database/transaction_failure_test.go
 - `6d26872c` — 2026-12-02 17:17:48 +0000 — docs: update changelog [skip ci]
@@ -95,11 +103,3 @@ Automatically generated from commits on main.
   Files: tests/database/scoped_capture_postgres_test.go
 - `72ec83f5` — 2026-12-02 15:40:12 +0330 — test(plugin): cover published function database admission and permission denial
   Files: tests/plugin/database_published_function_admission_test.go,todo.md
-- `180a1c4b` — 2026-12-02 11:35:52 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `f0d2fc23` — 2026-12-02 15:02:29 +0330 — test(database): fence final outbox retry and crash reaping with atomic capacity rollback
-  Files: tests/database/outbox_final_attempt_postgres_test.go,tests/database/postgres_test.go
-- `0d194cb1` — 2026-12-02 15:01:36 +0330 — fix(database): fail closed on missing claim authorization and test retention rollback
-  Files: internal/database/outbox.go,tests/database/outbox_admission_test.go tests/database/postgres_test.go
-- `b7fff249` — 2026-12-02 11:31:04 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
