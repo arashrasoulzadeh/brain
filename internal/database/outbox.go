@@ -80,6 +80,7 @@ func validateDeliveryOutcome(outcome DeliveryOutcome) error {
 // ClaimChanges is a trusted host primitive, not a plugin route. Claims are
 // selected from all due rows, never by a sequence watermark. A lease is
 // returned only after the claim transaction and lifecycle guard commit.
+// A claimed batch is returned in sequence order, not global commit order.
 func (s *Store) ClaimChanges(ctx context.Context, limit int, lease time.Duration, authorizeCommit func() error) ([]ChangeLease, error) {
 	if !deliveryContext(ctx) {
 		return nil, ErrScopeRequired
@@ -110,11 +111,13 @@ FROM expired WHERE event.sequence=expired.sequence`, limit); err != nil {
 		rows, err := tx.QueryContext(ctx, "WITH due AS (SELECT sequence FROM "+outbox+` WHERE attempts<8 AND (
 (delivery_state='pending' AND next_attempt_at<=pg_catalog.statement_timestamp()) OR
 (delivery_state='leased' AND lease_until<=pg_catalog.statement_timestamp()))
-ORDER BY sequence LIMIT $1 FOR UPDATE SKIP LOCKED)
+ORDER BY sequence LIMIT $1 FOR UPDATE SKIP LOCKED), claimed AS (
 UPDATE `+outbox+` AS event SET delivery_state='leased', attempts=event.attempts+1,
 lease_token=$2::uuid,lease_until=pg_catalog.statement_timestamp()+($3::bigint*interval '1 millisecond')
 FROM due WHERE event.sequence=due.sequence
-RETURNING event.sequence,event.table_name,event.operation,event.record_id,event.record_version,event.occurred_at,event.attempts,event.lease_token,event.lease_until,event.scope_revision,event.scope_fingerprint,event.scope_old,event.scope_new`, limit, token, lease.Milliseconds())
+RETURNING event.sequence,event.table_name,event.operation,event.record_id,event.record_version,event.occurred_at,event.attempts,event.lease_token,event.lease_until,event.scope_revision,event.scope_fingerprint,event.scope_old,event.scope_new)
+SELECT sequence,table_name,operation,record_id,record_version,occurred_at,attempts,lease_token,lease_until,scope_revision,scope_fingerprint,scope_old,scope_new
+FROM claimed ORDER BY sequence`, limit, token, lease.Milliseconds())
 		if err != nil {
 			return err
 		}

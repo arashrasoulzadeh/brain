@@ -454,6 +454,9 @@ func TestPostgresNativeRecords(t *testing.T) {
 	if _, err := store.ClaimChanges(project.WithCaller(ctx, alpha, actor), 1, time.Minute, allow); !errors.Is(err, database.ErrScopeRequired) {
 		t.Fatalf("operator reached delivery claim: %v", err)
 	}
+	t.Run("ordered_change_claim", func(t *testing.T) {
+		verifyOrderedChangeClaim(t, ctx, admin, store, alpha)
+	})
 	// Separate connection pools model independent hosts contending for
 	// the same durable queue; start both claim transactions together.
 	secondHostPool, err := database.OpenPool(ctx, runtimeURL.String(), config)
