@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `9fe2dc7c` — 2026-12-02 17:30:02 +0330 — feat(database): derive server credential mutation permission footprints
+  Files: internal/database/server_credential_mutation.go,tests/database/server_credential_mutation_test.go
+- `7a776cdf` — 2026-12-02 13:58:05 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `e0d574ac` — 2026-12-02 17:22:39 +0330 — feat(database): derive credential read footprints from the SQL compiler
   Files: internal/database/query.go,internal/database/server_credential_query.go tests/database/server_credential_query_test.go
 - `91032aa7` — 2026-12-02 17:20:34 +0330 — feat(database): add host-only credential transaction fencing
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: internal/database/observation_claims.go,tests/database/observation_claims_postgres_test.go
 - `55131223` — 2026-12-02 10:24:45 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
-- `8b66ed6f` — 2026-12-02 13:48:47 +0330 — fix(database): reject duplicate JSON members before command canonicalization
-  Files: docs/plugin-guides/database.md,internal/database/command.go internal/database/command_json.go,tests/database/command_test.go
-- `a413248e` — 2026-12-02 13:42:46 +0330 — test(database): verify transaction response budget rollback and missing table fences
-  Files: tests/database/postgres_test.go
