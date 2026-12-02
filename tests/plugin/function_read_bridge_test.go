@@ -110,6 +110,53 @@ func TestFunctionPluginReadBridgeUsesPersistedMetadataAndActualOperator(t *testi
 	if !ok || value["key"] != key || value["size"] != float64(5) || value["published"] != false {
 		t.Fatalf("unexpected metadata result: %+v", result)
 	}
+	// Persisted authorization must not choose a grant from an ambiguous
+	// snapshot, irrespective of record order. Other projects stay isolated.
+	const draftPath = ".local/function-drafts.json"
+	original, err := os.ReadFile(draftPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var drafts []admin.FunctionDraft
+	if err := json.Unmarshal(original, &drafts); err != nil {
+		t.Fatal(err)
+	}
+	var granted admin.FunctionDraft
+	for _, draft := range drafts {
+		if draft.ProjectID == "alpha" && draft.Name == name {
+			granted = draft
+		}
+	}
+	if granted.Name == "" {
+		t.Fatal("saved grant missing")
+	}
+	revoked := granted
+	revoked.Permissions = []string{"functions.invoke"}
+	foreign := granted
+	foreign.ProjectID = "beta"
+	writeDrafts := func(items []admin.FunctionDraft) {
+		t.Helper()
+		raw, err := json.Marshal(items)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(draftPath, raw, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, records := range [][]admin.FunctionDraft{{granted, revoked}, {revoked, granted}, {granted, granted}} {
+		writeDrafts(records)
+		deny("ambiguous saved function grant", source, input)
+	}
+	writeDrafts([]admin.FunctionDraft{foreign, revoked})
+	deny("foreign saved function grant", source, input)
+	writeDrafts([]admin.FunctionDraft{foreign, granted})
+	if _, err := service.RunFunctionDraft(actor, "alpha", name, source, input); err != nil {
+		t.Fatalf("unambiguous project grant rejected: %v", err)
+	}
+	if err := os.WriteFile(draftPath, original, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	deny("cross-project override", source, json.RawMessage(`{"key":"images/avatar.png","project_id":"beta"}`))
 	deny("forged snapshot", source, json.RawMessage(`{"key":"images/avatar.png","data":"forged"}`))
 	deny("unauthorized resource", source, json.RawMessage(`{"key":"private.png"}`))

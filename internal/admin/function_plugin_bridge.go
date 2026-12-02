@@ -53,12 +53,11 @@ func (s *LifecycleService) authorizeFunctionPluginRead(ctx context.Context, proj
 	if json.Unmarshal(data, &drafts) != nil {
 		return plugin.ErrGrantDenied
 	}
-	for _, draft := range drafts {
-		if draft.ProjectID == projectID && draft.Name == strings.TrimSpace(name) && slices.Contains(draft.Permissions, capability) {
-			return nil
-		}
+	draft, ok := uniqueFunctionDraft(drafts, projectID, name)
+	if !ok || !slices.Contains(draft.Permissions, capability) {
+		return plugin.ErrGrantDenied
 	}
-	return plugin.ErrGrantDenied
+	return nil
 }
 
 func (s *LifecycleService) functionPluginRead(ctx context.Context, projectID, name, principal, operation string, call functionPluginRequest) functionPluginResponse {

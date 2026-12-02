@@ -65,17 +65,8 @@ func (s *LifecycleService) commitFunctionDatabaseIntent(ctx context.Context, pro
 	if json.Unmarshal(data, &drafts) != nil {
 		return nil, plugin.ErrGrantDenied
 	}
-	var found *FunctionDraft
-	for i := range drafts {
-		draft := &drafts[i]
-		if draft.ProjectID == projectID && draft.Name == strings.TrimSpace(name) {
-			if found != nil {
-				return nil, plugin.ErrGrantDenied
-			}
-			found = draft
-		}
-	}
-	if found == nil || found.Source != source {
+	found, ok := uniqueFunctionDraft(drafts, projectID, name)
+	if !ok || found.Source != source {
 		return nil, plugin.ErrGrantDenied
 	}
 	allow := func(capability string) error {

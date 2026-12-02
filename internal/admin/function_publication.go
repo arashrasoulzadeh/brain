@@ -143,16 +143,12 @@ func loadPublicFunctionPublicationLocked(projectID, name string) (FunctionDraft,
 	if err := json.Unmarshal(raw, &drafts); err != nil {
 		return FunctionDraft{}, FunctionPublication{}, ErrFunctionDraftInvalid
 	}
-	var found FunctionDraft
-	for _, draft := range drafts {
-		if draft.ProjectID == projectID && draft.Name == strings.TrimSpace(name) {
-			if found.Name != "" {
-				return FunctionDraft{}, FunctionPublication{}, ErrFunctionDraftInvalid
-			}
-			found = adoptLegacyPublication(draft)
-		}
+	found, ok := uniqueFunctionDraft(drafts, projectID, name)
+	if !ok {
+		return FunctionDraft{}, FunctionPublication{}, ErrFunctionDraftInvalid
 	}
-	if found.Name == "" || !found.Public || found.ActivePublication < 1 {
+	found = adoptLegacyPublication(found)
+	if !found.Public || found.ActivePublication < 1 {
 		return FunctionDraft{}, FunctionPublication{}, ErrFunctionDraftInvalid
 	}
 	publication, ok := found.PublishedVersions[found.ActivePublication]
