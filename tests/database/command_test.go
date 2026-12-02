@@ -168,3 +168,42 @@ func TestCommandRejectsInvalidUTF8BeforeCanonicalization(t *testing.T) {
 		}
 	}
 }
+
+func TestCommandRejectsCaseAliasedStructMembers(t *testing.T) {
+	for _, tc := range []struct {
+		kind    string
+		payload string
+	}{
+		{"records.list", `{"table":"users","filters":[{"column":"name","Column":"rank","operator":"eq","value":"a"}]}`},
+		{"records.list", `{"table":"users","filters":[{"AND":[{"column":"name","operator":"eq","Operator":"ne","value":"a"}]}]}`},
+		{"records.list", `{"table":"users","order_by":[{"column":"name","direction":"asc","Direction":"desc"}]}`},
+		{"records.aggregate", `{"table":"users","metrics":[{"function":"count","Function":"sum"}]}`},
+		{"records.bulk_insert", `{"table":"users","rows":[{"fields":{"name":"first"},"Fieldſ":{"name":"second"}}],"idempotency_key":"retry"}`},
+		{"records.transaction", `{"idempotency_key":"retry","operations":[{"operation":"records.delete","Operation":"records.insert","payload":{"table":"users","fields":{}}}]}`},
+		{"records.transaction", `{"idempotency_key":"retry","operations":[{"operation":"records.insert","payload":{"table":"users","fields":{}},"Payload":{"table":"other_users","fields":{}}}]}`},
+	} {
+		command, err := database.DecodeCommand(tc.kind, []byte(tc.payload))
+		if !errors.Is(err, database.ErrQuery) || command.Kind != "" {
+			t.Fatalf("case-aliased struct admitted: %s %v", tc.kind, err)
+		}
+		if tc.kind == "records.transaction" {
+			if bound, err := database.BindFunctionTransaction("writeNotes", []byte(tc.payload)); bound != nil || !errors.Is(err, database.ErrQuery) {
+				t.Fatalf("case-aliased staged transaction admitted: %s %v", bound, err)
+			}
+		}
+	}
+	// Preserve legacy single-spelling struct fields and arbitrary case-
+	// sensitive record JSON keys, even when named like wire properties.
+	for _, tc := range []struct {
+		kind    string
+		payload string
+	}{
+		{"records.list", `{"table":"users","filters":[{"Column":"name","Operator":"eq","Value":"a"}]}`},
+		{"records.bulk_insert", `{"table":"users","rows":[{"Fields":{"metadata":{"fields":1,"Fields":2,"filters":[{"column":1,"Column":2}]}}}],"idempotency_key":"retry"}`},
+		{"records.transaction", `{"idempotency_key":"retry","operations":[{"Operation":"records.insert","Payload":{"table":"users","fields":{"metadata":{"Payload":1,"payload":2}}}}]}`},
+	} {
+		if command, err := database.DecodeCommand(tc.kind, []byte(tc.payload)); err != nil || command.Kind != tc.kind {
+			t.Fatalf("unambiguous command rejected: %s %v", tc.kind, err)
+		}
+	}
+}
