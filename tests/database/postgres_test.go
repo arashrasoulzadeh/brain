@@ -742,6 +742,26 @@ func TestPostgresNativeRecords(t *testing.T) {
 	if duplicate, err := database.ImportLegacyResumable(ctx, legacySource, store, alpha, "duplicates", "duplicate_import", mapping, nil); err == nil || duplicate.Verified || duplicate.NextIndex != 0 {
 		t.Fatalf("duplicate source identity accepted: %#v %v", duplicate, err)
 	}
+	// An ambiguous nested row must not advance a resumable checkpoint or
+	// become visible through the native record API. Keep the frozen source.
+	targetDefinition.Name = "ambiguous_import"
+	if err := database.ApplyTableDefinition(ctx, admin, alpha, targetDefinition); err != nil {
+		t.Fatal(err)
+	}
+	const ambiguous = `[{"old_id":"valid","label":"first"},{"old_id":"bad","label":"second","metadata":{"value":1,"value":2}}]`
+	if _, err := legacySource.ExecContext(ctx, "INSERT INTO plugin_table_rows VALUES(?,?,?)", alpha, "ambiguous-rows", ambiguous); err != nil {
+		t.Fatal(err)
+	}
+	if progress, err := database.ImportLegacyResumable(ctx, legacySource, store, alpha, "ambiguous-rows", "ambiguous_import", mapping, nil); !errors.Is(err, database.ErrQuery) || progress.Verified || progress.NextIndex != 0 {
+		t.Fatalf("ambiguous import advanced: %#v %v", progress, err)
+	}
+	if _, err := run(alpha, actor, "records.list", `{"table":"ambiguous_import"}`, allow); !errors.Is(err, database.ErrSchemaDrift) {
+		t.Fatalf("failed import exposed: %v", err)
+	}
+	var retained string
+	if err := legacySource.QueryRowContext(ctx, "SELECT rows_json FROM plugin_table_rows WHERE project_id=? AND table_name=?", alpha, "ambiguous-rows").Scan(&retained); err != nil || retained != ambiguous {
+		t.Fatalf("ambiguous source modified: %v", err)
+	}
 	verifyBoundedLegacySnapshot(t, ctx, admin, store, legacySource, beta, alpha)
 	mixed := `{"idempotency_key":"mixed-atomic","operations":[{"operation":"records.insert","payload":{"table":"items","fields":{"id":"00000000-0000-4000-8000-000000001001","name":"mixed","amount":"2"}}},{"operation":"records.get","payload":{"table":"items","id":"00000000-0000-4000-8000-000000001001"}}]}`
 	mixedResult, err := run(alpha, actor, "records.transaction", mixed, allow)

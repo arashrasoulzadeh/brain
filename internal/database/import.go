@@ -94,7 +94,7 @@ func ImportSnapshot(ctx context.Context, tx *sql.Tx, namespace Namespace, projec
 			return ErrQuery
 		}
 		// Share the resumable importer's exact object decoder: duplicate
-		// top-level keys must not silently overwrite an earlier value.
+		// keys at any depth must not silently overwrite an earlier value.
 		legacy, err := decodeLegacyObject(raw)
 		if err != nil {
 			return err

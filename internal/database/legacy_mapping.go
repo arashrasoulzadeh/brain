@@ -6,6 +6,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"unicode/utf8"
 )
 
 type ImportFieldMapping struct {
@@ -48,34 +49,21 @@ type legacyRow struct {
 	raw   json.RawMessage
 }
 
+// Reject ambiguous nested JSON before mapping native columns or identities.
+// The original row is still retained byte for byte for successful imports.
 func decodeLegacyObject(raw json.RawMessage) (map[string]interface{}, error) {
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.UseNumber()
-	opening, err := decoder.Token()
-	if err != nil || opening != json.Delim('{') {
+	if !utf8.Valid(raw) || !json.Valid(raw) {
 		return nil, ErrQuery
 	}
-	values := map[string]interface{}{}
-	for decoder.More() {
-		token, err := decoder.Token()
-		if err != nil {
-			return nil, ErrQuery
-		}
-		name, ok := token.(string)
-		if !ok {
-			return nil, ErrQuery
-		}
-		if _, duplicate := values[name]; duplicate {
-			return nil, ErrQuery
-		}
-		var value interface{}
-		if err := decoder.Decode(&value); err != nil {
-			return nil, ErrQuery
-		}
-		values[name] = value
+	validator := json.NewDecoder(bytes.NewReader(raw))
+	validator.UseNumber()
+	if !uniqueCommandValue(validator, commandJSONAny) {
+		return nil, ErrQuery
 	}
-	closing, err := decoder.Token()
-	if err != nil || closing != json.Delim('}') {
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	var values map[string]interface{}
+	if err := decoder.Decode(&values); err != nil || values == nil {
 		return nil, ErrQuery
 	}
 	return values, nil

@@ -19,7 +19,7 @@ func verifyBoundedLegacySnapshot(t *testing.T, ctx context.Context, admin *sql.D
 	const sourceName = "bounded-source"
 	const targetName = "bounded_import"
 	const first = `{"id":"legacy-id","name":"first","amount":12345678901234567890.123456,"large_count":9007199254740993,"unknown":{"kept":true}}`
-	const second = `{"name":"second"}`
+	const second = `{"name":"second","unknown":{"value":1,"Value":2}}`
 	valid := "[" + first + "," + second + "]"
 	if _, err := source.ExecContext(ctx, "INSERT INTO plugin_table_rows VALUES(?,?,?)", projectID, sourceName, valid); err != nil {
 		t.Fatal(err)
@@ -71,6 +71,9 @@ func verifyBoundedLegacySnapshot(t *testing.T, ctx context.Context, admin *sql.D
 	}
 	for _, bad := range []string{
 		"[" + first + `,{"name":"one","name":"ambiguous"}]`,
+		"[" + first + `,{"name":"second","unknown":{"value":1,"value":2}}]`,
+		"[" + first + `,{"name":"second","unknown":[{"value":1,"\u0076alue":2}]}]`,
+		"[" + first + `,{"name":"` + "\xff" + `"}]`,
 		"[" + first + ",null]",
 		"[" + first + `,{"name":"second","amount":"invalid decimal"}]`,
 		"[" + first + `,{"name":"` + strings.Repeat("x", 64*1024) + `"}]`,
