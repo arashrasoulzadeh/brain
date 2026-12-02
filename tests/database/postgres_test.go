@@ -635,6 +635,9 @@ func TestPostgresNativeRecords(t *testing.T) {
 	if count, err := store.PurgeDelivered(deliveryCtx, 7, 100, allow); err != nil || count != 1 {
 		t.Fatalf("retention removed incorrect rows: %d %v", count, err)
 	}
+	t.Run("outbox_final_attempt_rollback", func(t *testing.T) {
+		verifyFinalChangeAttempts(t, ctx, admin, store, alpha)
+	})
 	// Capacity pressure must reject the entire originating write, not just
 	// the capture event. Use a disposable budget override rather than 10k writes.
 	budgetTable := schemaForDrift + `."_brain_outbox_budget"`
