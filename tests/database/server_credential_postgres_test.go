@@ -57,6 +57,71 @@ func verifyServerCredentials(t *testing.T, ctx context.Context, admin *sql.DB, s
 			t.Fatal("out-of-scope request accepted", err)
 		}
 	}
+	t.Run("corrupt_durable_scope", func(t *testing.T) {
+		var original string
+		if err := admin.QueryRowContext(ctx, "SELECT scope::text FROM "+table+" WHERE id=$1", first.ID).Scan(&original); err != nil {
+			t.Fatal(err)
+		}
+		defer func() {
+			if _, err := admin.ExecContext(ctx, "UPDATE "+table+" SET scope=$2::jsonb WHERE id=$1", first.ID, original); err != nil {
+				t.Errorf("restore credential scope: %v", err)
+			}
+		}()
+		// All fixtures satisfy the database's array constraint, but none is
+		// an admissible host grant. A valid grant in a corrupt scope must
+		// never authorize even its own columns.
+		const valid = `{"database":"database","table":"items","operation":"read","read_columns":["id","name"]}`
+		for _, corrupt := range []string{
+			`[]`,
+			`[1]`,
+			`[` + valid + `,` + valid + `]`,
+			`[` + valid + `,{"database":"database","table":"other","operation":"read","read_columns":[]}]`,
+		} {
+			if _, err := admin.ExecContext(ctx, "UPDATE "+table+" SET scope=$2::jsonb WHERE id=$1", first.ID, corrupt); err != nil {
+				t.Fatal(err)
+			}
+			if err := store.CheckServerCredential(caller, first, access, allow); !errors.Is(err, database.ErrServerCredential) {
+				t.Fatalf("corrupt stored scope admitted: %v", err)
+			}
+		}
+	})
+	if err := store.CheckServerCredential(caller, first, access, allow); err != nil {
+		t.Fatal("restored scope not usable", err)
+	}
+	t.Run("storage_privilege_loss", func(t *testing.T) {
+		runtime, err := database.QuoteIdentifier(names.Runtime)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// Exercise real PostgreSQL permission failures without removing
+		// the role or changing the project namespace.
+		if _, err := admin.ExecContext(ctx, "REVOKE SELECT, INSERT ON "+table+" FROM "+runtime); err != nil {
+			t.Fatal(err)
+		}
+		defer func() {
+			if _, err := admin.ExecContext(ctx, "GRANT SELECT, INSERT ON "+table+" TO "+runtime); err != nil {
+				t.Errorf("restore credential storage privileges: %v", err)
+			}
+		}()
+		if got, bearer, err := store.IssueServerCredential(caller, scope, time.Hour, allow); got != (database.ServerCredentialBinding{}) || bearer != "" || !errors.Is(err, database.ErrUnavailable) {
+			t.Fatalf("unavailable storage returned issued credential: %v", err)
+		}
+		if got, err := store.AuthenticateServerCredential(caller, token, allow); got != (database.ServerCredentialBinding{}) || !errors.Is(err, database.ErrUnavailable) {
+			t.Fatalf("unavailable storage returned authenticated credential: %v", err)
+		}
+		if err := store.CheckServerCredential(caller, first, access, allow); !errors.Is(err, database.ErrUnavailable) {
+			t.Fatalf("unavailable storage authorized credential: %v", err)
+		}
+		if got, bearer, err := store.RotateServerCredential(caller, first, time.Hour, allow); got != (database.ServerCredentialBinding{}) || bearer != "" || !errors.Is(err, database.ErrUnavailable) {
+			t.Fatalf("unavailable storage returned rotated credential: %v", err)
+		}
+		if err := store.RevokeServerCredential(caller, first.ID, allow); !errors.Is(err, database.ErrUnavailable) {
+			t.Fatalf("unavailable storage reported revocation: %v", err)
+		}
+	})
+	if got, err := store.AuthenticateServerCredential(caller, token, allow); err != nil || got != first {
+		t.Fatal("failed credential operations altered the original generation", err)
+	}
 	// The operator guard must remain valid through the commit, not merely
 	// at admission. A rejected rotation must never disclose its new bearer
 	// or invalidate the existing generation.
