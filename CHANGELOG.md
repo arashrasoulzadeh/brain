@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `ccdc3efa` — 2026-12-02 18:44:12 +0330 — feat(database): fence complete multi-operation credential scopes
+  Files: internal/database/server_credential.go,internal/database/server_credential_fence.go internal/database/server_credential_scope.go,tests/database/server_credential_fence_postgres_test.go
+- `5bc31b80` — 2026-12-02 15:12:11 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `2afce5d6` — 2026-12-02 18:38:45 +0330 — fix(database): enforce final projection limit across query paths
   Files: internal/database/query.go,tests/database/query_projection_limit_test.go
 - `700f835b` — 2026-12-02 18:36:51 +0330 — fix(broker): release invocation token lock before external authorization
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: tests/database/postgres_test.go
 - `e3947d07` — 2026-12-02 14:49:43 +0330 — fix(database): return outbox claims in deterministic sequence order
   Files: internal/database/outbox.go,tests/database/outbox_order_postgres_test.go tests/database/postgres_test.go
-- `7b363d37` — 2026-12-02 14:49:00 +0330 — fix(ci): restore Go formatting and record verified observation rollback
-  Files: tests/database/batch_test.go,tests/plugin/database_published_function_postgres_test.go todo.md
-- `4db16340` — 2026-12-02 10:34:30 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
