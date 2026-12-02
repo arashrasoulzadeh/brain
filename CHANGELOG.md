@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `e63eb9ed` — 2026-12-02 13:19:53 +0330 — docs(todo): consolidate remaining feature, verification and release checklists
+  Files: todo.md
+- `f8c6d8a3` — 2026-12-02 09:44:58 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `e8034608` — 2026-12-02 13:14:45 +0330 — test(admin): exercise dialog cancellation, settings confirmation and file controls
   Files: tests/admin-ui/dialog-file-config.test.mjs
 - `02ad6f56` — 2026-12-02 09:31:45 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `807991de` — 2026-12-01 19:57:56 +0330 — test(android): verify bounded socket callbacks and failure classification
   Files: clients/android/src/main/kotlin/com/brain/client/GameWatch.kt,tests/android/WatchFrameListenerTest.kt
-- `8624221c` — 2026-12-01 16:25:58 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `71ed6ad1` — 2026-12-01 19:54:41 +0330 — test(android): verify canonical origins and reject malformed watch admission tickets
-  Files: tests/android/NativeHttpBoundaryTest.kt
