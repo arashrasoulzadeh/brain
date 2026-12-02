@@ -18,6 +18,8 @@ The default-denied `observationDelivery` configuration permits the existing obse
 
 ## Example payloads
 
+Use unique JSON member names within each object, including nested record values and transaction child commands. The native command decoder rejects duplicate names (including escaped spellings of the same name) before command canonicalization and retry-key hashing.
+
 For the operator route `POST /{project}/database/records/list`, use an operator session and a structured request body:
 
 ```json

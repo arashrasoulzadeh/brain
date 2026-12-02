@@ -56,7 +56,7 @@ func DecodeCommand(kind string, payload []byte) (Command, error) {
 		return Command{}, ErrQuery
 	}
 	var raw map[string]json.RawMessage
-	if json.Unmarshal(payload, &raw) != nil || raw == nil {
+	if json.Unmarshal(payload, &raw) != nil || raw == nil || !uniqueCommandJSON(payload) {
 		return Command{}, ErrQuery
 	}
 	for key := range raw {

@@ -96,3 +96,44 @@ func TestCommandDecoderDiscardsAlreadyVerifiedProjectMetadata(t *testing.T) {
 		}
 	}
 }
+
+func TestCommandRejectsAmbiguousJSONKeys(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		kind    string
+		payload string
+	}{
+		{"duplicate table", "records.list", `{"table":"private","table":"users"}`},
+		{"escaped duplicate table", "records.list", `{"table":"private","\u0074able":"users"}`},
+		{"duplicate retry key", "records.insert", `{"table":"users","fields":{},"idempotency_key":"first","idempotency_key":"second"}`},
+		{"duplicate nested record field", "records.insert", `{"table":"users","fields":{"name":"first","name":"second"},"idempotency_key":"retry"}`},
+		{"duplicate nested JSON field", "records.insert", `{"table":"users","fields":{"metadata":{"value":1,"value":2}},"idempotency_key":"retry"}`},
+		{"duplicate bulk fields", "records.bulk_insert", `{"table":"users","rows":[{"fields":{"name":"first"},"fields":{"name":"second"}}],"idempotency_key":"retry"}`},
+		{"duplicate child operation", "records.transaction", `{"idempotency_key":"retry","operations":[{"operation":"records.delete","operation":"records.insert","payload":{"table":"users","fields":{}}}]}`},
+		{"duplicate child table", "records.transaction", `{"idempotency_key":"retry","operations":[{"operation":"records.insert","payload":{"table":"private","\u0074able":"users","fields":{}}}]}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			command, err := database.DecodeCommand(tc.kind, []byte(tc.payload))
+			if !errors.Is(err, database.ErrQuery) || command.Kind != "" {
+				t.Fatalf("ambiguous command admitted: %#v %v", command, err)
+			}
+			if tc.kind == "records.transaction" {
+				bound, err := database.BindFunctionTransaction("writeNotes", []byte(tc.payload))
+				if !errors.Is(err, database.ErrQuery) || bound != nil {
+					t.Fatalf("ambiguous staged transaction admitted: %s %v", bound, err)
+				}
+			}
+		})
+	}
+	// A repeated key in separate objects is not ambiguous. Case-sensitive
+	// keys and lossless numeric values in JSON columns are preserved.
+	payload := `{"table":"users","rows":[{"fields":{"metadata":{"value":9007199254740993,"Value":null}}},{"fields":{"metadata":{"value":[true,false,{"value":2}]}}}],"idempotency_key":"retry"}`
+	command, err := database.DecodeCommand("records.bulk_insert", []byte(payload))
+	if err != nil || len(command.Rows) != 2 {
+		t.Fatalf("unambiguous nested objects rejected: %#v %v", command, err)
+	}
+	staged := `{"idempotency_key":"first","\u0069dempotency_key":"second","operations":[{"operation":"records.insert","payload":{"table":"users","fields":{}}}]}`
+	if bound, err := database.BindFunctionTransaction("writeNotes", []byte(staged)); !errors.Is(err, database.ErrQuery) || bound != nil {
+		t.Fatalf("ambiguous staged retry key admitted: %s %v", bound, err)
+	}
+}
