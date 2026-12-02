@@ -15,12 +15,16 @@ type deliveryStore struct {
 	outcomes []database.DeliveryOutcome
 	fail     error
 	claims   int
+	claimErr error
 	renewed  []int64
 	renew    func(int64, string, time.Duration) (time.Time, error)
 }
 
 func (s *deliveryStore) ClaimChanges(_ context.Context, _ int, _ time.Duration, guard func() error) ([]database.ChangeLease, error) {
 	s.claims++
+	if s.claimErr != nil {
+		return nil, s.claimErr
+	}
 	return s.events, guard()
 }
 func (s *deliveryStore) RenewChangeLease(_ context.Context, sequence int64, token string, lease time.Duration, guard func() error) (time.Time, error) {
@@ -160,5 +164,169 @@ func TestDrainChangeBatchRenewalFailureStopsDispatch(t *testing.T) {
 	})
 	if n != 0 || !errors.Is(err, failure) || len(s.outcomes) != 0 {
 		t.Fatalf("renewal failure was not propagated: %d %v", n, err)
+	}
+}
+
+func TestStableChangeIDRejectsInvalidIdentity(t *testing.T) {
+	if id, err := database.StableChangeID("", deliveryEvent()); id != "" || !errors.Is(err, database.ErrScopeRequired) {
+		t.Fatalf("invalid project identity: %q %v", id, err)
+	}
+	for _, tc := range []struct {
+		name   string
+		mutate func(*database.ChangeLease)
+	}{
+		{"sequence", func(e *database.ChangeLease) { e.Sequence = 0 }},
+		{"version", func(e *database.ChangeLease) { e.RecordVersion = 0 }},
+		{"record ID", func(e *database.ChangeLease) { e.RecordID = "bad" }},
+		{"table", func(e *database.ChangeLease) { e.Table = "bad.table" }},
+		{"missing time", func(e *database.ChangeLease) { e.OccurredAt = time.Time{} }},
+		{"operation", func(e *database.ChangeLease) { e.Operation = "TRUNCATE" }},
+		{"unencodable time", func(e *database.ChangeLease) { e.OccurredAt = time.Date(10000, 1, 1, 0, 0, 0, 0, time.UTC) }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			event := deliveryEvent()
+			tc.mutate(&event)
+			if id, err := database.StableChangeID("alpha", event); id != "" || !errors.Is(err, database.ErrQuery) {
+				t.Fatalf("invalid stable identity: %q %v", id, err)
+			}
+		})
+	}
+}
+
+func TestDrainChangeBatchAdmission(t *testing.T) {
+	ctx := project.WithCaller(context.Background(), "alpha", database.DeliveryPrincipal)
+	store := &deliveryStore{events: []database.ChangeLease{deliveryEvent()}}
+	allow := func() error { return nil }
+	reject := func(context.Context, database.DeliveryEvent) database.DeliveryOutcome {
+		t.Fatal("invalid batch reached consumer")
+		return database.DeliveryOutcome{}
+	}
+	for _, tc := range []struct {
+		limit int
+		lease time.Duration
+	}{
+		{0, time.Minute},
+		{101, time.Minute},
+		{1, time.Second - time.Nanosecond},
+		{1, 5*time.Minute + time.Nanosecond},
+	} {
+		if n, err := database.DrainChangeBatch(ctx, store, tc.limit, tc.lease, allow, reject); n != 0 || !errors.Is(err, database.ErrQuery) {
+			t.Fatalf("invalid batch accepted: %d %v", n, err)
+		}
+	}
+	if n, err := database.DrainChangeBatch(ctx, nil, 1, time.Minute, allow, reject); n != 0 || !errors.Is(err, database.ErrUnavailable) {
+		t.Fatalf("missing store accepted: %d %v", n, err)
+	}
+	if n, err := database.DrainChangeBatch(ctx, store, 1, time.Minute, allow, nil); n != 0 || !errors.Is(err, database.ErrUnavailable) {
+		t.Fatalf("missing consumer accepted: %d %v", n, err)
+	}
+	if n, err := database.DrainChangeBatch(ctx, store, 1, time.Minute, nil, reject); n != 0 || !errors.Is(err, database.ErrScopeRequired) {
+		t.Fatalf("missing authorization accepted: %d %v", n, err)
+	}
+	cancelled, cancel := context.WithCancel(ctx)
+	cancel()
+	if n, err := database.DrainChangeBatch(cancelled, store, 1, time.Minute, allow, reject); n != 0 || !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled claim accepted: %d %v", n, err)
+	}
+	denied := errors.New("delivery denied")
+	if n, err := database.DrainChangeBatch(ctx, store, 1, time.Minute, func() error { return denied }, reject); n != 0 || !errors.Is(err, denied) {
+		t.Fatalf("denied claim accepted: %d %v", n, err)
+	}
+	if store.claims != 0 {
+		t.Fatalf("invalid requests reached storage: %d", store.claims)
+	}
+	store.claimErr = errors.New("claim unavailable")
+	if n, err := database.DrainChangeBatch(ctx, store, 1, time.Minute, allow, reject); n != 0 || !errors.Is(err, store.claimErr) {
+		t.Fatalf("claim failure swallowed: %d %v", n, err)
+	}
+	store.claimErr = nil
+	store.events = append(store.events, deliveryEvent())
+	if n, err := database.DrainChangeBatch(ctx, store, 1, time.Minute, allow, reject); n != 0 || !errors.Is(err, database.ErrQuery) {
+		t.Fatalf("oversized returned batch accepted: %d %v", n, err)
+	}
+	if len(store.renewed) != 0 || len(store.outcomes) != 0 {
+		t.Fatal("rejected claim was renewed or acknowledged")
+	}
+}
+
+func TestDrainChangeBatchRejectsMalformedEvent(t *testing.T) {
+	ctx := project.WithCaller(context.Background(), "alpha", database.DeliveryPrincipal)
+	event := deliveryEvent()
+	event.Operation = "unknown"
+	store := &deliveryStore{events: []database.ChangeLease{event}}
+	n, err := database.DrainChangeBatch(ctx, store, 1, time.Minute, func() error { return nil }, func(context.Context, database.DeliveryEvent) database.DeliveryOutcome {
+		t.Fatal("malformed event reached consumer")
+		return database.DeliveryOutcome{}
+	})
+	if err != nil || n != 1 || len(store.outcomes) != 1 || store.outcomes[0] != (database.DeliveryOutcome{Status: "dead", Code: "invalid"}) {
+		t.Fatalf("invalid event not dead-lettered: %d %v %+v", n, err, store.outcomes)
+	}
+}
+
+func TestDrainChangeBatchRevocationBeforeDispatch(t *testing.T) {
+	ctx := project.WithCaller(context.Background(), "alpha", database.DeliveryPrincipal)
+	denied := errors.New("delivery revoked")
+	for _, tc := range []struct {
+		name     string
+		rejectAt int
+		renewals int
+	}{
+		{"after claim", 3, 0},
+		{"after renewal", 5, 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := &deliveryStore{events: []database.ChangeLease{deliveryEvent()}}
+			checks := 0
+			n, err := database.DrainChangeBatch(ctx, store, 1, time.Minute, func() error {
+				checks++
+				if checks == tc.rejectAt {
+					return denied
+				}
+				return nil
+			}, func(context.Context, database.DeliveryEvent) database.DeliveryOutcome {
+				t.Fatal("revoked delivery reached consumer")
+				return database.DeliveryOutcome{}
+			})
+			if n != 0 || !errors.Is(err, denied) || checks != tc.rejectAt || len(store.renewed) != tc.renewals || len(store.outcomes) != 0 {
+				t.Fatalf("revocation escaped: %d %v checks=%d renewals=%d", n, err, checks, len(store.renewed))
+			}
+		})
+	}
+}
+
+func TestDrainChangeBatchStopsOnAcknowledgementFailure(t *testing.T) {
+	ctx := project.WithCaller(context.Background(), "alpha", database.DeliveryPrincipal)
+	first, second := deliveryEvent(), deliveryEvent()
+	second.Sequence = 2
+	failure := errors.New("acknowledgement unavailable")
+	store := &deliveryStore{events: []database.ChangeLease{first, second}, fail: failure}
+	calls := 0
+	n, err := database.DrainChangeBatch(ctx, store, 2, time.Minute, func() error { return nil }, func(_ context.Context, event database.DeliveryEvent) database.DeliveryOutcome {
+		calls++
+		if event.Lease.Sequence != first.Sequence {
+			t.Fatal("dispatch continued after acknowledgement failed")
+		}
+		return database.DeliveryOutcome{Status: "delivered"}
+	})
+	if n != 0 || !errors.Is(err, failure) || calls != 1 || len(store.renewed) != 1 || len(store.outcomes) != 0 {
+		t.Fatalf("acknowledgement failure swallowed: %d %v calls=%d", n, err, calls)
+	}
+}
+
+func TestDrainChangeBatchDoesNotDispatchAfterRenewalBudget(t *testing.T) {
+	ctx := project.WithCaller(context.Background(), "alpha", database.DeliveryPrincipal)
+	store := &deliveryStore{events: []database.ChangeLease{deliveryEvent()}}
+	store.renew = func(_ int64, _ string, lease time.Duration) (time.Time, error) {
+		// The host's conservative budget starts before renewal. A slow
+		// response must not authorize dispatch using a fresh local budget.
+		time.Sleep(lease)
+		return time.Now().Add(lease), nil
+	}
+	n, err := database.DrainChangeBatch(ctx, store, 1, time.Second, func() error { return nil }, func(context.Context, database.DeliveryEvent) database.DeliveryOutcome {
+		t.Fatal("expired local budget reached consumer")
+		return database.DeliveryOutcome{}
+	})
+	if n != 0 || err != nil || len(store.renewed) != 1 || len(store.outcomes) != 0 {
+		t.Fatalf("expired renewal budget acknowledged: %d %v", n, err)
 	}
 }
