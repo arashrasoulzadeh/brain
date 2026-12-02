@@ -3,6 +3,14 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `3d14e997` — 2026-12-02 13:30:54 +0330 — test(database): reject missing actor policies and forged transaction approvals
+  Files: tests/plugin/database_function_transaction_test.go
+- `4c8f0a22` — 2026-12-02 13:29:32 +0330 — test(database): reject canceled, malformed and parent-denied function transactions
+  Files: tests/plugin/database_function_transaction_test.go
+- `c57dba1c` — 2026-12-02 13:26:18 +0330 — test(database): enforce function transaction size limit after retry-key binding
+  Files: tests/database/function_transaction_test.go
+- `7fcf200d` — 2026-12-02 09:55:53 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `9f249366` — 2026-12-02 13:23:54 +0330 — test(database): verify operator draft commit and replay recheck saved permissions and revision
   Files: tests/plugin/database_published_function_postgres_test.go
 - `d5b3f968` — 2026-12-02 13:23:01 +0330 — style(tests): format PostgreSQL observation rollback fixture
@@ -94,12 +102,4 @@ Automatically generated from commits on main.
 - `5f35e37d` — 2026-12-01 20:45:12 +0330 — test(go): verify staged function intent lifecycle and execution error redaction
   Files: internal/admin/function_database_intent_coverage_test.go
 - `f56f25f7` — 2026-12-01 17:14:31 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `2185b065` — 2026-12-01 20:44:18 +0330 — test(functions): exercise real sandbox worker and bound raw invocation before parsing
-  Files: scripts/function-worker.mjs,tests/coverage/function-worker.test.ts
-- `c62ec580` — 2026-12-01 16:41:55 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `5ab960a1` — 2026-12-01 20:10:55 +0330 — fix(android): dispatch blocking HTTP directly and verify remaining coverage boundaries
-  Files: clients/android/src/main/kotlin/com/brain/client/NativeHttpTransport.kt,tests/android/GameWatchTest.kt tests/android/NativeHttpTransportTest.kt
-- `d37e531a` — 2026-12-01 16:38:08 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
