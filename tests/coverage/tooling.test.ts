@@ -64,8 +64,8 @@ test("formatter propagates child termination and startup errors", () => {
   try {
     const preload = join(cwd, "preload.mjs");
     writeFileSync(preload, `import { createRequire, syncBuiltinESMExports } from "node:module";
-import { EventEmitter } from "node:events";
-import assert from "node:assert/strict";
+/* fixture imports */ import { EventEmitter } from "node:events";
+/* fixture imports */ import assert from "node:assert/strict";
 const childProcess = createRequire(import.meta.url)("node:child_process");
 childProcess.spawn = (command, args, options) => {
   assert.equal(command, process.execPath);
