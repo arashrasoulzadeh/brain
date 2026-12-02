@@ -3,6 +3,14 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `15b56641` — 2026-12-02 14:50:57 +0330 — test(database): exercise native command pagination and typed validation failures
+  Files: tests/database/postgres_test.go
+- `e3947d07` — 2026-12-02 14:49:43 +0330 — fix(database): return outbox claims in deterministic sequence order
+  Files: internal/database/outbox.go,tests/database/outbox_order_postgres_test.go tests/database/postgres_test.go
+- `7b363d37` — 2026-12-02 14:49:00 +0330 — fix(ci): restore Go formatting and record verified observation rollback
+  Files: tests/database/batch_test.go,tests/plugin/database_published_function_postgres_test.go todo.md
+- `4db16340` — 2026-12-02 10:34:30 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `02db1df4` — 2026-12-02 13:57:36 +0330 — fix(database): align observation lease key validation and test rollback fences
   Files: internal/database/observation_claims.go,internal/database/observation_handoff.go tests/database/observation_claims_postgres_test.go,tests/database/observation_lease_test.go
 - `430df261` — 2026-12-02 13:55:57 +0330 — fix(database): preserve deterministic observation claim batch order
@@ -95,11 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `224f06a5` — 2026-12-02 01:30:57 +0330 — test(plugins): cover dashboard authorization and function scheduling rejection paths
   Files: tests/coverage/dashboard-scheduling-edges.test.ts
-- `4d413c26` — 2026-12-02 01:30:01 +0330 — test(plugins): cover arena, matched game, room, compiler and table admission edges
-  Files: tests/arena/arena-routes.test.ts,tests/coverage/remaining-plugin-edges.test.ts tests/games/matched-tic-tac-toe.test.ts,tests/rooms/matched-room.test.ts
-- `a2b5796a` — 2026-12-01 21:58:37 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `76cd8a26` — 2026-12-02 01:28:25 +0330 — test(database): verify operator function transaction commit and retry against PostgreSQL
-  Files: tests/plugin/database_published_function_postgres_test.go
-- `fe8e84f2` — 2026-12-01 21:56:59 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
