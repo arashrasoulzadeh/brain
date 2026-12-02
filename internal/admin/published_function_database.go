@@ -47,7 +47,7 @@ func (p *publishedDatabaseInvocation) invokeLocked(ctx context.Context, registry
 	if err != nil {
 		return nil, err
 	}
-	if len(response.Payload) > execution.MaxHostCallBytes {
+	if !execution.ValidHostCallPayload(response.Payload) {
 		return nil, execution.ErrHostCallDenied
 	}
 	return json.RawMessage(response.Payload), nil

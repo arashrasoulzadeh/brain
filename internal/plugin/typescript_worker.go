@@ -395,7 +395,7 @@ func (w *TypeScriptWorker) handleContext(ctx context.Context, request WorkerRequ
 				result <- exchangeResult{err: ctx.Err()}
 				return
 			}
-			if err != nil || len(output) > execution.MaxHostCallBytes || !json.Valid(output) {
+			if err != nil || !execution.ValidHostCallPayload(output) {
 				reply.Error = "Plugin call denied or failed; check the operation, saved function permission, plugin installation and resource policy"
 			} else {
 				reply.Output = output

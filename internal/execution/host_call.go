@@ -47,11 +47,23 @@ func CallHost(ctx context.Context, operation string, input json.RawMessage) (jso
 	if cancellation := ctx.Err(); cancellation != nil {
 		return nil, cancellation
 	}
-	return output, err
+	if err != nil {
+		return nil, err
+	}
+	if !ValidHostCallPayload(output) {
+		return nil, ErrHostCallDenied
+	}
+	return output, nil
 }
 
 func ValidHostCall(operation string, input json.RawMessage) bool {
-	return present(operation) && len(operation) <= 128 && len(input) <= MaxHostCallBytes && json.Valid(input)
+	return present(operation) && len(operation) <= 128 && ValidHostCallPayload(input)
+}
+
+// ValidHostCallPayload applies the same bounded JSON contract to host-call
+// inputs and successful responses, independent of the transport in use.
+func ValidHostCallPayload(payload json.RawMessage) bool {
+	return len(payload) <= MaxHostCallBytes && json.Valid(payload)
 }
 
 // ParentScope carries only host-selected ancestry. Child permissions remain

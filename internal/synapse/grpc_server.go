@@ -274,7 +274,7 @@ func (h *grpcHost) receive(ctx context.Context, session *Session, worker *cortex
 				return
 			}
 			response := &pb.HostResponse{Parent: leaseWire(lease), CallId: callID}
-			if err != nil || len(output) > execution.MaxHostCallBytes || !json.Valid(output) {
+			if err != nil || !execution.ValidHostCallPayload(output) {
 				response.Outcome = &pb.HostResponse_Error{Error: &pb.Failure{Code: "host_call_denied"}}
 			} else {
 				response.Outcome = &pb.HostResponse_OutputJson{OutputJson: output}

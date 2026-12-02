@@ -75,7 +75,7 @@ func (c *remoteNeuron) receiveHostResponse(response *pb.HostResponse) error {
 	var reply hostReply
 	switch value := response.Outcome.(type) {
 	case *pb.HostResponse_OutputJson:
-		if len(value.OutputJson) > execution.MaxHostCallBytes || !json.Valid(value.OutputJson) {
+		if !execution.ValidHostCallPayload(value.OutputJson) {
 			return ErrProtocol
 		}
 		reply.output = value.OutputJson
