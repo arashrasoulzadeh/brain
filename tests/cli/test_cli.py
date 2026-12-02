@@ -1,4 +1,5 @@
 """Run the actual Brain executable; GOCOVERDIR is inherited in coverage CI."""
+import json
 import os
 import signal
 import socket
@@ -180,6 +181,54 @@ class CLITest(unittest.TestCase):
                 definition.write_text('{"id":"fixture","version":1,"table":"widgets"}', encoding="utf-8")
                 self.cli(command, "alpha", definition, expected=1, contains="relational storage unavailable", **env)
                 definition.unlink()
+
+    def test_legacy_import_cli_read_only(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "legacy.sqlite"
+            connection = sqlite3.connect(path)
+            try:
+                connection.execute("CREATE TABLE projects (id TEXT PRIMARY KEY, active INTEGER NOT NULL)")
+                connection.executemany("INSERT INTO projects VALUES (?, ?)", [("alpha", 1), ("beta", 1), ("disabled", 0)])
+                connection.execute("CREATE TABLE plugin_table_rows (project_id TEXT, table_name TEXT, rows_json TEXT, PRIMARY KEY(project_id, table_name))")
+                connection.executemany("INSERT INTO plugin_table_rows VALUES (?, ?, ?)",
+                                       [("alpha", f"table_{i:03d}", '[{"name":"東京"}]') for i in range(101)]
+                                       + [("alpha", "z_invalid", "{"), ("beta", "private", "[]")])
+                connection.commit()
+            finally:
+                connection.close()
+            original = path.read_bytes()
+            env = dict(PROJECTS_FILE=str(path), BRAIN_DATABASE_DSN="", BRAIN_DATABASE_IMPORT_OFFLINE="1")
+            first = json.loads(self.cli("database-import-inventory", "alpha", **env))
+            self.assertEqual(len(first["tables"]), 100)
+            self.assertEqual(first["tables"][0], {"table": "table_000", "bytes": len('[{"name":"東京"}]'.encode("utf-8"))})
+            self.assertEqual(first["next"], "table_099")
+            second = json.loads(self.cli("database-import-inventory", "alpha", first["next"], **env))
+            self.assertEqual([item["table"] for item in second["tables"]], ["table_100", "z_invalid"])
+            self.assertNotIn("next", second)
+            beta = json.loads(self.cli("database-import-inventory", "beta", **env))
+            self.assertEqual(beta["tables"], [{"table": "private", "bytes": 2}])
+            self.cli("database-import-inventory", "disabled", expected=1, contains="active project required", **env)
+            self.cli("database-import-inventory", "alpha", "x" * 1025, expected=1, contains="legacy inventory unavailable", **env)
+            self.cli("database-import-inventory", "alpha", "a", "extra", expected=1, contains="usage:", **env)
+            self.cli("database-import-snapshot", "alpha", "private", "target", expected=1,
+                     contains="legacy snapshot missing, malformed, or exceeds import limits", **env)
+            self.cli("database-import-snapshot", "alpha", "z_invalid", "target", expected=1,
+                     contains="legacy snapshot missing, malformed, or exceeds import limits", **env)
+            self.cli("database-import-snapshot", "alpha", "table_000", "bad.target", expected=1,
+                     contains="invalid database identifier", **env)
+            self.cli("database-import-snapshot", "alpha", "table_000", "target", expected=1,
+                     contains="relational storage unavailable", **env)
+            mapping = Path(directory) / "mapping.json"
+            args = ("database-import-resumable", "alpha", "table_000", "target", mapping)
+            self.cli(*args, expected=1, contains="offline import required",
+                     **dict(env, BRAIN_DATABASE_IMPORT_OFFLINE="0"))
+            self.cli(*args, expected=1, contains="mapping file unavailable", **env)
+            for invalid in ("{", '{"unexpected":true}', '{} {}', " " * (128 * 1024 + 1)):
+                mapping.write_text(invalid, encoding="utf-8")
+                self.cli(*args, expected=1, contains="invalid mapping file", **env)
+            mapping.write_text('{"identity_mode":"position","fields":[]}', encoding="utf-8")
+            self.cli(*args, expected=1, contains="relational storage unavailable", **env)
+            self.assertEqual(path.read_bytes(), original, "legacy import or inventory modified the source")
 
     def test_neuron_cli_rejects_invalid_configuration(self):
         self.cli("neuron", expected=1, contains="usage: brain neuron connect")
