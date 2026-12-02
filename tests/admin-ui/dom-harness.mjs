@@ -47,11 +47,16 @@ export async function mount(Component, props = {}, { pathname = "/", params = {}
   host = document.createElement("div");
   document.body.append(host);
   root = createRoot(host);
+  await rerender(Component, props, { pathname, params });
+  return host;
+}
+// Keep the existing root when simulating navigation between projects.
+export async function rerender(Component, props = {}, { pathname = "/", params = {} } = {}) {
+  assert.ok(root, "mount a component before updating the route");
   await act(async () => root.render(h(AppRouterContext.Provider, { value: router },
     h(PathnameContext.Provider, { value: pathname },
       h(PathParamsContext.Provider, { value: params },
         h(SearchParamsContext.Provider, { value: new URLSearchParams() }, h(Component, props)))))));
-  return host;
 }
 export function find(selector, within = host) {
   const element = within.querySelector(selector);

@@ -51,3 +51,27 @@ test("binary proxy rejects malformed projects and handles download and upstream 
   assert.equal(failure.status, 502);
   assert.deepEqual(await failure.json(), { status: "error", message: "File transfer unavailable" });
 });
+
+test("binary proxy uses the configured backend and does not invent missing request headers", async () => {
+  const prior = process.env.BRAIN_API_ORIGIN;
+  try {
+    process.env.BRAIN_API_ORIGIN = "https://backend.example.test:8443";
+    const url = new URL("http://localhost/dev/admin/files/blob?key=a%2Fb&version=2");
+    const req = Object.assign(new Request(url, { method: "GET" }), { nextUrl: url });
+    stubFetch((target, init) => {
+      assert.equal(target, "https://backend.example.test:8443/dev/admin/files/blob?key=a%2Fb&version=2");
+      assert.deepEqual([...init.headers], []);
+      assert.equal(init.cache, "no-store");
+      assert.equal(init.signal, req.signal);
+      return new Response(null, { status: 204 });
+    });
+    const result = await GET(req, context("dev"));
+    assert.equal(result.status, 204);
+    assert.equal(result.body, null);
+    assert.equal(result.headers.get("content-disposition"), null);
+    assert.equal(result.headers.get("content-type"), null);
+  } finally {
+    if (prior === undefined) delete process.env.BRAIN_API_ORIGIN;
+    else process.env.BRAIN_API_ORIGIN = prior;
+  }
+});
