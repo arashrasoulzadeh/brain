@@ -75,6 +75,9 @@ func verifyServerCredentials(t *testing.T, ctx context.Context, admin *sql.DB, s
 			`[]`,
 			`[1]`,
 			`[` + valid + `,` + valid + `]`,
+			`[{"database":"database","table":"items","operation":"read","read_columns":["name"],"unexpected":true}]`,
+			`[{"database":"database","table":"items","operation":"read","READ_COLUMNS":["name"]}]`,
+			`[{"database":"database","table":"items","operation":"read","read_columns":["name"],"READ_COLUMNS":["name"]}]`,
 			`[` + valid + `,{"database":"database","table":"other","operation":"read","read_columns":[]}]`,
 		} {
 			if _, err := admin.ExecContext(ctx, "UPDATE "+table+" SET scope=$2::jsonb WHERE id=$1", first.ID, corrupt); err != nil {

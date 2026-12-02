@@ -141,6 +141,30 @@ func serverCredentialAllows(scope []ServerCredentialGrant, request ServerCredent
 	return false
 }
 
+// The durable JSONB representation must use the exact issued grant keys.
+// Go's struct decoder otherwise ignores unknown fields and accepts case
+// aliases, which can interpret corrupt storage as an authorized grant.
+func allowsStoredServerCredentialScope(encoded []byte, request ServerCredentialGrant) bool {
+	if len(encoded) > 65536 {
+		return false
+	}
+	var fields []map[string]json.RawMessage
+	if json.Unmarshal(encoded, &fields) != nil || len(fields) == 0 || len(fields) > 128 {
+		return false
+	}
+	for _, grant := range fields {
+		for key := range grant {
+			switch key {
+			case "database", "table", "operation", "read_columns", "write_columns":
+			default:
+				return false
+			}
+		}
+	}
+	var scope []ServerCredentialGrant
+	return json.Unmarshal(encoded, &scope) == nil && serverCredentialAllows(scope, request)
+}
+
 func credentialHex(size int) (string, error) {
 	data := make([]byte, size)
 	if _, err := rand.Read(data); err != nil {
@@ -271,8 +295,7 @@ func (s *Store) CheckServerCredential(ctx context.Context, binding ServerCredent
 		if err != nil {
 			return ErrUnavailable
 		}
-		var scope []ServerCredentialGrant
-		if json.Unmarshal(encoded, &scope) != nil || !serverCredentialAllows(scope, request) {
+		if !allowsStoredServerCredentialScope(encoded, request) {
 			return ErrServerCredential
 		}
 		return nil
