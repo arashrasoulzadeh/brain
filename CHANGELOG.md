@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `61a486fc` — 2026-12-02 15:45:25 +0330 — fix(database): reject ambiguous case aliases in typed command objects
+  Files: docs/plugin-guides/database.md,internal/database/command_json.go tests/database/command_test.go
+- `37ca890b` — 2026-12-02 15:44:13 +0330 — fix(database): reject malformed command UTF-8 and exercise handoff admission fences
+  Files: docs/plugin-guides/database.md,internal/database/command.go tests/database/command_test.go,tests/database/outbox_admission_test.go
+- `744c3ebd` — 2026-12-02 12:13:25 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `5988feb8` — 2026-12-02 15:41:20 +0330 — test(database): verify scoped handoff and terminal receipt revocation checkpoints
   Files: tests/database/scoped_capture_postgres_test.go
 - `72ec83f5` — 2026-12-02 15:40:12 +0330 — test(plugin): cover published function database admission and permission denial
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `169a2a73` — 2026-12-02 11:43:37 +0330 — test(tooling): cover worker dispatch boundaries and portable formatter failures
   Files: scripts/format-typescript.mjs,tests/coverage/tooling.test.ts tests/coverage/typescript-worker-boundaries.test.ts
-- `de9d4597` — 2026-12-02 08:12:49 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `b38f68e4` — 2026-12-02 11:41:12 +0330 — test(plugins): cover invitation recovery and IPv6 transport checks
-  Files: plugins/files/routes.ts,tests/coverage/invite-https-boundaries.test.ts
-- `76bccaf9` — 2026-12-02 11:39:34 +0330 — test(plugins): cover durable auth and dashboard page validation
-  Files: tests/auth/durable-dispatch.test.ts,tests/coverage/dashboard-page-edges.test.ts
