@@ -115,15 +115,18 @@ func (b *Broker) Commit(call HostCall, now time.Time) error {
 }
 
 func (b *Broker) CommitCredential(credential InvocationCredential, now time.Time) error {
+	if b == nil {
+		return ErrRegistryUnavailable
+	}
 	b.issuedMu.Lock()
-	defer b.issuedMu.Unlock()
-	if credential.Token == "" || b.issuedTokens == nil {
-		return ErrInvocationExpired
-	}
 	issued, ok := b.issuedTokens[credential.Token]
-	if !ok || issued != credential.Call {
+	if credential.Token == "" || !ok || issued != credential.Call {
+		b.issuedMu.Unlock()
 		return ErrInvocationExpired
 	}
+	// Consume atomically, even if authorization later fails. External
+	// authorization callbacks must not run under the token map mutex.
 	delete(b.issuedTokens, credential.Token)
+	b.issuedMu.Unlock()
 	return b.Authorize(issued, now)
 }
