@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `9f249366` — 2026-12-02 13:23:54 +0330 — test(database): verify operator draft commit and replay recheck saved permissions and revision
+  Files: tests/plugin/database_published_function_postgres_test.go
+- `d5b3f968` — 2026-12-02 13:23:01 +0330 — style(tests): format PostgreSQL observation rollback fixture
+  Files: tests/database/observation_claims_postgres_test.go
+- `c4926301` — 2026-12-02 09:52:27 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `bb94fb2c` — 2026-12-02 13:21:52 +0330 — test(database): verify permanent observation failure rollback and replay fencing in PostgreSQL
   Files: tests/database/observation_claims_postgres_test.go
 - `48191850` — 2026-12-02 09:50:08 +0000 — docs: update changelog [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: clients/android/src/main/kotlin/com/brain/client/NativeHttpTransport.kt,tests/android/GameWatchTest.kt tests/android/NativeHttpTransportTest.kt
 - `d37e531a` — 2026-12-01 16:38:08 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
-- `fc054a98` — 2026-12-01 20:07:54 +0330 — fix(android): reject malformed HTTP decoding and cover transport retry boundaries
-  Files: clients/android/src/main/kotlin/com/brain/client/NativeHttpTransport.kt,tests/android/GameWatchTest.kt tests/android/NativeHttpBoundaryTest.kt
-- `b14b1c5d` — 2026-12-01 16:30:42 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `82666ca3` — 2026-12-01 20:00:08 +0330 — test(android): verify initial snapshot timeout and admission retry policy
-  Files: clients/android/src/main/kotlin/com/brain/client/GameWatch.kt,tests/android/GameWatchTest.kt
