@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `a295b448` — 2026-12-02 15:52:38 +0330 — test(cli): exercise native database schema planning and offline admission boundaries
+  Files: tests/cli/test_cli.py
+- `d154f0be` — 2026-12-02 12:21:46 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `b5c069b7` — 2026-12-02 15:50:40 +0330 — test(database): exercise delivery runner failure, cancellation and identity boundaries
   Files: tests/database/delivery_runner_test.go
 - `e115dc21` — 2026-12-02 12:16:56 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: tests/coverage/final-plugin-boundaries.test.ts
 - `9eaed82a` — 2026-12-02 08:44:53 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
-- `f14002ac` — 2026-12-02 12:11:31 +0330 — test(relay): synchronize shutdown with admitted pending request
-  Files: tests/coverage/backend-relay.test.ts
-- `7b27d0f7` — 2026-12-02 12:11:15 +0330 — test(tooling): exercise relay request limits and shutdown; fix fixture lint
-  Files: tests/coverage/backend-relay.test.ts,tests/coverage/tooling.test.ts
