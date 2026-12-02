@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `0e30ca39` — 2026-12-02 15:54:23 +0330 — test(cli): verify read-only legacy inventory pagination and import admission
+  Files: tests/cli/test_cli.py
+- `27444f28` — 2026-12-02 12:23:34 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
+- `d01092ba` — 2026-12-02 15:53:28 +0330 — fix(cli): validate offline migration requests before opening privileged database pool
+  Files: cmd/brain/database_migration.go,tests/cli/test_cli.py
 - `a295b448` — 2026-12-02 15:52:38 +0330 — test(cli): exercise native database schema planning and offline admission boundaries
   Files: tests/cli/test_cli.py
 - `d154f0be` — 2026-12-02 12:21:46 +0000 — docs: update changelog [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `a0f61464` — 2026-12-02 13:01:33 +0330 — test(admin): verify project navigation state isolation and file proxy boundaries
   Files: tests/admin-ui/dom-harness.mjs,tests/admin-ui/file-proxy.test.mjs tests/admin-ui/project-boundaries.test.mjs
-- `e8ec4be7` — 2026-12-02 09:24:24 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `90880340` — 2026-12-02 12:54:10 +0330 — test(plugins): cover account pagination, invocation failures and subscription capacity
-  Files: tests/coverage/final-plugin-boundaries.test.ts
-- `9eaed82a` — 2026-12-02 08:44:53 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
