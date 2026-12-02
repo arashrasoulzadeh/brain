@@ -110,7 +110,6 @@ func verifyObservationClaims(t *testing.T, ctx context.Context, admin *sql.DB, s
 	})
 }
 
-
 func verifyObservationPermanentFailure(t *testing.T, ctx context.Context, admin *sql.DB, store *database.Store, projectID string) {
 	t.Helper()
 	caller := project.WithCaller(ctx, projectID, database.ObservationQueuePrincipal)
