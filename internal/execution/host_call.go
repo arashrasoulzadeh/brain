@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"unicode/utf8"
 )
 
 const MaxHostCalls = 16
@@ -63,7 +64,7 @@ func ValidHostCall(operation string, input json.RawMessage) bool {
 // ValidHostCallPayload applies the same bounded JSON contract to host-call
 // inputs and successful responses, independent of the transport in use.
 func ValidHostCallPayload(payload json.RawMessage) bool {
-	return len(payload) <= MaxHostCallBytes && json.Valid(payload)
+	return len(payload) <= MaxHostCallBytes && utf8.Valid(payload) && json.Valid(payload)
 }
 
 // ParentScope carries only host-selected ancestry. Child permissions remain
