@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `95a0af0a` — 2026-12-02 15:00:39 +0330 — docs: record verified combined native PostgreSQL and function runtime gate
+  Files: todo.md
+- `52c08b03` — 2026-12-02 11:24:01 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `15b56641` — 2026-12-02 14:50:57 +0330 — test(database): exercise native command pagination and typed validation failures
   Files: tests/database/postgres_test.go
 - `e3947d07` — 2026-12-02 14:49:43 +0330 — fix(database): return outbox claims in deterministic sequence order
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `b1361097` — 2026-12-02 02:15:48 +0330 — test(files): cover upload metadata and streaming boundaries; fix test title lint
   Files: tests/coverage/file-upload-boundaries.test.ts,tests/rooms/matched-room.test.ts
-- `a4005426` — 2026-12-01 22:01:23 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `224f06a5` — 2026-12-02 01:30:57 +0330 — test(plugins): cover dashboard authorization and function scheduling rejection paths
-  Files: tests/coverage/dashboard-scheduling-edges.test.ts
