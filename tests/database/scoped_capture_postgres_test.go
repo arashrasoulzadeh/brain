@@ -165,6 +165,11 @@ func verifyScopedCapture(t *testing.T, ctx context.Context, admin *sql.DB, store
 	if _, err := store.PrepareInvalidation(delivery, moved.Sequence, "00000000-0000-4000-8000-000000000001", "user:"+projectID+":alice", authorize); !errors.Is(err, database.ErrDeliveryLease) {
 		t.Fatalf("stale lease admitted: %v", err)
 	}
+	if result, err := store.PrepareInvalidation(delivery, moved.Sequence, moved.Token, "user:"+projectID+":alice", func(string) error {
+		return denied
+	}); !errors.Is(err, denied) || result.Table != "" {
+		t.Fatalf("denied audience received an invalidation: %#v %v", result, err)
+	}
 	calls := 0
 	if result, err := store.PrepareInvalidation(delivery, moved.Sequence, moved.Token, "user:"+projectID+":alice", func(string) error {
 		calls++
@@ -198,6 +203,38 @@ func verifyScopedCapture(t *testing.T, ctx context.Context, admin *sql.DB, store
 	handoff := func(context.Context) error { handoffs++; return nil }
 	if err := store.WithLeasedChange(delivery, moved, allow, handoff); err != nil || handoffs != 1 {
 		t.Fatalf("verified lease handoff: %d %v", handoffs, err)
+	}
+	// Reject malformed and replaced claims before reaching the external
+	// effect, and independently exercise both authorization checkpoints.
+	badSequence, badToken, staleToken := moved, moved, moved
+	badSequence.Sequence = 0
+	badToken.Token = "invalid"
+	staleToken.Token = "00000000-0000-4000-8000-000000000001"
+	for _, invalid := range []struct {
+		event database.ChangeLease
+		want  error
+	}{
+		{legacy, database.ErrScopeRequired},
+		{badSequence, database.ErrQuery},
+		{badToken, database.ErrScopeRequired},
+		{staleToken, database.ErrDeliveryLease},
+	} {
+		if err := store.WithLeasedChange(delivery, invalid.event, allow, handoff); !errors.Is(err, invalid.want) || handoffs != 1 {
+			t.Fatalf("invalid lease reached handoff: %d %v (want %v)", handoffs, err, invalid.want)
+		}
+	}
+	for _, rejectAt := range []int{1, 2} {
+		checks := 0
+		err := store.WithLeasedChange(delivery, moved, func() error {
+			checks++
+			if checks == rejectAt {
+				return denied
+			}
+			return nil
+		}, handoff)
+		if !errors.Is(err, denied) || checks != rejectAt || handoffs != 1 {
+			t.Fatalf("revoked handoff at check %d: checks=%d handoffs=%d err=%v", rejectAt, checks, handoffs, err)
+		}
 	}
 	forged := moved
 	forged.Table = "items"
@@ -244,6 +281,21 @@ func verifyScopedCapture(t *testing.T, ctx context.Context, admin *sql.DB, store
 	}
 	if err := store.WithTerminalChange(delivery, moved.Sequence, strings.Repeat("a", 64), allow, release); !errors.Is(err, database.ErrSchemaDrift) || releases != 0 {
 		t.Fatalf("reused identity authorized receipt cleanup: %d %v", releases, err)
+	}
+	// A receipt cannot be released for a nonexistent event or when the
+	// second authorization check fails after the terminal row is locked.
+	if err := store.WithTerminalChange(delivery, 9223372036854775807, stableID, allow, release); !errors.Is(err, database.ErrDeliveryLease) || releases != 0 {
+		t.Fatalf("missing terminal row released receipt: %d %v", releases, err)
+	}
+	checks := 0
+	if err := store.WithTerminalChange(delivery, moved.Sequence, stableID, func() error {
+		checks++
+		if checks == 2 {
+			return denied
+		}
+		return nil
+	}, release); !errors.Is(err, denied) || checks != 2 || releases != 0 {
+		t.Fatalf("revoked terminal cleanup: checks=%d releases=%d err=%v", checks, releases, err)
 	}
 	if err := store.WithTerminalChange(delivery, moved.Sequence, stableID, allow, release); err != nil || releases != 1 {
 		t.Fatalf("terminal identity could not release receipt: %d %v", releases, err)
