@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `a5a03cf5` — 2026-12-02 21:24:02 +0330 — fix(database): stop cancelled transactions before commit authorization
+  Files: internal/database/transaction.go,tests/database/transaction_failure_test.go
+- `6d26872c` — 2026-12-02 17:17:48 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `a6cf6ff4` — 2026-12-02 20:47:23 +0330 — fix(database): pin credential transactions to read committed isolation
   Files: internal/database/server_credential.go,internal/database/transaction.go tests/database/postgres_test.go,tests/database/server_credential_isolation_postgres_test.go
 - `9c0b6dca` — 2026-12-02 15:17:49 +0000 — docs: update changelog [skip ci]
@@ -98,8 +102,4 @@ Automatically generated from commits on main.
 - `0d194cb1` — 2026-12-02 15:01:36 +0330 — fix(database): fail closed on missing claim authorization and test retention rollback
   Files: internal/database/outbox.go,tests/database/outbox_admission_test.go tests/database/postgres_test.go
 - `b7fff249` — 2026-12-02 11:31:04 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `95a0af0a` — 2026-12-02 15:00:39 +0330 — docs: record verified combined native PostgreSQL and function runtime gate
-  Files: todo.md
-- `52c08b03` — 2026-12-02 11:24:01 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
