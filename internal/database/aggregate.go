@@ -3,6 +3,7 @@ package database
 import (
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strconv"
 	"strings"
 )
@@ -22,6 +23,35 @@ type Aggregate struct {
 // overflow without counting or aggregating unbounded input. No partial values
 // are returned when the number of matching rows exceeds MaxRows.
 func BuildAggregate(namespace Namespace, relation Relation, query Aggregate) (Statement, error) {
+	return buildAggregate(namespace, relation, query, nil)
+}
+
+// BuildServerCredentialAggregate derives the read footprint from the bounded
+// aggregate compiler. All aggregate responses disclose a matched-row count,
+// so require the managed, readable primary key even for count(*) and for
+// metrics that reference only other columns. Metadata is trusted host input.
+func BuildServerCredentialAggregate(namespace Namespace, databaseName string, relation Relation, query Aggregate) (Statement, ServerCredentialGrant, error) {
+	if relation.PrimaryKey != "id" {
+		return Statement{}, ServerCredentialGrant{}, ErrServerCredential
+	}
+	footprint := make(map[string]bool)
+	statement, err := buildAggregate(namespace, relation, query, footprint)
+	if err != nil {
+		return Statement{}, ServerCredentialGrant{}, err
+	}
+	columns := make([]string, 0, len(footprint))
+	for column := range footprint {
+		columns = append(columns, column)
+	}
+	sort.Strings(columns)
+	grant := ServerCredentialGrant{Database: databaseName, Table: relation.Name, Operation: "read", ReadColumns: columns}
+	if !validServerCredentialGrant(grant) {
+		return Statement{}, ServerCredentialGrant{}, ErrServerCredential
+	}
+	return statement, grant, nil
+}
+
+func buildAggregate(namespace Namespace, relation Relation, query Aggregate, footprint map[string]bool) (Statement, error) {
 	if query.MaxRows < 1 || query.MaxRows > 1000000 || len(query.Metrics) == 0 || len(query.Metrics) > 8 {
 		return Statement{}, ErrQuery
 	}
@@ -56,11 +86,29 @@ func BuildAggregate(namespace Namespace, relation Relation, query Aggregate) (St
 		}
 		metrics = append(metrics, fmt.Sprintf(`pg_catalog.%s(%s) AS "m_%d"`, metric.Function, operand, i))
 	}
+	if footprint != nil {
+		key, err := allowedIdentifier(relation.PrimaryKey, relation.ReadColumns)
+		if err != nil {
+			return Statement{}, err
+		}
+		if !seen[relation.PrimaryKey] {
+			columns = append(columns, key)
+			seen[relation.PrimaryKey] = true
+		}
+		for column := range seen {
+			footprint[column] = true
+		}
+	}
 	if len(columns) == 0 {
 		columns = append(columns, "1")
 	}
 	statement := Statement{}
-	conditions, err := compileFilters(&statement, relation, query.Filters)
+	var conditions []string
+	if footprint == nil {
+		conditions, err = compileFilters(&statement, relation, query.Filters)
+	} else {
+		conditions, err = compileFiltersWithFootprint(&statement, relation, query.Filters, footprint)
+	}
 	if err != nil {
 		return Statement{}, err
 	}
