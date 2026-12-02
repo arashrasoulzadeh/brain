@@ -126,9 +126,6 @@ func buildSelect(namespace Namespace, relation Relation, query Select, footprint
 				seen[term.Column] = true
 			}
 		}
-		if len(columns) > 128 {
-			return Statement{}, ErrQuery
-		}
 		var cursorCondition string
 		orderSQL, cursorCondition, err = compileOrder(&statement, relation, order, query.SortAfter)
 		if err != nil {
@@ -152,6 +149,10 @@ func buildSelect(namespace Namespace, relation Relation, query Select, footprint
 			}
 			conditions = append(conditions, key+" "+comparison+" "+statement.bind(query.After))
 		}
+	}
+	// Bound the final projection, including implicit cursor columns.
+	if len(columns) > 128 {
+		return Statement{}, ErrQuery
 	}
 	statement.SQL = "SELECT " + strings.Join(columns, ", ") + " FROM " + table
 	if len(conditions) != 0 {
