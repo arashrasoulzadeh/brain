@@ -24,7 +24,7 @@ test("CI backend relay bounds requests, correlates responses and drains pending 
     'import { createInterface } from "node:readline";',
     'for await (const line of createInterface({input:process.stdin})) {',
     '  const value = JSON.parse(line);',
-    '  if (value.path === "/hold") { process.stdout.write("holding\\n"); continue; }',
+    '  if (value.path === "/hold") { process.stderr.write("holding\\n"); continue; }',
     '  process.stdout.write("not-json\\n");',
     '  process.stdout.write(JSON.stringify({id:-1})+"\\n");',
     '  process.stdout.write(JSON.stringify({id:value.id,status:201,headers:{"content-type":"application/json"},body:Buffer.from(JSON.stringify({path:value.path,method:value.method,size:Buffer.from(value.body,"base64").length})).toString("base64")})+"\\n");',
@@ -77,7 +77,8 @@ test("CI backend relay bounds requests, correlates responses and drains pending 
     assert.equal(binary.status, 201);
     assert.equal((await binary.json()).size, data.length);
     const pending = fetch(origin + "/hold", { signal: AbortSignal.timeout(5000) });
-    await delay(150);
+    for (let i = 0; i < 100 && !stderr.includes("holding"); i++) await delay(25);
+    assert.match(stderr, /holding/, "backend did not receive pending request");
     relay.kill("SIGTERM");
     const stopped = await pending;
     assert.equal(stopped.status, 502);
