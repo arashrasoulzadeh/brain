@@ -1,46 +1,95 @@
 # Brain TODO
 
-The single active TODO list for backend, admin, clients and release. Contains only unfinished acceptance criteria; completed work and verification evidence are retained in Git history. [Product plan](plan.md) · [Engineering rules](AGENTS.md) · [Historical phase guides](phases.md).
+Single active checklist for backend, admin, clients and release. Only unfinished acceptance criteria belong here; completed work and verification evidence stay in Git history and CI. [Product plan](plan.md) · [Engineering rules](AGENTS.md) · [Historical phase guides](phases.md) · [Quality gates](docs/quality.md).
 
-Backend implementation and verification take priority. Admin/client release work follows the backend gates unless explicitly reprioritized; cross-surface tests needed for backend verification are part of backend work. Reuse existing code and contracts, not parallel implementations. Remove a TODO only after its remaining acceptance criteria are verified and the change is committed and pushed directly to `main`. Do not create pull requests unless the owner explicitly requests one. Historical guides are reference material, not separate task queues.
+Work through the backend items in order unless the owner explicitly reprioritizes. Admin and client work required for backend acceptance may proceed alongside it; other admin/client release work follows the backend gates. Reuse existing implementations, manifests, contracts and storage/worker primitives. Keep each change focused, verify the affected behavior and commit directly to `main`; no pull requests unless requested. Remove a checkbox only after its remaining acceptance criteria are verified and pushed. Never weaken a quality or security gate to close a task.
 
 ## Backend
 
-### Verification and hardening (implemented features)
+### Verification and hardening
 
-- [ ] Fix the documentation browser smoke failure (homepage heading/navigation/theme) and the Go, TypeScript, Flutter and Kotlin coverage failures. Go statement coverage was 76.6% (3,495 uncovered statements) at `9529c6e`; do not lower the existing thresholds. Fix the observation queue permanent-failure rollback regression reported by the merged PostgreSQL claims change. Expand race/security regression coverage where still missing, and require all CI gates to pass on the final release revision.
-- [ ] Make changes under `tests/plugin/database_*` trigger database CI on main and run the real PostgreSQL watch handoff together with the native published-function runtime on the combined revision. Verify remaining transport/multi-host revocation and receipt-reclaim cases; ensure the integration tests execute rather than skip. Reuse the already-passing native CRUD, query, migration and broker suites as regression gates.
-- [ ] Close distributed integration gaps: concurrent multi-host caller/grant/lease fencing, replay, ownership transfer, queue ordering, backpressure, retries, crash recovery and atomic effect/outbox commits. Verify packaged Rooms-to-Analytics/Subscriptions delivery, real transport and credential-bound external workers. Cover project isolation, event schema validation, bounded fanout and recursion prevention at these remaining boundaries.
-- [ ] Finish PostgreSQL-backed declared-model persistence/version migration, remaining legacy route migration and authorized effectful dependency calls where required. Verify unresolved sandboxed UI/workflow extensions and deployment-plugin privilege separation in the packaged runtime; reuse existing model, helper, lifecycle, optional-dependency and manifest mechanisms.
+Latest complete comparable coverage report: [run 46850632779](https://github.com/arashrasoulzadeh/brain/actions/runs/46850632779), revision `9088034`. Go: 14,190 / 16,369 statements (2,179 missing). TypeScript: 85.33% lines/statements, 91.04% branches, 89.52% functions. These are historical measurements, not the current release's verified totals. The later [coverage run 46851884149](https://github.com/arashrasoulzadeh/brain/actions/runs/46851884149) did not produce TypeScript coverage because its packaged-backend build failed at npm ci. Refresh the baseline from the next successful measurement.
 
-### Remaining implementation
+- [ ] Fix or verify the reported PostgreSQL observation queue permanent-failure rollback regression with a focused real-database test; preserve permanent failure, retry and transactional rollback semantics.
+- [ ] Finish Go statement coverage to 100% using merged unit, CLI, production and real PostgreSQL profiles; close function transaction authorization, persisted permission/revision checks, failure paths and remaining host/command gaps using the actual uncovered blocks.
+- [ ] Finish TypeScript plugin coverage: authentication service (96.94% branches) and matchmaking queue (98.96% branches) at the cited baseline; cover actual remaining branches or simplify provably redundant conditions without weakening validation.
+- [ ] Finish tooling coverage: backend relay, TypeScript worker, browser verification scripts, live admin integration and runtime API integration; keep real subprocess/transport assertions and verify all measured metrics per file.
+- [ ] Finish admin TypeScript coverage: route wrappers/layout/template, file proxy and transfer controls, dialogs and settings, inventories/results, model panels, navigation, workspace views and remaining executable modules. Use the latest report to target uncovered paths; verify already-landed component tests rather than duplicating them.
+- [ ] Close remaining race and security regression gaps and rerun all required lint, typecheck, unit, integration, coverage, browser, documentation and platform gates on one final release revision; retain 100% Go, TypeScript, Flutter and Kotlin thresholds and source inventory checks.
+- [ ] Verify the combined real PostgreSQL watch handoff and packaged native published-function runtime on the same revision, with explicit PASS evidence (not skipped tests). Retain the existing database CI triggers and native CRUD/query/migration/broker regression suites.
+- [ ] Verify remaining real transport/multi-host database revocation, receipt reclaim and scoped replay cases.
 
-- [ ] Complete the authenticated player-to-player game flow using the existing Auth, Matchmaking, Rooms, Arena, Games and PvP plugins: restore or create a guest account on first launch, bind ticket ownership and room membership to verified project users, verify the implemented scoped player queue/status/cancel operations in packaged runtime with real sessions, verify the implemented single-active-ticket quota and expiry in packaged runtime, complete project-wide capacity and retention limits, verify client-driven durable FIFO pairing including transactional peer session/grant revalidation; verify idempotent matched-room provisioning and its transactional peer session/grant checks, configuration/lifecycle fencing and atomic membership creation (reuse the durable ticket compare-and-swap and terminal transition fencing; verify the new concurrency regression), verify idempotent matched-room Arena startup and room membership fences, verify authorized matched-player snapshot projections, input sequence recovery and terminal result reads; verify the implemented durable Tic-Tac-Toe start/move/snapshot operations, verify atomic game completion with Arena results (including draws), verify implemented durable completion observations, Analytics capture, bounded move history and authorized realtime snapshot delivery in the packaged runtime; verify the new browser reconnect client with real sessions, complete native client reconnect/session recovery. Verify with two independent real clients from sign-in through automatic matchmaking to a completed arena and Tic-Tac-Toe game; cover cancellation, duplicate requests, competing assignments, disconnects, hidden state and permission revocation. Keep operator-only mutation routes separate and reuse existing ticket, membership, game and socket primitives.
-- [ ] Integrate the merged host-only database server credential storage ([commit 49e3e67](https://github.com/arashrasoulzadeh/brain/commit/49e3e6787096396265c3fc3a1815df659ac96045)) into the existing permission broker and runtime; complete atomic effect fencing, audit, delivery/replay and cross-host commit coordination. Test all principal types at admission, execution, commit, subscription delivery and receipt replay; include direct-writer and pool identity leakage.
-- [ ] Complete authorized relationship traversal and relationship-aware owner writes, composite constraints, restricted cascades and cross-table authorization; prevent hidden-row inference before relaxing current owner restrictions.
-- [ ] Complete database WebSocket watches using the existing transport and durable watch handoff: subscribe/fetch ordering, reconnect/resnapshot, renewal, cancellation, bounded queues, public/user/owner authorization, session/account/policy revocation and missed-event recovery. Preserve current polling compatibility.
-- [ ] Complete durable filtered scheduled and record-change function triggers, production observation dispatcher integration, cross-store watch atomicity, distributed effects, retention/reclaim, legacy migration, retry/dead-letter fencing, recursion and resource budgets, lease-bound effects, and multi-host permission coordination through existing Cortex/Synapse/Neuron and the merged PostgreSQL observation claim/recovery primitives. Verify direct/scheduled/change invocations and workflow approvals/replays, including async writes and scoped subscription delivery; reuse the existing published-function host calls.
-- [ ] Complete restricted destructive/advanced schema migrations and type changes with dependency validation, recent operator authentication, backup prerequisites, exposure suspension, rollback, reviewed republishing and audit.
-- [ ] Verify production identity-provider configuration and rejection of test-only email/SMS delivery; exercise real private object storage, quota/reconciliation, authoritative room/match recovery and Eye delivery. Fix only demonstrated gaps in existing plugins. Native client callbacks are tracked under Clients.
+### Database permission broker and distributed runtime
 
-### Production readiness
+- [ ] Integrate the existing host-only database server credential storage (49e3e67) into the permission broker and runtime without exposing credentials to plugins, clients or pooled identities.
+- [ ] Complete atomic effect fencing, audit, delivery/replay and cross-host commit coordination; verify all principal types at admission, execution, commit, subscription delivery and receipt replay, including direct-writer and pool identity leakage.
+- [ ] Complete concurrent multi-host caller/grant/lease fencing, ownership transfer, queue ordering, backpressure, retries, crash recovery and atomic effect/outbox commits.
+- [ ] Verify packaged Rooms-to-Analytics/Subscriptions delivery, real transport and credential-bound external workers; enforce project isolation, event schema validation, bounded fanout and recursion prevention.
+- [ ] Finish PostgreSQL-backed declared-model persistence and version migration, remaining legacy route migration and authorized effectful dependency calls using existing model/helper/lifecycle/optional-dependency/manifest mechanisms.
+- [ ] Verify sandboxed UI/workflow extensions and deployment-plugin privilege separation in the packaged runtime; preserve trusted confirmations and separate deployment credentials.
 
-- [ ] Rehearse legacy SQLite-to-PostgreSQL cutover with frozen writers, malformed/duplicate/large inputs, interruption/resume, repeat imports, source/target checksums, rollback and verified backups. Use the existing resumable importer; retain originals until recovery is proven.
-- [ ] Run the existing `database-scale` benchmark at 1K/100K/1M rows with reproducible hardware/configuration. Publish throughput, p50/p95/p99, CPU, RSS, pool waits, plans, concurrency, version conflicts, outbox lag, subscription/function/SDK latency and artifacts; do not treat test durations as capacity measurements.
-- [ ] Rehearse production-like provisioning, TLS, separate credentials, health, shutdown, monitoring, migration and compatibility, digest-pinned multi-architecture GHCR release/Compose deployment and rollback. Verify release gating and coordinated PostgreSQL/object-version off-host backup/restore, alerting and recovery targets; record measured recovery time.
-- [ ] Measure mixed app/game workload on the reference 4-vCPU/8-GB profile, including eight-player rooms, latency/loss, tick and input-to-snapshot delays, compiler/runtime queues, CPU, RAM and traffic; publish a conservative capacity limit.
-- [ ] Complete production security, integration and recovery acceptance on one release revision before enabling published database reads/writes, function writes, observation delivery, published subscriptions or native outbox delivery. Keep all existing default-denied gates in place until then. Retire legacy Tables only after verified migration, backup, rollback and release gates.
+### Database relationships and schema
+
+- [ ] Complete authorized relationship traversal and relationship-aware owner writes, with cross-table authorization and protection against hidden-row inference before relaxing owner restrictions.
+- [ ] Complete composite constraints and restricted cascades with dependency, authorization and atomicity tests.
+- [ ] Complete restricted destructive and advanced schema migrations/type changes with dependency validation, recent operator authentication, backup prerequisites, exposure suspension, rollback, reviewed republishing and audit.
+
+### Realtime database watches
+
+- [ ] Complete database WebSocket watches using the existing transport and durable watch handoff; ensure subscribe/fetch ordering, reconnect/resnapshot, renewal, cancellation, bounded queues and missed-event recovery while preserving polling compatibility.
+- [ ] Verify public/user/owner authorization, session/account/policy revocation and concurrent transport/commit races in real connections and across hosts.
+
+### Durable functions and workflows
+
+- [ ] Complete durable filtered scheduled and record-change function triggers, production observation dispatcher integration and legacy migration through existing Cortex/Synapse/Neuron and PostgreSQL claim/recovery primitives.
+- [ ] Complete cross-store watch atomicity, distributed effects, retention/reclaim, retry/dead-letter fencing, recursion/resource budgets, lease-bound effects and multi-host permission coordination.
+- [ ] Verify direct/scheduled/change invocations and workflow approvals/replays, including asynchronous writes and scoped subscription delivery; reuse published-function host calls.
+
+### Authenticated multiplayer
+
+Reuse Auth, Matchmaking, Rooms, Arena, Games and PvP plugins and existing ticket, membership, game and socket primitives; keep operator-only mutations separate.
+
+- [ ] Verify guest restoration/creation on first launch, ticket ownership and room membership bound to verified project users, scoped player queue/status/cancel, single-active-ticket quota and expiry in packaged runtime with real sessions.
+- [ ] Complete project-wide capacity and retention limits; verify durable FIFO pairing, transactional peer session/grant revalidation, competing assignments and duplicate requests.
+- [ ] Verify idempotent matched-room provisioning, transactional peer session/grant checks, configuration/lifecycle fencing, atomic membership creation, durable ticket compare-and-swap and terminal transition fencing (including the concurrency regression).
+- [ ] Verify idempotent matched-room Arena startup, membership fences, authorized matched-player snapshot projections, input sequence recovery and terminal result reads.
+- [ ] Verify durable Tic-Tac-Toe start/move/snapshot, atomic game completion with Arena results (including draws), durable completion observations, Analytics capture, bounded move history and authorized realtime snapshot delivery in packaged runtime.
+- [ ] Verify browser reconnect with real sessions and complete native client reconnect/session recovery.
+- [ ] Exercise two independent real clients from sign-in through automatic matchmaking to a completed arena and Tic-Tac-Toe game; cover cancellation, duplicate requests, competing assignments, disconnects, hidden state and permission revocation.
+
+### Production identity, storage and delivery
+
+- [ ] Verify production identity-provider configuration and rejection of test-only email/SMS delivery; fix demonstrated gaps in existing auth plugins.
+- [ ] Exercise real private object storage, quota/reconciliation, authoritative room/match recovery and Eye delivery; fix demonstrated gaps using existing plugins.
 
 ## Admin
 
-- [ ] Finish the missing PostgreSQL management UI for credentials, advanced migrations, triggers, subscriptions, imports and health; extend existing record/schema/policy screens only where needed. Verify the complete workspace against real PostgreSQL with audited confirmations and the shared design system.
-- [ ] Extend manifest-driven inventory coverage to alternative storage adapters and remaining plugins.
-- [ ] Verify the remaining admin paths end to end in a packaged deployment, including cross-project isolation, permission revocation, lifecycle and custom view boundaries; complete browser screenshots and deployed visual verification.
+### Missing management features
+
+- [ ] Finish PostgreSQL credential management UI with host-only secrets, scoped authorization, recent authentication and audited rotation/confirmation.
+- [ ] Finish advanced migration and relationship/constraint management UI, including preview, exposure suspension, rollback and reviewed republishing; extend existing record/schema/policy screens only where needed.
+- [ ] Finish scheduled/record-change trigger management and run status/approval controls using existing function/workflow contracts.
+- [ ] Finish subscription management for authorized database watches, revocation and health.
+- [ ] Finish database imports and health interfaces using existing backend operations.
+- [ ] Extend manifest-driven inventory to alternative storage adapters and remaining plugins.
+- [ ] Verify the complete PostgreSQL admin workspace against real PostgreSQL with audited confirmations and the shared design system.
+- [ ] Verify remaining admin paths end to end in a packaged deployment, including cross-project isolation, permission revocation, lifecycle and custom view boundaries; complete screenshots and deployed visual verification.
 
 ## Clients
 
-- [ ] Complete cross-platform SDK and app-flow verification: run shared versioned HTTP/socket fixtures on browser JS/TS, Flutter native/web and Android targets; verify lossless wire types, generated contracts, query/transaction/realtime parity, browser cookies/CSRF, invalidation during fetch and safe retries. Exercise a complete arena/Tic-tac-toe match, permission revocation, hidden-state views and connection/deployment recovery. Retain all client coverage gates.
-- [ ] Verify Flutter native system-browser callback, Flutter Web cookies and real platform secure token storage (memory adapter tests alone are insufficient).
-- [ ] Complete Android production transport integration and verify the App Link callback, background reconnect and expired access-token recovery using the existing coroutine-based Kotlin client.
-- [x] Implement Android Keystore-backed refresh credential storage and test it on a supported emulator/device. Verified four real AndroidKeyStore API 35 emulator instrumentation cases in CI on `3e97355` (run `46675200803`); physical-device verification remains separate.
-- [ ] Complete and validate Zarvan transport-neutral protocol fixtures with a Dart consumer; document compatibility/error behavior and publish the Kotlin/Android and Zarvan quickstarts. Update existing browser and Flutter quickstarts for the verified flows.
+- [ ] Run shared versioned HTTP/socket fixtures on browser JS/TS, Flutter native/web and Android targets; verify lossless wire types, generated contracts, query/transaction/realtime parity, browser cookies/CSRF, invalidation during fetch and safe retries.
+- [ ] Verify complete arena/Tic-Tac-Toe flows, hidden-state views, permission revocation and connection/deployment recovery across supported clients.
+- [ ] Verify Flutter native system-browser callback, Flutter Web cookies and real platform secure credential storage; require iOS Keychain simulator/device evidence rather than memory-adapter tests alone.
+- [ ] Complete Android production transport integration and verify App Link callback, background reconnect and expired access-token recovery using the coroutine-based Kotlin client.
+- [ ] Verify Android refresh-credential storage on a physical device; do not repeat already-passing API 35 emulator instrumentation as an unfinished implementation task.
+- [ ] Complete Zarvan transport-neutral protocol fixtures with a Dart consumer; document compatibility/error behavior and publish Kotlin/Android and Zarvan quickstarts. Update browser and Flutter quickstarts for the verified flows.
+
+## Production readiness and release
+
+- [ ] Rehearse legacy SQLite-to-PostgreSQL cutover using the existing resumable importer: frozen writers, malformed/duplicate/large inputs, interruption/resume, repeat imports, source/target checksums, rollback and verified backups. Retain originals until recovery is proven.
+- [ ] Run the existing database-scale benchmark at 1K/100K/1M rows with reproducible hardware/configuration; publish throughput, p50/p95/p99, CPU, RSS, pool waits, plans, concurrency, version conflicts, outbox lag and subscription/function/SDK latency and artifacts. Do not treat test durations as capacity measurements.
+- [ ] Measure mixed app/game workload on the reference 4-vCPU/8-GB profile, including eight-player rooms, latency/loss, tick and input-to-snapshot delays, compiler/runtime queues, CPU, RAM and traffic; publish a conservative capacity limit.
+- [ ] Rehearse production-like provisioning, TLS, separate credentials, health, graceful shutdown, monitoring, migration and compatibility, digest-pinned multi-architecture GHCR release/Compose deployment and rollback.
+- [ ] Verify release gating, coordinated PostgreSQL/object-version off-host backup/restore, alerting and recovery targets; record measured recovery time.
+- [ ] Complete production security, integration and recovery acceptance on one release revision before enabling published database reads/writes, function writes, observation delivery, published subscriptions or native outbox delivery. Keep all existing default-denied gates in place until then.
+- [ ] Retire legacy Tables only after verified migration, backup, rollback and release gates.
