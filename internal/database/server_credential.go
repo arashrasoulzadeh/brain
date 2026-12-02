@@ -171,7 +171,15 @@ func (s *Store) withServerCredentials(ctx context.Context, readOnly bool, guard 
 	if !ok || caller.ActorID != ServerCredentialPrincipal || guard == nil {
 		return ErrScopeRequired
 	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if err := guard(); err != nil {
+		return err
+	}
+	// Authorization can take time or cancel the caller itself. Do not
+	// acquire a database connection once that authority has ended.
+	if err := ctx.Err(); err != nil {
 		return err
 	}
 	return s.WithinProject(ctx, readOnly, func(ctx context.Context, tx *sql.Tx, ns Namespace) error {
