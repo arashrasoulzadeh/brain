@@ -131,6 +131,17 @@ func TestFunctionTransactionRequiresExplicitSourceAndChildGrants(t *testing.T) {
 	}); !errors.Is(err, plugin.ErrGrantDenied) || calls.Load() != 0 {
 		t.Fatalf("function missing child permission dispatched: %v", err)
 	}
+	// The first child being authorized must not authorize a different table.
+	multi := json.RawMessage(`{"idempotency_key":"multi","operations":[{"operation":"records.insert","payload":{"table":"items","fields":{"name":"first"}}},{"operation":"records.insert","payload":{"table":"other_items","fields":{"name":"second"}}}]}`)
+	if err := early(multi, allow); !errors.Is(err, plugin.ErrGrantDenied) || calls.Load() != 0 {
+		t.Fatalf("transaction with ungranted second table dispatched: %v", err)
+	}
+	if err := r.GrantResource("alpha", db.ID, db.Version, insert.Capability, "other_items"); err != nil {
+		t.Fatal(err)
+	}
+	if err := early(multi, allow); err == nil || calls.Load() != 0 {
+		t.Fatalf("transaction with missing second-table actor policy dispatched: %v", err)
+	}
 	// Failed or forged worker approvals must never reach relational storage.
 	for _, tc := range []struct {
 		name      string
@@ -144,6 +155,7 @@ func TestFunctionTransactionRequiresExplicitSourceAndChildGrants(t *testing.T) {
 		{"not approved", plugin.WorkerResponse{Protocol: r.HostAPI, Success: true, Payload: json.RawMessage(`{"approved":false,"operation":"database.records.transaction","table":""}`)}, plugin.ErrInvalidWorkerRequest},
 		{"wrong operation", plugin.WorkerResponse{Protocol: r.HostAPI, Success: true, Payload: json.RawMessage(`{"approved":true,"operation":"database.records.insert","table":""}`)}, plugin.ErrInvalidWorkerRequest},
 		{"wrong table", plugin.WorkerResponse{Protocol: r.HostAPI, Success: true, Payload: json.RawMessage(`{"approved":true,"operation":"database.records.transaction","table":"items"}`)}, plugin.ErrInvalidWorkerRequest},
+		{"unexpected observation", plugin.WorkerResponse{Protocol: r.HostAPI, Success: true, Payload: json.RawMessage(`{"approved":true,"operation":"database.records.transaction","table":""}`), Observations: []plugin.ObservationIntent{{Event: "unexpected", Payload: json.RawMessage(`{}`)}}}, plugin.ErrInvalidWorkerRequest},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			before := calls.Load()
@@ -159,5 +171,14 @@ func TestFunctionTransactionRequiresExplicitSourceAndChildGrants(t *testing.T) {
 	revoke = true
 	if err := invoke("operator:root", allow); !errors.Is(err, plugin.ErrGrantDenied) || calls.Load() != 1 {
 		t.Fatalf("revoked function permission was not rechecked: %v", err)
+	}
+	revoked = false
+	if err := invoke("operator:root", func(capability string) error {
+		if revoked && capability == insert.Capability {
+			return plugin.ErrGrantDenied
+		}
+		return nil
+	}); !errors.Is(err, plugin.ErrGrantDenied) || calls.Load() != 2 {
+		t.Fatalf("revoked child permission was not rechecked after worker approval: %v", err)
 	}
 }
