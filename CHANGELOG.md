@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `e8034608` — 2026-12-02 13:14:45 +0330 — test(admin): exercise dialog cancellation, settings confirmation and file controls
+  Files: tests/admin-ui/dialog-file-config.test.mjs
+- `02ad6f56` — 2026-12-02 09:31:45 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `a0f61464` — 2026-12-02 13:01:33 +0330 — test(admin): verify project navigation state isolation and file proxy boundaries
   Files: tests/admin-ui/dom-harness.mjs,tests/admin-ui/file-proxy.test.mjs tests/admin-ui/project-boundaries.test.mjs
 - `e8ec4be7` — 2026-12-02 09:24:24 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `71ed6ad1` — 2026-12-01 19:54:41 +0330 — test(android): verify canonical origins and reject malformed watch admission tickets
   Files: tests/android/NativeHttpBoundaryTest.kt
-- `0c759e10` — 2026-12-01 16:23:39 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `c6c22a32` — 2026-12-01 19:52:56 +0330 — test(clients): verify arena roster limits and explicit recovery sequence validation
-  Files: clients/android/src/main/kotlin/com/brain/client/MatchedArena.kt,tests/native/arena-responses.json
