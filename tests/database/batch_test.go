@@ -65,37 +65,37 @@ func TestTransactionCombinedReadAndWriteBudgets(t *testing.T) {
 		{
 			name:       "exact write and read budgets",
 			operations: []database.TransactionInput{bulk, list, list},
-			wantAuth:    []database.Authorization{{Kind: "records.bulk_insert", Table: "items"}, {Kind: "records.list", Table: "items"}},
+			wantAuth:   []database.Authorization{{Kind: "records.bulk_insert", Table: "items"}, {Kind: "records.list", Table: "items"}},
 		},
 		{
 			name:       "write budget exceeded across children",
 			operations: []database.TransactionInput{bulk, insert},
-			wantError:   true,
+			wantError:  true,
 		},
 		{
 			name:       "read budget exceeded across children",
 			operations: []database.TransactionInput{insert, list, list, get},
-			wantError:   true,
+			wantError:  true,
 		},
 		{
 			name:       "null child payload",
 			operations: []database.TransactionInput{insert, {Operation: "records.insert", Payload: json.RawMessage(`null`)}},
-			wantError:   true,
+			wantError:  true,
 		},
 		{
 			name:       "non-object child payload",
 			operations: []database.TransactionInput{insert, {Operation: "records.list", Payload: json.RawMessage(`[]`)}},
-			wantError:   true,
+			wantError:  true,
 		},
 		{
 			name:       "invalid decoded child",
 			operations: []database.TransactionInput{insert, {Operation: "records.get", Payload: json.RawMessage(`{"table":"items","id":"invalid"}`)}},
-			wantError:   true,
+			wantError:  true,
 		},
 		{
 			name:       "snake case child project override",
 			operations: []database.TransactionInput{insert, {Operation: "records.list", Payload: json.RawMessage(`{"table":"items","project_id":"another"}`)}},
-			wantError:   true,
+			wantError:  true,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -673,4 +673,3 @@ func testDatabasePublishedFunction(t *testing.T, native bool) {
 	assertPartialRows(2)
 	assertReceiptCount("operator-partial", 1)
 }
-
