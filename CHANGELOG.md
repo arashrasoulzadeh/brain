@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `536c19fa` — 2026-12-02 16:46:18 +0330 — fix(execution): enforce one bounded host-call payload contract across transports
+  Files: internal/admin/published_function_database.go,internal/execution/host_call.go internal/plugin/typescript_worker.go,internal/synapse/grpc_host_client.go internal/synapse/grpc_server.go,tests/execution/host_call_response_test.go
+- `a7e44e6a` — 2026-12-02 16:43:36 +0330 — fix(functions): reject ambiguous persisted draft grants across invocation paths
+  Files: internal/admin/function_database_intent.go,internal/admin/function_draft_lookup.go internal/admin/function_plugin_bridge.go,internal/admin/function_publication.go tests/plugin/function_read_bridge_test.go
+- `a2adade2` — 2026-12-02 13:12:13 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `5e5aeb68` — 2026-12-02 16:40:00 +0330 — fix(execution): enforce project binding in function host call guard
   Files: internal/execution/host_call.go,tests/execution/function_host_scope_test.go
 - `d1220fb7` — 2026-12-02 16:37:52 +0330 — fix(execution): fence host call responses after cancellation
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `3d14e997` — 2026-12-02 13:30:54 +0330 — test(database): reject missing actor policies and forged transaction approvals
   Files: tests/plugin/database_function_transaction_test.go
-- `4c8f0a22` — 2026-12-02 13:29:32 +0330 — test(database): reject canceled, malformed and parent-denied function transactions
-  Files: tests/plugin/database_function_transaction_test.go
-- `c57dba1c` — 2026-12-02 13:26:18 +0330 — test(database): enforce function transaction size limit after retry-key binding
-  Files: tests/database/function_transaction_test.go
-- `7fcf200d` — 2026-12-02 09:55:53 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
