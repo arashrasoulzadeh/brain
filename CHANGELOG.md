@@ -3,6 +3,16 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `b38f68e4` — 2026-12-02 11:41:12 +0330 — test(plugins): cover invitation recovery and IPv6 transport checks
+  Files: plugins/files/routes.ts,tests/coverage/invite-https-boundaries.test.ts
+- `76bccaf9` — 2026-12-02 11:39:34 +0330 — test(plugins): cover durable auth and dashboard page validation
+  Files: tests/auth/durable-dispatch.test.ts,tests/coverage/dashboard-page-edges.test.ts
+- `1c1bdd98` — 2026-12-02 11:38:48 +0330 — test(plugins): apply pending matchmaking, subscriptions and table boundary coverage
+  Files: tests/coverage/matchmaking-subscription-edges.test.ts,tests/coverage/subscription-table-route-edges.test.ts
+- `7e1e5805` — 2026-12-02 11:38:27 +0330 — fix(tests): correct strict TypeScript conversion in stale version fixture
+  Files: tests/coverage/function-validation-edges.test.ts
+- `58235a78` — 2026-12-01 22:51:23 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `0f455c1d` — 2026-12-02 02:20:51 +0330 — test(plugins): cover database intent and function validation boundaries
   Files: tests/coverage/function-validation-edges.test.ts,tests/database/plugin.test.ts
 - `5228d38d` — 2026-12-01 22:46:01 +0000 — docs: update changelog [skip ci]
@@ -93,13 +103,3 @@ Automatically generated from commits on main.
   Files: .github/workflows/coverage.yml
 - `b1928276` — 2026-12-01 16:04:16 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
-- `041aaf0f` — 2026-12-01 19:33:18 +0330 — test(android): verify complete game and arena projections and integral bounds
-  Files: tests/android/ArenaResponseContractTest.kt,tests/android/GameSnapshotContractTest.kt
-- `c1e2b7e8` — 2026-12-01 16:02:34 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `c6f9ff6f` — 2026-12-01 19:32:19 +0330 — fix(ci): stage Flutter browser test within package root
-  Files: .github/workflows/coverage.yml
-- `101953c3` — 2026-12-01 15:57:22 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `773989c5` — 2026-12-01 19:26:19 +0330 — test(flutter): enforce native credential storage policy in VM and browser
-  Files: .github/workflows/coverage.yml,clients/flutter/lib/platform_secure_token_storage.dart clients/flutter/lib/src/native_storage_policy.dart,tests/flutter-web/native_storage_policy_test.dart tests/flutter/native_storage_policy_test.dart
