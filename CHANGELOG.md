@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `02db1df4` — 2026-12-02 13:57:36 +0330 — fix(database): align observation lease key validation and test rollback fences
+  Files: internal/database/observation_claims.go,internal/database/observation_handoff.go tests/database/observation_claims_postgres_test.go,tests/database/observation_lease_test.go
+- `430df261` — 2026-12-02 13:55:57 +0330 — fix(database): preserve deterministic observation claim batch order
+  Files: internal/database/observation_claims.go,tests/database/observation_claims_postgres_test.go
+- `55131223` — 2026-12-02 10:24:45 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `8b66ed6f` — 2026-12-02 13:48:47 +0330 — fix(database): reject duplicate JSON members before command canonicalization
   Files: docs/plugin-guides/database.md,internal/database/command.go internal/database/command_json.go,tests/database/command_test.go
 - `a413248e` — 2026-12-02 13:42:46 +0330 — test(database): verify transaction response budget rollback and missing table fences
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: tests/plugin/database_published_function_postgres_test.go
 - `fe8e84f2` — 2026-12-01 21:56:59 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
-- `b898db47` — 2026-12-02 01:26:46 +0330 — test(sdk): exercise guest credential rejection and renewal boundaries
-  Files: tests/client/guest-auth-client.test.ts
-- `56e670d3` — 2026-12-01 21:52:18 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `07cb3ac9` — 2026-12-02 01:22:05 +0330 — test(sdk): close remaining game watch transport and cancellation coverage
-  Files: clients/javascript/src/game.ts,tests/client/game-client.test.ts
