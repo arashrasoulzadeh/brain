@@ -137,3 +137,34 @@ func TestCommandRejectsAmbiguousJSONKeys(t *testing.T) {
 		t.Fatalf("ambiguous staged retry key admitted: %s %v", bound, err)
 	}
 }
+
+func TestCommandRejectsInvalidUTF8BeforeCanonicalization(t *testing.T) {
+	// encoding/json substitutes U+FFFD for malformed bytes. Reject them
+	// instead of silently changing a record value or its retry identity.
+	for _, tc := range []struct {
+		kind    string
+		payload string
+	}{
+		{"records.insert", `{"table":"users","fields":{"name":"` + "\xff" + `"},"idempotency_key":"retry"}`},
+		{"records.insert", `{"table":"users","fields":{"metadata":{"` + "\xc0\xaf" + `":1}},"idempotency_key":"retry"}`},
+		{"records.bulk_insert", `{"table":"users","rows":[{"fields":{"name":"` + "\xed\xa0\x80" + `"}}],"idempotency_key":"retry"}`},
+		{"records.transaction", `{"idempotency_key":"retry","operations":[{"operation":"records.insert","payload":{"table":"users","fields":{"name":"` + "\xf0\x9f" + `"}}}]}`},
+	} {
+		command, err := database.DecodeCommand(tc.kind, []byte(tc.payload))
+		if !errors.Is(err, database.ErrQuery) || command.Kind != "" {
+			t.Fatalf("malformed UTF-8 admitted: %s %v", tc.kind, err)
+		}
+		if tc.kind == "records.transaction" {
+			if bound, err := database.BindFunctionTransaction("writeNotes", []byte(tc.payload)); bound != nil || !errors.Is(err, database.ErrQuery) {
+				t.Fatalf("malformed staged transaction admitted: %s %v", bound, err)
+			}
+		}
+	}
+	for _, name := range []string{"سلام", "東京", "café", "�", "🎮"} {
+		payload := `{"table":"users","fields":{"name":"` + name + `"},"idempotency_key":"retry"}`
+		command, err := database.DecodeCommand("records.insert", []byte(payload))
+		if err != nil || command.Fields["name"] != name {
+			t.Fatalf("valid UTF-8 changed: %q %v", name, err)
+		}
+	}
+}

@@ -9,6 +9,7 @@ import (
 	"encoding/json"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 type Command struct {
@@ -52,7 +53,7 @@ var commandFields = map[string][]string{
 
 func DecodeCommand(kind string, payload []byte) (Command, error) {
 	allowed, ok := commandFields[kind]
-	if !ok || len(payload) > 256*1024 {
+	if !ok || len(payload) > 256*1024 || !utf8.Valid(payload) {
 		return Command{}, ErrQuery
 	}
 	var raw map[string]json.RawMessage
