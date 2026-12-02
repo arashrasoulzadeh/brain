@@ -3,6 +3,14 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `2efd6569` — 2026-12-02 13:33:25 +0330 — test(database): distinguish final SQL guard from invocation-context authorization
+  Files: tests/plugin/database_published_function_postgres_test.go
+- `6bd50c95` — 2026-12-02 13:32:38 +0330 — test(database): prove final authorization rollback and receipt retry in PostgreSQL
+  Files: tests/plugin/database_published_function_postgres_test.go
+- `6be04554` — 2026-12-02 13:32:18 +0330 — test(database): reject multi-table scope gaps and post-worker child revocation
+  Files: tests/plugin/database_function_transaction_test.go
+- `891e770a` — 2026-12-02 10:01:29 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `3d14e997` — 2026-12-02 13:30:54 +0330 — test(database): reject missing actor policies and forged transaction approvals
   Files: tests/plugin/database_function_transaction_test.go
 - `4c8f0a22` — 2026-12-02 13:29:32 +0330 — test(database): reject canceled, malformed and parent-denied function transactions
@@ -95,11 +103,3 @@ Automatically generated from commits on main.
   Files: tests/coverage/function-worker.test.ts,tests/plugin/database_function_transaction_test.go
 - `f94b807f` — 2026-12-01 22:13:08 +0330 — test(functions): cover worker deadline and persisted transaction authorization
   Files: internal/admin/function_database_intent_coverage_test.go,tests/coverage/function-worker.test.ts
-- `c138c5c8` — 2026-12-01 17:17:47 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `b0e8f7b3` — 2026-12-01 20:45:27 +0330 — test(go): use a write-bearing staged transaction fixture
-  Files: internal/admin/function_database_intent_coverage_test.go
-- `5f35e37d` — 2026-12-01 20:45:12 +0330 — test(go): verify staged function intent lifecycle and execution error redaction
-  Files: internal/admin/function_database_intent_coverage_test.go
-- `f56f25f7` — 2026-12-01 17:14:31 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
