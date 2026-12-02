@@ -87,6 +87,7 @@ func TestPostgresNativeRecords(t *testing.T) {
 	}
 	verifyServerCredentials(t, ctx, admin, store, alpha, beta)
 	verifyServerCredentialIsolation(t, ctx, admin, *runtimeURL, config, alpha)
+	verifyServerCredentialCrossHostReplay(t, ctx, *runtimeURL, config, store, alpha)
 	actor := "operator:integration"
 	run := func(id, principal, kind, payload string, guard func() error) (map[string]interface{}, error) {
 		command, err := database.DecodeCommand(kind, []byte(payload))
