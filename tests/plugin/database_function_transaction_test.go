@@ -66,8 +66,12 @@ func TestFunctionTransactionRequiresExplicitSourceAndChildGrants(t *testing.T) {
 	var calls atomic.Int32
 	revoke := false
 	revoked := false
+	var workerReply *plugin.WorkerResponse
 	installAccessTestPlugin(t, r, "alpha", db, &storageCommitWorker{handle: func(req plugin.WorkerRequest) plugin.WorkerResponse {
 		calls.Add(1)
+		if workerReply != nil {
+			return *workerReply
+		}
 		if revoke {
 			revoked = true
 		}
@@ -76,9 +80,7 @@ func TestFunctionTransactionRequiresExplicitSourceAndChildGrants(t *testing.T) {
 	source, _ := functions.Route("functions.invoke")
 	parent, _ := db.Route("database.records.transaction")
 	insert, _ := db.Route("database.records.insert")
-	createAccessRule(t, r, "alpha", "function-source", "operator:root", functions, source, "writeNotes", true)
 	createAccessRule(t, r, "alpha", "function-parent", "operator:root", db, parent, "", true)
-	createAccessRule(t, r, "alpha", "function-child", "operator:root", db, insert, "items", true)
 	payload := json.RawMessage(`{"idempotency_key":"retry","operations":[{"operation":"records.insert","payload":{"table":"items","fields":{"name":"a"}}}]}`)
 	allow := func(capability string) error {
 		if revoked {
@@ -96,6 +98,10 @@ func TestFunctionTransactionRequiresExplicitSourceAndChildGrants(t *testing.T) {
 	if err := r.Configure("alpha", db.ID, db.Version, map[string]interface{}{"functionWrites": true}); err != nil {
 		t.Fatal(err)
 	}
+	if err := invoke("operator:root", allow); err == nil || calls.Load() != 0 {
+		t.Fatalf("missing source actor policy dispatched: %v", err)
+	}
+	createAccessRule(t, r, "alpha", "function-source", "operator:root", functions, source, "writeNotes", true)
 	if err := invoke("public", allow); !errors.Is(err, plugin.ErrActorDenied) || calls.Load() != 0 {
 		t.Fatalf("public function write admitted: %v", err)
 	}
@@ -105,6 +111,10 @@ func TestFunctionTransactionRequiresExplicitSourceAndChildGrants(t *testing.T) {
 	if err := r.GrantResource("alpha", db.ID, db.Version, insert.Capability, "items"); err != nil {
 		t.Fatal(err)
 	}
+	if err := invoke("operator:root", allow); err == nil || calls.Load() != 0 {
+		t.Fatalf("missing child actor policy dispatched: %v", err)
+	}
+	createAccessRule(t, r, "alpha", "function-child", "operator:root", db, insert, "items", true)
 	if err := invoke("operator:root", func(capability string) error {
 		if capability == parent.Capability {
 			return plugin.ErrGrantDenied
@@ -121,6 +131,31 @@ func TestFunctionTransactionRequiresExplicitSourceAndChildGrants(t *testing.T) {
 	}); !errors.Is(err, plugin.ErrGrantDenied) || calls.Load() != 0 {
 		t.Fatalf("function missing child permission dispatched: %v", err)
 	}
+	// Failed or forged worker approvals must never reach relational storage.
+	for _, tc := range []struct {
+		name      string
+		reply     plugin.WorkerResponse
+		wantError error
+	}{
+		{"failed", plugin.WorkerResponse{Protocol: r.HostAPI}, plugin.ErrGrantDenied},
+		{"error code", plugin.WorkerResponse{Protocol: r.HostAPI, Success: true, ErrorCode: "denied"}, plugin.ErrGrantDenied},
+		{"wrong protocol", plugin.WorkerResponse{Protocol: r.HostAPI + 1, Success: true}, plugin.ErrInvalidWorkerRequest},
+		{"invalid JSON", plugin.WorkerResponse{Protocol: r.HostAPI, Success: true, Payload: json.RawMessage(`{`)}, plugin.ErrInvalidWorkerRequest},
+		{"not approved", plugin.WorkerResponse{Protocol: r.HostAPI, Success: true, Payload: json.RawMessage(`{"approved":false,"operation":"database.records.transaction","table":""}`)}, plugin.ErrInvalidWorkerRequest},
+		{"wrong operation", plugin.WorkerResponse{Protocol: r.HostAPI, Success: true, Payload: json.RawMessage(`{"approved":true,"operation":"database.records.insert","table":""}`)}, plugin.ErrInvalidWorkerRequest},
+		{"wrong table", plugin.WorkerResponse{Protocol: r.HostAPI, Success: true, Payload: json.RawMessage(`{"approved":true,"operation":"database.records.transaction","table":"items"}`)}, plugin.ErrInvalidWorkerRequest},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			before := calls.Load()
+			workerReply = &tc.reply
+			response, err := r.InvokeFunctionTransactionContext(context.Background(), "alpha", "operator:root", "writeNotes", payload, allow)
+			workerReply = nil
+			if !errors.Is(err, tc.wantError) || response.Success || len(response.Payload) != 0 || calls.Load() != before+1 {
+				t.Fatalf("unexpected worker rejection: response=%+v err=%v calls=%d", response, err, calls.Load()-before)
+			}
+		})
+	}
+	calls.Store(0)
 	revoke = true
 	if err := invoke("operator:root", allow); !errors.Is(err, plugin.ErrGrantDenied) || calls.Load() != 1 {
 		t.Fatalf("revoked function permission was not rechecked: %v", err)
