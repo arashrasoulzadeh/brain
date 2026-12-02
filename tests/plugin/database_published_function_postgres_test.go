@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"net/url"
 	"os"
 	"testing"
@@ -503,6 +504,47 @@ func testDatabasePublishedFunction(t *testing.T, native bool) {
 	var count int
 	if err := admin.QueryRowContext(ctx, "SELECT count(*) FROM "+schema+`."public_items" WHERE name=$1`, "operator fixture").Scan(&count); err != nil || count != 1 {
 		t.Fatalf("transaction retry committed %d rows: %v", count, err)
+	}
+
+	// The third parent authorization is inside WithinProject, after the
+	// transaction body has run. Reject there and verify that neither the
+	// row nor its idempotency receipt is committed.
+	guardBatch := json.RawMessage(`{"idempotency_key":"operator-final-guard","operations":[{"operation":"records.insert","payload":{"table":"public_items","fields":{"name":"operator final guard","owner":"operator:root"}}}]}`)
+	assertGuardRows := func(want int) {
+		t.Helper()
+		var rows int
+		if err := admin.QueryRowContext(ctx, "SELECT count(*) FROM "+schema+`."public_items" WHERE name=$1`, "operator final guard").Scan(&rows); err != nil || rows != want {
+			t.Fatalf("final guard committed %d rows, want %d: %v", rows, want, err)
+		}
+	}
+	for _, denied := range []string{transactionRoute.Capability, insertRoute.Capability} {
+		parentChecks := 0
+		guardDenied := false
+		guard := func(capability string) error {
+			if err := allow(capability); err != nil {
+				return err
+			}
+			if capability == transactionRoute.Capability {
+				parentChecks++
+			}
+			if parentChecks >= 3 && capability == denied {
+				guardDenied = true
+				return plugin.ErrGrantDenied
+			}
+			return nil
+		}
+		response, err := r.InvokeFunctionTransactionContext(ctx, projectID, "operator:root", "sample", guardBatch, guard)
+		if !errors.Is(err, plugin.ErrGrantDenied) || !guardDenied || response.Success || len(response.Payload) != 0 {
+			t.Fatalf("final guard did not reject %s: checks=%d denied=%t err=%v", denied, parentChecks, guardDenied, err)
+		}
+		assertGuardRows(0)
+	}
+	for i := 0; i < 2; i++ {
+		response, err := r.InvokeFunctionTransactionContext(ctx, projectID, "operator:root", "sample", guardBatch, allow)
+		if err != nil || !response.Success || !json.Valid(response.Payload) {
+			t.Fatalf("retry after final guard rollback %d: %v", i, err)
+		}
+		assertGuardRows(1)
 	}
 
 	// Exercise the saved function revision and permission guard through the
