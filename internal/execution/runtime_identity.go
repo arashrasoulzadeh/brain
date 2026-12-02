@@ -18,6 +18,18 @@ func RuntimeSourceDigest(root string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	// The distribution root may be an alias, but the fixed directories
+	// beneath it must not redirect runtime reads to another location.
+	// WalkDir already rejects symlinked descendants through add below.
+	for _, directory := range []string{"scripts", "plugins"} {
+		info, err := os.Lstat(filepath.Join(root, directory))
+		if err != nil {
+			return "", err
+		}
+		if !info.IsDir() {
+			return "", ErrInvalidBundle
+		}
+	}
 	var files []BundleFile
 	remaining := MaxBundleBytes
 	add := func(name string) error {
