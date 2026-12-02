@@ -33,6 +33,14 @@ func TestFunctionTransactionRequiresExplicitSourceAndChildGrants(t *testing.T) {
 	if err := early(earlyPayload, nil); !errors.Is(err, plugin.ErrActorDenied) {
 		t.Fatalf("missing authorization callback: %v", err)
 	}
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := r.InvokeFunctionTransactionContext(ctx, "alpha", "operator:root", "writeNotes", earlyPayload, earlyAllow); !errors.Is(err, plugin.ErrActorDenied) {
+		t.Fatalf("canceled context admitted: %v", err)
+	}
+	if _, err := r.InvokeFunctionTransactionContext(context.Background(), "alpha", "operator:", "writeNotes", earlyPayload, earlyAllow); !errors.Is(err, plugin.ErrActorDenied) {
+		t.Fatalf("empty operator identity admitted: %v", err)
+	}
 	if err := early(json.RawMessage(`{}`), earlyAllow); !errors.Is(err, plugin.ErrInvalidWorkerRequest) {
 		t.Fatalf("invalid transaction payload: %v", err)
 	}
@@ -96,6 +104,14 @@ func TestFunctionTransactionRequiresExplicitSourceAndChildGrants(t *testing.T) {
 	}
 	if err := r.GrantResource("alpha", db.ID, db.Version, insert.Capability, "items"); err != nil {
 		t.Fatal(err)
+	}
+	if err := invoke("operator:root", func(capability string) error {
+		if capability == parent.Capability {
+			return plugin.ErrGrantDenied
+		}
+		return nil
+	}); !errors.Is(err, plugin.ErrGrantDenied) || calls.Load() != 0 {
+		t.Fatalf("function missing parent permission dispatched: %v", err)
 	}
 	if err := invoke("operator:root", func(capability string) error {
 		if capability == insert.Capability {
