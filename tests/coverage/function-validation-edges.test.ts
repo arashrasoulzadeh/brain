@@ -81,7 +81,7 @@ test("publication stores reject invalid drafts, approvals, versions and shared h
     assert.throws(() => publishSharedHelperArtifact("alpha", id, source, "sha256:abcd", "go1.25", 4, publications.publish), /invalid shared helper artifact/);
   }
   for (const expected of [{ "bad/name": 1 }, { name: 0.5 }, { name: -1 }, { name: 2 }]) {
-    assert.throws(() => validateStaleInputVersions({ name: 1 }, expected as Record<string, number>), /stale input version/);
+    assert.throws(() => validateStaleInputVersions({ name: 1 }, expected as unknown as Record<string, number>), /stale input version/);
   }
   validateStaleInputVersions({ name: 1 }, { name: 1 });
 });
