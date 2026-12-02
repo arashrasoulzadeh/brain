@@ -235,6 +235,69 @@ func TestPostgresNativeRecords(t *testing.T) {
 			t.Fatalf("unsafe filter accepted: %s: %v", filters, err)
 		}
 	}
+	t.Run("operator_command_boundaries", func(t *testing.T) {
+		// Native inventory pagination must not expose internal relations.
+		firstPage, err := run(alpha, actor, "tables.list", `{"limit":1}`, allow)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tables, ok := firstPage["tables"].([]interface{})
+		cursor, cursorOK := firstPage["next_cursor"].(string)
+		if !ok || len(tables) != 1 || !cursorOK || cursor != tables[0] || cursor != "item_details" {
+			t.Fatalf("unexpected first inventory page: %#v", firstPage)
+		}
+		nextPage, err := run(alpha, actor, "tables.list", fmt.Sprintf(`{"limit":1,"after":%q}`, cursor), allow)
+		if err != nil {
+			t.Fatal(err)
+		}
+		tables, ok = nextPage["tables"].([]interface{})
+		if !ok || len(tables) != 1 || tables[0] != "items" || nextPage["next_cursor"] != nil {
+			t.Fatalf("unexpected next inventory page: %#v", nextPage)
+		}
+		// Reject typed errors in the native execution path, after decoding.
+		for _, tc := range []struct {
+			kind    string
+			payload string
+		}{
+			{"changes.list", `{"table":"items","after":"-1"}`},
+			{"changes.list", `{"table":"items","after":"9223372036854775808"}`},
+			{"records.list", `{"table":"items","after":"invalid-uuid"}`},
+			{"records.list", `{"table":"items","filters":[{"column":"rank","operator":"is_null","value":1}]}`},
+			{"records.list", `{"table":"items","filters":[{"column":"rank","operator":"unsupported","value":1}]}`},
+			{"records.list", `{"table":"items","filters":[{"column":"rank","operator":"eq","value":"1"}]}`},
+			{"records.list", `{"table":"items","filters":[{"column":"rank","operator":"between","value":[1]}]}`},
+			{"records.aggregate", `{"table":"items","metrics":[{"function":"count"}],"filters":[{"and":[]}]}`},
+			{"records.aggregate", `{"table":"items","metrics":[{"function":"count"}],"filters":[{"column":"hidden","operator":"eq","value":1}]}`},
+			{"records.insert", `{"table":"items","fields":{"name":"invalid","amount":42},"idempotency_key":"invalid-typed-write"}`},
+			{"records.update", fmt.Sprintf(`{"table":"items","id":%q,"version":"2","fields":{},"idempotency_key":"empty-update"}`, id)},
+		} {
+			if result, err := run(alpha, actor, tc.kind, tc.payload, allow); result != nil || !errors.Is(err, database.ErrQuery) {
+				t.Fatalf("unsafe native command admitted: %s %s: %#v %v", tc.kind, tc.payload, result, err)
+			}
+		}
+		// A normal ID cursor must continue strictly beyond the supplied ID.
+		after, err := run(alpha, actor, "records.list", fmt.Sprintf(`{"table":"items","after":%q}`, id), allow)
+		if err != nil || len(after["rows"].([]interface{})) != 0 {
+			t.Fatalf("record cursor repeated the boundary: %#v %v", after, err)
+		}
+		changes, err := run(alpha, actor, "changes.list", `{"table":"items","limit":1}`, allow)
+		if err != nil {
+			t.Fatal(err)
+		}
+		events, ok := changes["rows"].([]interface{})
+		sequence, sequenceOK := changes["next_cursor"].(string)
+		if !ok || len(events) != 1 || !sequenceOK || sequence == "" {
+			t.Fatalf("change cursor missing: %#v", changes)
+		}
+		next, err := run(alpha, actor, "changes.list", fmt.Sprintf(`{"table":"items","limit":1,"after":%q}`, sequence), allow)
+		if err != nil {
+			t.Fatal(err)
+		}
+		events, ok = next["rows"].([]interface{})
+		if !ok || len(events) != 1 || events[0].(map[string]interface{})["sequence"] == sequence || next["next_cursor"] != nil {
+			t.Fatalf("change cursor repeated or skipped a boundary: %#v", next)
+		}
+	})
 	changes, err := run(alpha, actor, "changes.list", list, allow)
 	if err != nil || len(changes["rows"].([]interface{})) != 2 {
 		t.Fatalf("outbox not atomic: %#v %v", changes, err)
