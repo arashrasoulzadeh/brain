@@ -3,6 +3,20 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `8b66ed6f` — 2026-12-02 13:48:47 +0330 — fix(database): reject duplicate JSON members before command canonicalization
+  Files: docs/plugin-guides/database.md,internal/database/command.go internal/database/command_json.go,tests/database/command_test.go
+- `a413248e` — 2026-12-02 13:42:46 +0330 — test(database): verify transaction response budget rollback and missing table fences
+  Files: tests/database/postgres_test.go
+- `6590d739` — 2026-12-02 13:41:27 +0330 — test(database): cover command validation and trusted project metadata boundaries
+  Files: tests/database/command_test.go
+- `81c5c0c0` — 2026-12-02 13:38:32 +0330 — test(database): exercise combined transaction budgets and malformed child commands
+  Files: tests/database/batch_test.go
+- `1a899a5f` — 2026-12-02 13:37:27 +0330 — test(database): assert atomic receipt rollback and deny revoked actor replay
+  Files: tests/plugin/database_published_function_postgres_test.go
+- `8787c3f0` — 2026-12-02 13:36:12 +0330 — test(database): recheck persisted actor revocations after dispatch
+  Files: tests/plugin/database_function_transaction_test.go
+- `081267f2` — 2026-12-02 10:03:50 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `2efd6569` — 2026-12-02 13:33:25 +0330 — test(database): distinguish final SQL guard from invocation-context authorization
   Files: tests/plugin/database_published_function_postgres_test.go
 - `6bd50c95` — 2026-12-02 13:32:38 +0330 — test(database): prove final authorization rollback and receipt retry in PostgreSQL
@@ -89,17 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `07cb3ac9` — 2026-12-02 01:22:05 +0330 — test(sdk): close remaining game watch transport and cancellation coverage
   Files: clients/javascript/src/game.ts,tests/client/game-client.test.ts
-- `e16061f7` — 2026-12-01 19:22:21 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `6eaa4a58` — 2026-12-01 22:52:07 +0330 — fix(sdk): bound game watch frames by bytes and cover decoding and retry boundaries
-  Files: clients/javascript/src/game.ts,tests/client/game-client.test.ts
-- `2b071118` — 2026-12-01 18:53:24 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `f9d86e5c` — 2026-12-01 22:23:10 +0330 — test(sdk): cover database operations, query isolation and table identifier boundaries
-  Files: clients/javascript/src/database.ts,tests/client/database-boundary-coverage.test.ts
-- `be24178c` — 2026-12-01 18:45:37 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `7d4e0ea8` — 2026-12-01 22:13:40 +0330 — test(functions): assert exact malformed bridge error and missing transaction routes
-  Files: tests/coverage/function-worker.test.ts,tests/plugin/database_function_transaction_test.go
-- `f94b807f` — 2026-12-01 22:13:08 +0330 — test(functions): cover worker deadline and persisted transaction authorization
-  Files: internal/admin/function_database_intent_coverage_test.go,tests/coverage/function-worker.test.ts
