@@ -57,6 +57,63 @@ func verifyServerCredentials(t *testing.T, ctx context.Context, admin *sql.DB, s
 			t.Fatal("out-of-scope request accepted", err)
 		}
 	}
+	// The operator guard must remain valid through the commit, not merely
+	// at admission. A rejected rotation must never disclose its new bearer
+	// or invalidate the existing generation.
+	commitDenied := func() func() error {
+		calls := 0
+		return func() error {
+			calls++
+			if calls > 1 {
+				return denied
+			}
+			return nil
+		}
+	}
+	var before int
+	if err := admin.QueryRowContext(ctx, "SELECT count(*) FROM "+table).Scan(&before); err != nil {
+		t.Fatal(err)
+	}
+	if binding, bearer, err := store.IssueServerCredential(caller, scope, time.Hour, commitDenied()); binding != (database.ServerCredentialBinding{}) || bearer != "" || !errors.Is(err, denied) {
+		t.Fatal("rejected issuance returned credentials")
+	}
+	var after int
+	if err := admin.QueryRowContext(ctx, "SELECT count(*) FROM "+table).Scan(&after); err != nil || after != before {
+		t.Fatal("rejected issuance persisted a credential", err)
+	}
+	if binding, bearer, err := store.RotateServerCredential(caller, first, time.Hour, commitDenied()); binding != (database.ServerCredentialBinding{}) || bearer != "" || !errors.Is(err, denied) {
+		t.Fatal("rejected rotation returned credentials")
+	}
+	if err := store.RevokeServerCredential(caller, first.ID, commitDenied()); !errors.Is(err, denied) {
+		t.Fatal("revocation ignored commit guard", err)
+	}
+	if binding, err := store.AuthenticateServerCredential(caller, token, allow); err != nil || binding != first {
+		t.Fatal("rejected changes altered original credential", err)
+	}
+	if binding, err := store.AuthenticateServerCredential(caller, token, commitDenied()); binding != (database.ServerCredentialBinding{}) || !errors.Is(err, denied) {
+		t.Fatal("rejected authentication returned a binding")
+	}
+	if err := store.CheckServerCredential(caller, first, access, commitDenied()); !errors.Is(err, denied) {
+		t.Fatal("scope check ignored commit guard", err)
+	}
+	if _, err := store.AuthenticateServerCredential(caller, first.ID+"."+strings.Repeat("0", 64), allow); !errors.Is(err, database.ErrServerCredential) {
+		t.Fatal("incorrect bearer accepted", err)
+	}
+	if err := store.RevokeServerCredential(caller, strings.Repeat("0", 32), allow); !errors.Is(err, database.ErrServerCredential) {
+		t.Fatal("missing credential revoked", err)
+	}
+	write := database.ServerCredentialGrant{Database: "database", Table: "items", Operation: "update", ReadColumns: []string{"id"}, WriteColumns: []string{"name"}}
+	writer, _, err := store.IssueServerCredential(caller, []database.ServerCredentialGrant{write}, time.Hour, allow)
+	if err != nil {
+		t.Fatal("write credential issuance failed", err)
+	}
+	if err := store.CheckServerCredential(caller, writer, write, allow); err != nil {
+		t.Fatal("write footprint denied", err)
+	}
+	write.WriteColumns = []string{"private"}
+	if err := store.CheckServerCredential(caller, writer, write, allow); !errors.Is(err, database.ErrServerCredential) {
+		t.Fatal("ungranted write column accepted", err)
+	}
 	second, next, err := store.RotateServerCredential(caller, first, time.Hour, allow)
 	if err != nil || second.Generation != 2 || next == token {
 		t.Fatal("rotation failed", err)
@@ -91,5 +148,60 @@ func verifyServerCredentials(t *testing.T, ctx context.Context, admin *sql.DB, s
 	}
 	if err := store.CheckServerCredential(caller, expiring, access, allow); !errors.Is(err, database.ErrServerCredential) {
 		t.Fatal("expired binding accepted", err)
+	}
+}
+
+func TestServerCredentialRejectsInvalidAdmission(t *testing.T) {
+	var store *database.Store
+	ctx := project.WithCaller(context.Background(), "alpha", database.ServerCredentialPrincipal)
+	guard := func() error {
+		t.Fatal("invalid credential request reached authorization")
+		return nil
+	}
+	read := database.ServerCredentialGrant{Database: "database", Table: "items", Operation: "read", ReadColumns: []string{"name"}}
+	for _, scope := range [][]database.ServerCredentialGrant{
+		nil,
+		make([]database.ServerCredentialGrant, 129),
+		{read, read},
+		{{Database: "unknown", Table: "items", Operation: "read", ReadColumns: []string{"name"}}},
+		{{Database: "database", Table: "_brain_private", Operation: "read", ReadColumns: []string{"name"}}},
+		{{Database: "database", Table: "items", Operation: "unknown"}},
+		{{Database: "database", Table: "items", Operation: "insert"}},
+		{{Database: "database", Table: "items", Operation: "delete", WriteColumns: []string{"name"}}},
+		{{Database: "database", Table: "items", Operation: "read", ReadColumns: make([]string, 129)}},
+		{{Database: "database", Table: "items", Operation: "read", ReadColumns: []string{"name", "name"}}},
+		{{Database: "database", Table: "items", Operation: "read", ReadColumns: []string{"bad.column"}}},
+		{{Database: "database", Table: "items", Operation: "update", WriteColumns: []string{"id"}}},
+		{{Database: "database", Table: "items", Operation: "update", WriteColumns: []string{"_brain_version"}}},
+	} {
+		if binding, bearer, err := store.IssueServerCredential(ctx, scope, time.Hour, guard); binding != (database.ServerCredentialBinding{}) || bearer != "" || !errors.Is(err, database.ErrServerCredential) {
+			t.Fatal("invalid scope admitted", err)
+		}
+	}
+	for _, ttl := range []time.Duration{0, time.Second + time.Nanosecond, 91 * 24 * time.Hour} {
+		if binding, bearer, err := store.IssueServerCredential(ctx, []database.ServerCredentialGrant{read}, ttl, guard); binding != (database.ServerCredentialBinding{}) || bearer != "" || !errors.Is(err, database.ErrServerCredential) {
+			t.Fatal("invalid TTL admitted", err)
+		}
+	}
+	id := strings.Repeat("a", 32)
+	for _, token := range []string{"bad", id + ".short", strings.ToUpper(id) + "." + strings.Repeat("a", 64), id + "." + strings.Repeat("z", 64)} {
+		if binding, err := store.AuthenticateServerCredential(ctx, token, guard); binding != (database.ServerCredentialBinding{}) || !errors.Is(err, database.ErrServerCredential) {
+			t.Fatal("malformed bearer admitted", err)
+		}
+	}
+	for _, binding := range []database.ServerCredentialBinding{
+		{ProjectID: "beta", ID: id, Generation: 1},
+		{ProjectID: "alpha", ID: id, Generation: 0},
+		{ProjectID: "alpha", ID: "bad", Generation: 1},
+	} {
+		if err := store.CheckServerCredential(ctx, binding, read, guard); !errors.Is(err, database.ErrServerCredential) {
+			t.Fatal("invalid binding admitted", err)
+		}
+		if result, bearer, err := store.RotateServerCredential(ctx, binding, time.Hour, guard); result != (database.ServerCredentialBinding{}) || bearer != "" || !errors.Is(err, database.ErrServerCredential) {
+			t.Fatal("invalid rotation admitted", err)
+		}
+	}
+	if err := store.RevokeServerCredential(ctx, "bad", guard); !errors.Is(err, database.ErrServerCredential) {
+		t.Fatal("invalid revocation admitted", err)
 	}
 }
