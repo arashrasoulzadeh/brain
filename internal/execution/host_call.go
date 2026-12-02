@@ -41,7 +41,13 @@ func CallHost(ctx context.Context, operation string, input json.RawMessage) (jso
 	if caller == nil || !ValidHostCall(operation, input) {
 		return nil, ErrHostCallDenied
 	}
-	return caller(ctx, operation, input)
+	output, err := caller(ctx, operation, input)
+	// Match the remote lease boundary: a late response must not be
+	// returned after cancellation, even if the callback ignored it.
+	if cancellation := ctx.Err(); cancellation != nil {
+		return nil, cancellation
+	}
+	return output, err
 }
 
 func ValidHostCall(operation string, input json.RawMessage) bool {
