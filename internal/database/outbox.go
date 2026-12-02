@@ -88,6 +88,9 @@ func (s *Store) ClaimChanges(ctx context.Context, limit int, lease time.Duration
 	if limit < 1 || limit > 100 || lease < time.Second || lease > 5*time.Minute {
 		return nil, ErrQuery
 	}
+	if authorizeCommit == nil {
+		return nil, ErrUnavailable
+	}
 	token, err := newBulkRecordID()
 	if err != nil {
 		return nil, err
@@ -165,9 +168,6 @@ FROM claimed ORDER BY sequence`, limit, token, lease.Milliseconds())
 		}
 		return nil
 	}, func() error {
-		if authorizeCommit == nil {
-			return ErrUnavailable
-		}
 		if err := authorizeCommit(); err != nil {
 			return err
 		}

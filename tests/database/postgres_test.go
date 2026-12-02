@@ -625,6 +625,13 @@ func TestPostgresNativeRecords(t *testing.T) {
 	if _, err := admin.ExecContext(ctx, "UPDATE "+outbox+" SET finished_at=pg_catalog.clock_timestamp()-interval '8 days' WHERE sequence IN ($1,$2)", retry[0].Sequence, secondLease[0].Sequence); err != nil {
 		t.Fatal(err)
 	}
+	if count, err := store.PurgeDelivered(deliveryCtx, 7, 100, func() error { return denied }); !errors.Is(err, denied) || count != 0 {
+		t.Fatalf("revoked purge escaped: %d %v", count, err)
+	}
+	var retained int
+	if err := admin.QueryRowContext(ctx, "SELECT count(*) FROM "+outbox+" WHERE sequence IN ($1,$2)", retry[0].Sequence, secondLease[0].Sequence).Scan(&retained); err != nil || retained != 2 {
+		t.Fatalf("denied purge removed retained events: %d %v", retained, err)
+	}
 	if count, err := store.PurgeDelivered(deliveryCtx, 7, 100, allow); err != nil || count != 1 {
 		t.Fatalf("retention removed incorrect rows: %d %v", count, err)
 	}
