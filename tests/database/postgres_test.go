@@ -746,6 +746,44 @@ func TestPostgresNativeRecords(t *testing.T) {
 	if !errors.Is(err, database.ErrUnsafeRole) {
 		t.Fatalf("role drift after admission did not fail commit: %v", err)
 	}
+	// Use the second isolated project after its delivery tests have restored
+	// the default outbox state. Neither failure may reach commit authorization.
+	const boundedID = "00000000-0000-4000-8000-000000001779"
+	largeName := strings.Repeat("x", 24*1024)
+	insertChild := fmt.Sprintf(`{"operation":"records.insert","payload":{"table":"items","fields":{"id":%q,"name":%q,"amount":"1"}}}`, boundedID, largeName)
+	getChild := fmt.Sprintf(`{"operation":"records.get","payload":{"table":"items","id":%q}}`, boundedID)
+	guardCalled := false
+	batchGuard := func() error {
+		guardCalled = true
+		return nil
+	}
+	missingTable := fmt.Sprintf(`{"idempotency_key":"batch-missing-table","operations":[%s,{"operation":"records.get","payload":{"table":"missing_batch_table","id":%q}}]}`, insertChild, boundedID)
+	if result, err := run(beta, actor, "records.transaction", missingTable, batchGuard); !errors.Is(err, database.ErrSchemaDrift) || result != nil || guardCalled {
+		t.Fatalf("missing child table did not fail before commit: result=%v guard=%v err=%v", result != nil, guardCalled, err)
+	}
+	if _, err := run(beta, actor, "records.insert", `{"table":"missing_batch_table","fields":{"name":"absent"},"idempotency_key":"missing-table"}`, batchGuard); !errors.Is(err, database.ErrSchemaDrift) || guardCalled {
+		t.Fatalf("missing write table reached commit: guard=%v err=%v", guardCalled, err)
+	}
+	// Each individual response fits the row budget, but eight 24 KiB
+	// results exceed the transaction-wide 190 KiB response ceiling.
+	oversized := fmt.Sprintf(`{"idempotency_key":"batch-result-boundary","operations":[%s%s]}`, insertChild, strings.Repeat(","+getChild, 8))
+	if result, err := run(beta, actor, "records.transaction", oversized, batchGuard); !errors.Is(err, database.ErrQuery) || result != nil || guardCalled {
+		t.Fatalf("oversized batch response did not roll back: result=%v guard=%v err=%v", result != nil, guardCalled, err)
+	}
+	readBounded := fmt.Sprintf(`{"table":"items","id":%q}`, boundedID)
+	if result, err := run(beta, actor, "records.get", readBounded, allow); !errors.Is(err, database.ErrConflict) || result != nil {
+		t.Fatalf("failed transaction leaked its inserted row: result=%v err=%v", result != nil, err)
+	}
+	// Reuse the failed transaction's key with a smaller response. A
+	// prematurely committed retry receipt would reject this changed digest.
+	smaller := fmt.Sprintf(`{"idempotency_key":"batch-result-boundary","operations":[%s,%s]}`, insertChild, getChild)
+	bounded, err := run(beta, actor, "records.transaction", smaller, batchGuard)
+	if err != nil || !guardCalled || len(bounded["results"].([]interface{})) != 2 {
+		t.Fatalf("bounded batch retry failed: guard=%v err=%v", guardCalled, err)
+	}
+	if replayed, err := run(beta, actor, "records.transaction", smaller, allow); err != nil || !reflect.DeepEqual(bounded, replayed) {
+		t.Fatalf("bounded batch replay failed: %v", err)
+	}
 	// The reserved writer has no table access, even if it supplies an
 	// operator-looking custom session setting.
 	writerTx, err := admin.BeginTx(ctx, nil)
