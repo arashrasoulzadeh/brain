@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `f0d2fc23` — 2026-12-02 15:02:29 +0330 — test(database): fence final outbox retry and crash reaping with atomic capacity rollback
+  Files: tests/database/outbox_final_attempt_postgres_test.go,tests/database/postgres_test.go
+- `0d194cb1` — 2026-12-02 15:01:36 +0330 — fix(database): fail closed on missing claim authorization and test retention rollback
+  Files: internal/database/outbox.go,tests/database/outbox_admission_test.go tests/database/postgres_test.go
+- `b7fff249` — 2026-12-02 11:31:04 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `95a0af0a` — 2026-12-02 15:00:39 +0330 — docs: record verified combined native PostgreSQL and function runtime gate
   Files: todo.md
 - `52c08b03` — 2026-12-02 11:24:01 +0000 — docs: update changelog [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: tests/coverage/function-validation-edges.test.ts
 - `58235a78` — 2026-12-01 22:51:23 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
-- `0f455c1d` — 2026-12-02 02:20:51 +0330 — test(plugins): cover database intent and function validation boundaries
-  Files: tests/coverage/function-validation-edges.test.ts,tests/database/plugin.test.ts
-- `5228d38d` — 2026-12-01 22:46:01 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `b1361097` — 2026-12-02 02:15:48 +0330 — test(files): cover upload metadata and streaming boundaries; fix test title lint
-  Files: tests/coverage/file-upload-boundaries.test.ts,tests/rooms/matched-room.test.ts
