@@ -34,6 +34,7 @@ type Broker struct {
 	MatchmakingAllows func(projectID, scope string) bool
 	issuedMu          sync.Mutex
 	issuedTokens      map[string]HostCall
+	nextTokenSweep    time.Time
 }
 
 type InvocationCredential struct {
@@ -59,8 +60,24 @@ func (b *Broker) Issue(call HostCall, now time.Time, lifetime time.Duration) (In
 	if b.issuedTokens == nil {
 		b.issuedTokens = map[string]HostCall{}
 	}
+	b.reclaimExpiredTokens(now)
 	b.issuedTokens[token] = call
 	return InvocationCredential{Token: token, Call: call}, nil
+}
+
+// reclaimExpiredTokens requires issuedMu. Sweep at most once per minute on
+// token issuance to avoid a scan on every invocation. No timer or external
+// authorization runs under the token lock.
+func (b *Broker) reclaimExpiredTokens(now time.Time) {
+	if now.Before(b.nextTokenSweep) {
+		return
+	}
+	for token, call := range b.issuedTokens {
+		if !call.ExpiresAt.After(now) {
+			delete(b.issuedTokens, token)
+		}
+	}
+	b.nextTokenSweep = now.Add(time.Minute)
 }
 
 func (b *Broker) Authorize(call HostCall, now time.Time) error {
