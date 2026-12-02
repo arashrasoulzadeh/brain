@@ -213,7 +213,9 @@ func (s *Store) withServerCredentials(ctx context.Context, readOnly bool, guard 
 		return err
 	}
 	var recheck func() error
-	return s.WithinProject(ctx, readOnly, func(ctx context.Context, tx *sql.Tx, ns Namespace) error {
+	// Credential rechecks must observe changes committed after admission, even
+	// when the pool defaults to repeatable read or serializable isolation.
+	return s.withinProject(ctx, sql.TxOptions{ReadOnly: readOnly, Isolation: sql.LevelReadCommitted}, func(ctx context.Context, tx *sql.Tx, ns Namespace) error {
 		table, err := qualifiedRelation(ns, "_brain_server_credentials")
 		if err != nil {
 			return err

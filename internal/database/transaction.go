@@ -33,6 +33,10 @@ func NewStore(pool *sql.DB, timeout time.Duration) (*Store, error) {
 // operation through the broker before entering, and recheck at commit.
 // Never expose this callback or its SQL executor directly to a plugin.
 func (s *Store) WithinProject(ctx context.Context, readOnly bool, work func(context.Context, *sql.Tx, Namespace) error, authorizeCommit func() error) error {
+	return s.withinProject(ctx, sql.TxOptions{ReadOnly: readOnly}, work, authorizeCommit)
+}
+
+func (s *Store) withinProject(ctx context.Context, options sql.TxOptions, work func(context.Context, *sql.Tx, Namespace) error, authorizeCommit func() error) error {
 	caller, ok := project.CallerFromContext(ctx)
 	if !ok || caller.ActorID == "" {
 		return ErrScopeRequired
@@ -46,7 +50,7 @@ func (s *Store) WithinProject(ctx context.Context, readOnly bool, work func(cont
 	}
 	ctx, cancel := context.WithTimeout(ctx, s.timeout)
 	defer cancel()
-	tx, err := s.pool.BeginTx(ctx, &sql.TxOptions{ReadOnly: readOnly})
+	tx, err := s.pool.BeginTx(ctx, &options)
 	if err != nil {
 		return err
 	}
