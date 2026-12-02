@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `e0d574ac` — 2026-12-02 17:22:39 +0330 — feat(database): derive credential read footprints from the SQL compiler
+  Files: internal/database/query.go,internal/database/server_credential_query.go tests/database/server_credential_query_test.go
+- `91032aa7` — 2026-12-02 17:20:34 +0330 — feat(database): add host-only credential transaction fencing
+  Files: internal/database/server_credential.go,internal/database/server_credential_fence.go tests/database/server_credential_fence_postgres_test.go,tests/database/server_credential_fence_test.go tests/database/server_credential_postgres_test.go
+- `4150571c` — 2026-12-02 13:46:31 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `39b13256` — 2026-12-02 17:10:27 +0330 — fix(database): recheck durable credential reads after commit authorization
   Files: internal/database/server_credential.go,tests/database/server_credential_postgres_test.go
 - `68066709` — 2026-12-02 17:08:35 +0330 — fix(database): reject unknown and case-aliased durable credential grant fields
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: docs/plugin-guides/database.md,internal/database/command.go internal/database/command_json.go,tests/database/command_test.go
 - `a413248e` — 2026-12-02 13:42:46 +0330 — test(database): verify transaction response budget rollback and missing table fences
   Files: tests/database/postgres_test.go
-- `6590d739` — 2026-12-02 13:41:27 +0330 — test(database): cover command validation and trusted project metadata boundaries
-  Files: tests/database/command_test.go
-- `81c5c0c0` — 2026-12-02 13:38:32 +0330 — test(database): exercise combined transaction budgets and malformed child commands
-  Files: tests/database/batch_test.go
-- `1a899a5f` — 2026-12-02 13:37:27 +0330 — test(database): assert atomic receipt rollback and deny revoked actor replay
-  Files: tests/plugin/database_published_function_postgres_test.go
