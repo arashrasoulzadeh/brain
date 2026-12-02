@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `d002639f` — 2026-12-02 17:01:27 +0330 — fix(execution): reject malformed UTF-8 host-call payloads
+  Files: internal/execution/host_call.go,tests/execution/host_call_utf8_test.go
+- `ea3983a3` — 2026-12-02 13:21:25 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `536c19fa` — 2026-12-02 16:46:18 +0330 — fix(execution): enforce one bounded host-call payload contract across transports
   Files: internal/admin/published_function_database.go,internal/execution/host_call.go internal/plugin/typescript_worker.go,internal/synapse/grpc_host_client.go internal/synapse/grpc_server.go,tests/execution/host_call_response_test.go
 - `a7e44e6a` — 2026-12-02 16:43:36 +0330 — fix(functions): reject ambiguous persisted draft grants across invocation paths
@@ -98,8 +102,4 @@ Automatically generated from commits on main.
 - `6bd50c95` — 2026-12-02 13:32:38 +0330 — test(database): prove final authorization rollback and receipt retry in PostgreSQL
   Files: tests/plugin/database_published_function_postgres_test.go
 - `6be04554` — 2026-12-02 13:32:18 +0330 — test(database): reject multi-table scope gaps and post-worker child revocation
-  Files: tests/plugin/database_function_transaction_test.go
-- `891e770a` — 2026-12-02 10:01:29 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `3d14e997` — 2026-12-02 13:30:54 +0330 — test(database): reject missing actor policies and forged transaction approvals
   Files: tests/plugin/database_function_transaction_test.go
