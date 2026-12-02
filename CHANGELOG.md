@@ -3,6 +3,16 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `67e5a2e9` — 2026-12-02 16:05:23 +0330 — fix(execution): reject symlinked runtime source parent directories
+  Files: internal/execution/runtime_identity.go,tests/execution/runtime_identity_symlink_test.go
+- `52fee53d` — 2026-12-02 16:02:53 +0330 — test(execution): verify function profile output size and envelope boundaries
+  Files: tests/execution/function_profile_limits_test.go
+- `ae4d63c7` — 2026-12-02 15:58:36 +0330 — fix(database): reject ambiguous nested legacy import data without advancing checkpoints
+  Files: internal/database/import.go,internal/database/legacy_mapping.go tests/database/legacy_snapshot_postgres_test.go,tests/database/postgres_test.go todo.md
+- `4c704ce9` — 2026-12-02 15:56:32 +0330 — test(database): verify server credential commit rollback and invalid scope boundaries
+  Files: tests/database/server_credential_postgres_test.go
+- `97104b53` — 2026-12-02 12:24:37 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `0e30ca39` — 2026-12-02 15:54:23 +0330 — test(cli): verify read-only legacy inventory pagination and import admission
   Files: tests/cli/test_cli.py
 - `27444f28` — 2026-12-02 12:23:34 +0000 — docs: update changelog [skip ci]
@@ -93,13 +103,3 @@ Automatically generated from commits on main.
   Files: tests/database/observation_claims_postgres_test.go
 - `48191850` — 2026-12-02 09:50:08 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
-- `e63eb9ed` — 2026-12-02 13:19:53 +0330 — docs(todo): consolidate remaining feature, verification and release checklists
-  Files: todo.md
-- `f8c6d8a3` — 2026-12-02 09:44:58 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `e8034608` — 2026-12-02 13:14:45 +0330 — test(admin): exercise dialog cancellation, settings confirmation and file controls
-  Files: tests/admin-ui/dialog-file-config.test.mjs
-- `02ad6f56` — 2026-12-02 09:31:45 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `a0f61464` — 2026-12-02 13:01:33 +0330 — test(admin): verify project navigation state isolation and file proxy boundaries
-  Files: tests/admin-ui/dom-harness.mjs,tests/admin-ui/file-proxy.test.mjs tests/admin-ui/project-boundaries.test.mjs
