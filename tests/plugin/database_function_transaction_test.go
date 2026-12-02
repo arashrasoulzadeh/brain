@@ -44,6 +44,9 @@ func TestFunctionTransactionRequiresExplicitSourceAndChildGrants(t *testing.T) {
 	if err := early(json.RawMessage(`{}`), earlyAllow); !errors.Is(err, plugin.ErrInvalidWorkerRequest) {
 		t.Fatalf("invalid transaction payload: %v", err)
 	}
+	if err := early(json.RawMessage(`{"idempotency_key":"invalid key","operations":[{"operation":"records.insert","payload":{"table":"items","fields":{"name":"a"}}}]}`), earlyAllow); !errors.Is(err, plugin.ErrModelConflict) {
+		t.Fatalf("invalid retry key did not map to a conflict: %v", err)
+	}
 	if err := early(earlyPayload, earlyAllow); !errors.Is(err, plugin.ErrGrantDenied) {
 		t.Fatalf("missing source installation: %v", err)
 	}
@@ -67,6 +70,7 @@ func TestFunctionTransactionRequiresExplicitSourceAndChildGrants(t *testing.T) {
 	revoke := false
 	revoked := false
 	var workerReply *plugin.WorkerResponse
+	var afterWorker func()
 	installAccessTestPlugin(t, r, "alpha", db, &storageCommitWorker{handle: func(req plugin.WorkerRequest) plugin.WorkerResponse {
 		calls.Add(1)
 		if workerReply != nil {
@@ -74,6 +78,9 @@ func TestFunctionTransactionRequiresExplicitSourceAndChildGrants(t *testing.T) {
 		}
 		if revoke {
 			revoked = true
+		}
+		if afterWorker != nil {
+			afterWorker()
 		}
 		return plugin.WorkerResponse{Protocol: req.Protocol, Success: true, Payload: []byte(`{"approved":true,"operation":"database.records.transaction","table":""}`)}
 	}})
@@ -98,10 +105,10 @@ func TestFunctionTransactionRequiresExplicitSourceAndChildGrants(t *testing.T) {
 	if err := r.Configure("alpha", db.ID, db.Version, map[string]interface{}{"functionWrites": true}); err != nil {
 		t.Fatal(err)
 	}
-	if err := invoke("operator:root", allow); err == nil || calls.Load() != 0 {
+	if err := invoke("operator:root", allow); !errors.Is(err, plugin.ErrActorDenied) || calls.Load() != 0 {
 		t.Fatalf("missing source actor policy dispatched: %v", err)
 	}
-	createAccessRule(t, r, "alpha", "function-source", "operator:root", functions, source, "writeNotes", true)
+	sourceRevision := createAccessRule(t, r, "alpha", "function-source", "operator:root", functions, source, "writeNotes", true)
 	if err := invoke("public", allow); !errors.Is(err, plugin.ErrActorDenied) || calls.Load() != 0 {
 		t.Fatalf("public function write admitted: %v", err)
 	}
@@ -111,10 +118,10 @@ func TestFunctionTransactionRequiresExplicitSourceAndChildGrants(t *testing.T) {
 	if err := r.GrantResource("alpha", db.ID, db.Version, insert.Capability, "items"); err != nil {
 		t.Fatal(err)
 	}
-	if err := invoke("operator:root", allow); err == nil || calls.Load() != 0 {
+	if err := invoke("operator:root", allow); !errors.Is(err, plugin.ErrActorDenied) || calls.Load() != 0 {
 		t.Fatalf("missing child actor policy dispatched: %v", err)
 	}
-	createAccessRule(t, r, "alpha", "function-child", "operator:root", db, insert, "items", true)
+	childRevision := createAccessRule(t, r, "alpha", "function-child", "operator:root", db, insert, "items", true)
 	if err := invoke("operator:root", func(capability string) error {
 		if capability == parent.Capability {
 			return plugin.ErrGrantDenied
@@ -139,7 +146,7 @@ func TestFunctionTransactionRequiresExplicitSourceAndChildGrants(t *testing.T) {
 	if err := r.GrantResource("alpha", db.ID, db.Version, insert.Capability, "other_items"); err != nil {
 		t.Fatal(err)
 	}
-	if err := early(multi, allow); err == nil || calls.Load() != 0 {
+	if err := early(multi, allow); !errors.Is(err, plugin.ErrActorDenied) || calls.Load() != 0 {
 		t.Fatalf("transaction with missing second-table actor policy dispatched: %v", err)
 	}
 	// Failed or forged worker approvals must never reach relational storage.
@@ -180,5 +187,42 @@ func TestFunctionTransactionRequiresExplicitSourceAndChildGrants(t *testing.T) {
 		return nil
 	}); !errors.Is(err, plugin.ErrGrantDenied) || calls.Load() != 2 {
 		t.Fatalf("revoked child permission was not rechecked after worker approval: %v", err)
+	}
+
+	// Revoke actual actor policies after dispatch, independently of the
+	// saved function permission callback. No SQL connection should be needed.
+	revoke, revoked = false, false
+	cancelled, stop := context.WithCancel(context.Background())
+	defer stop()
+	afterWorker = stop
+	before := calls.Load()
+	response, err := r.InvokeFunctionTransactionContext(cancelled, "alpha", "operator:root", "writeNotes", payload, allow)
+	afterWorker = nil
+	if !errors.Is(err, context.Canceled) || response.Success || len(response.Payload) != 0 || calls.Load() != before+1 {
+		t.Fatalf("cancellation during execution was not propagated: %v", err)
+	}
+
+	for _, rule := range []struct {
+		id       string
+		revision string
+	}{
+		{"function-child", childRevision},
+		{"function-source", sourceRevision},
+	} {
+		afterWorker = func() {
+			revokeAccessRule(t, r, "alpha", rule.id, rule.revision)
+		}
+		before := calls.Load()
+		response, err := r.InvokeFunctionTransactionContext(context.Background(), "alpha", "operator:root", "writeNotes", payload, allow)
+		afterWorker = nil
+		if !errors.Is(err, plugin.ErrActorDenied) || response.Success || len(response.Payload) != 0 || calls.Load() != before+1 {
+			t.Fatalf("revoked actor policy %s survived worker dispatch: %v", rule.id, err)
+		}
+		if err := invoke("operator:root", allow); !errors.Is(err, plugin.ErrActorDenied) || calls.Load() != before+1 {
+			t.Fatalf("revoked actor policy %s admitted retry: %v", rule.id, err)
+		}
+		if rule.id == "function-child" {
+			createAccessRule(t, r, "alpha", "function-child-restored", "operator:root", db, insert, "items", true)
+		}
 	}
 }
