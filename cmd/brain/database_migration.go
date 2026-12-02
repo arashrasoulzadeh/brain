@@ -16,12 +16,32 @@ import (
 )
 
 func migrationCommand(args []string) error {
-	if len(args) < 3 || os.Getenv("BRAIN_DATABASE_MIGRATION_OFFLINE") != "1" {
+	if os.Getenv("BRAIN_DATABASE_MIGRATION_OFFLINE") != "1" {
 		return errors.New("offline migration required: BRAIN_DATABASE_MIGRATION_OFFLINE=1; stop application traffic and verify backups first")
+	}
+	if len(args) < 2 {
+		return errors.New("database migration project required")
 	}
 	projectID := args[1]
 	if project.ValidateID(projectID) != nil {
 		return errors.New("invalid project ID")
+	}
+	mode := strings.TrimPrefix(args[0], "database-migration-")
+	switch mode {
+	case "review":
+		if len(args) != 3 {
+			return errors.New("usage: brain database-migration-review PROJECT TABLE")
+		}
+	case "register":
+		if len(args) != 4 {
+			return errors.New("usage: brain database-migration-register PROJECT TABLE REVIEWED_FINGERPRINT")
+		}
+	case "preview", "dry-run", "apply":
+		if len(args) != 3 {
+			return errors.New("migration definition file required")
+		}
+	default:
+		return errors.New("unknown database migration command")
 	}
 	projectsPath := os.Getenv("PROJECTS_FILE")
 	if strings.TrimSpace(projectsPath) == "" || projectsPath == ":memory:" || strings.HasPrefix(projectsPath, "file:") {
@@ -38,33 +58,9 @@ func migrationCommand(args []string) error {
 	if model, err := projects.Resolve(projectID); err != nil || !model.Active {
 		return errors.New("active project required")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
-	defer cancel()
-	pool, err := database.OpenPool(ctx, os.Getenv("BRAIN_DATABASE_MIGRATION_DSN"), database.PoolConfig{MaxOpen: 1, MaxIdle: 0, MaxLifetime: time.Minute, IdleTimeout: time.Minute})
-	if err != nil {
-		return err
-	}
-	defer pool.Close()
-	var result database.MigrationResult
-	switch args[0] {
-	case "database-migration-review":
-		if len(args) != 3 {
-			return errors.New("usage: brain database-migration-review PROJECT TABLE")
-		}
-		result, err = database.ReviewSchema(ctx, pool, projectID, args[2])
-	case "database-migration-register":
-		if len(args) != 4 {
-			return errors.New("usage: brain database-migration-register PROJECT TABLE REVIEWED_FINGERPRINT")
-		}
-		err = database.RegisterExistingSchema(ctx, pool, projectID, args[2], args[3])
-		if err == nil {
-			fmt.Println("initial schema registration committed")
-			return nil
-		}
-	case "database-migration-preview", "database-migration-dry-run", "database-migration-apply":
-		if len(args) != 3 {
-			return errors.New("migration definition file required")
-		}
+	// Validate the local request before opening a privileged PostgreSQL pool.
+	var definition database.MigrationDefinition
+	if mode == "preview" || mode == "dry-run" || mode == "apply" {
 		file, openErr := os.Open(args[2])
 		if openErr != nil {
 			return errors.New("migration definition unavailable")
@@ -74,15 +70,31 @@ func migrationCommand(args []string) error {
 		if readErr != nil || len(data) > 128*1024 {
 			return errors.New("invalid migration definition")
 		}
-		var definition database.MigrationDefinition
 		decoder := json.NewDecoder(bytes.NewReader(data))
 		decoder.DisallowUnknownFields()
 		if decoder.Decode(&definition) != nil || decoder.Decode(new(interface{})) != io.EOF {
 			return errors.New("invalid migration definition")
 		}
-		result, err = database.ApplyMigration(ctx, pool, projectID, definition, strings.TrimPrefix(args[0], "database-migration-"))
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	defer cancel()
+	pool, err := database.OpenPool(ctx, os.Getenv("BRAIN_DATABASE_MIGRATION_DSN"), database.PoolConfig{MaxOpen: 1, MaxIdle: 0, MaxLifetime: time.Minute, IdleTimeout: time.Minute})
+	if err != nil {
+		return err
+	}
+	defer pool.Close()
+	var result database.MigrationResult
+	switch mode {
+	case "review":
+		result, err = database.ReviewSchema(ctx, pool, projectID, args[2])
+	case "register":
+		err = database.RegisterExistingSchema(ctx, pool, projectID, args[2], args[3])
+		if err == nil {
+			fmt.Println("initial schema registration committed")
+			return nil
+		}
 	default:
-		return errors.New("unknown database migration command")
+		result, err = database.ApplyMigration(ctx, pool, projectID, definition, mode)
 	}
 	if err != nil {
 		return errors.New("database migration rejected or rolled back; inspect restricted diagnostics")

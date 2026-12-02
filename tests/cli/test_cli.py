@@ -153,6 +153,34 @@ class CLITest(unittest.TestCase):
                              contains="relational storage unavailable" if project == "alpha" else "active project required",
                              PROJECTS_FILE=str(path), **offline)
 
+    def test_database_migration_validates_before_connecting(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "projects.sqlite"
+            with sqlite3.connect(path) as connection:
+                connection.execute("CREATE TABLE projects (id TEXT PRIMARY KEY, active INTEGER NOT NULL)")
+                connection.execute("INSERT INTO projects VALUES ('alpha', 1)")
+            env = dict(PROJECTS_FILE=str(path), BRAIN_DATABASE_MIGRATION_OFFLINE="1",
+                       BRAIN_DATABASE_MIGRATION_DSN="")
+            for args, message in (
+                (("database-migration-review",), "database migration project required"),
+                (("database-migration-review", "alpha"), "usage: brain database-migration-review"),
+                (("database-migration-review", "alpha", "widgets", "extra"), "usage: brain database-migration-review"),
+                (("database-migration-register", "alpha", "widgets"), "usage: brain database-migration-register"),
+                (("database-migration-unknown", "alpha", "widgets"), "unknown database migration command"),
+            ):
+                self.cli(*args, expected=1, contains=message, **env)
+            definition = Path(directory) / "migration.json"
+            for mode in ("preview", "dry-run", "apply"):
+                command = f"database-migration-{mode}"
+                self.cli(command, "alpha", expected=1, contains="migration definition file required", **env)
+                self.cli(command, "alpha", definition, expected=1, contains="migration definition unavailable", **env)
+                for invalid in ("{", '{"unexpected":true}', '{} {}', " " * (128 * 1024 + 1)):
+                    definition.write_text(invalid, encoding="utf-8")
+                    self.cli(command, "alpha", definition, expected=1, contains="invalid migration definition", **env)
+                definition.write_text('{"id":"fixture","version":1,"table":"widgets"}', encoding="utf-8")
+                self.cli(command, "alpha", definition, expected=1, contains="relational storage unavailable", **env)
+                definition.unlink()
+
     def test_neuron_cli_rejects_invalid_configuration(self):
         self.cli("neuron", expected=1, contains="usage: brain neuron connect")
         self.cli("neuron", "unknown", expected=1, contains="usage:")
