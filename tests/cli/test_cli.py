@@ -2,6 +2,7 @@
 import os
 import signal
 import socket
+import sqlite3
 import time
 from urllib.error import HTTPError
 from urllib.request import urlopen
@@ -98,6 +99,59 @@ class CLITest(unittest.TestCase):
         self.cli(expected=1, contains="PostgreSQL application storage is not wired", RUNTIME_DSN="fixture", **env)
         for value in ("", ":memory:", "file:fixture"):
             self.cli(expected=1, contains="PROJECTS_FILE must name an explicit durable SQLite file", PROJECTS_FILE=value, **env)
+
+    def test_database_schema_plan(self):
+        with tempfile.TemporaryDirectory() as directory:
+            definition = Path(directory) / "table.json"
+            definition.write_text('{"name":"widgets","columns":[{"name":"title","type":"string"}]}', encoding="utf-8")
+            output = self.cli("database-schema-plan", "alpha", definition)
+            for statement in ('CREATE TABLE ', '"widgets"', '"title" TEXT NOT NULL',
+                              'ENABLE ROW LEVEL SECURITY', 'FORCE ROW LEVEL SECURITY',
+                              'REVOKE ALL ON', '_brain_capture'):
+                self.assertIn(statement, output)
+            self.cli("database-schema-plan", "invalid/project", definition,
+                     expected=1, contains="invalid project ID")
+            self.cli("database-schema-plan", "alpha", expected=1, contains="table definition file required")
+            self.cli("database-schema-plan", "alpha", Path(directory) / "missing.json",
+                     expected=1, contains="table definition unavailable")
+            for invalid in ("{", '{"name":"widgets","unexpected":true}', '{"name":"widgets"} {}',
+                            " " * (128 * 1024 + 1)):
+                with self.subTest(invalid=invalid[:80]):
+                    definition.write_text(invalid, encoding="utf-8")
+                    self.cli("database-schema-plan", "alpha", definition,
+                             expected=1, contains="invalid table definition")
+            definition.write_text('{"name":"_brain_private","columns":[]}', encoding="utf-8")
+            self.cli("database-schema-plan", "alpha", definition, expected=1, contains="invalid database query")
+
+    def test_database_commands_require_existing_active_project(self):
+        self.cli("database-unknown", "alpha", expected=1, contains="usage:")
+        self.cli("database-provision", "alpha", "extra", expected=1, contains="usage: brain database-provision PROJECT")
+        self.cli("database-migration-review", "alpha", "widgets", expected=1, contains="offline migration required",
+                 BRAIN_DATABASE_MIGRATION_OFFLINE="0")
+        self.cli("database-migration-review", "bad/project", "widgets", expected=1, contains="invalid project ID",
+                 BRAIN_DATABASE_MIGRATION_OFFLINE="1")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "projects.sqlite"
+            offline = dict(BRAIN_DATABASE_MIGRATION_OFFLINE="1", BRAIN_DATABASE_MIGRATION_DSN="")
+            for args in (("database-provision", "alpha"), ("database-migration-review", "alpha", "widgets")):
+                for value in ("", ":memory:", "file:fixture", str(path), directory):
+                    self.cli(*args, expected=1, contains="existing PROJECTS_FILE required",
+                             PROJECTS_FILE=value, **offline)
+            self.assertFalse(path.exists())
+            path.write_bytes(b"not a SQLite database")
+            for args in (("database-provision", "alpha"), ("database-migration-review", "alpha", "widgets")):
+                self.cli(*args, expected=1, contains="project store unavailable",
+                         PROJECTS_FILE=str(path), **offline)
+            path.unlink()
+            with sqlite3.connect(path) as connection:
+                connection.execute("CREATE TABLE projects (id TEXT PRIMARY KEY, active INTEGER NOT NULL)")
+                connection.executemany("INSERT INTO projects VALUES (?, ?)", [("alpha", 1), ("disabled", 0)])
+            for command in ("database-provision", "database-migration-review"):
+                for project in ("missing", "disabled", "alpha"):
+                    args = (command, project) if command == "database-provision" else (command, project, "widgets")
+                    self.cli(*args, expected=1,
+                             contains="relational storage unavailable" if project == "alpha" else "active project required",
+                             PROJECTS_FILE=str(path), **offline)
 
     def test_neuron_cli_rejects_invalid_configuration(self):
         self.cli("neuron", expected=1, contains="usage: brain neuron connect")
