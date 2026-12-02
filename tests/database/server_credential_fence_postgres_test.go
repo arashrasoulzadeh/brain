@@ -97,6 +97,54 @@ func verifyServerCredentialFence(t *testing.T, ctx context.Context, admin *sql.D
 				}
 			})
 		}
+		t.Run("all_operation_footprints", func(t *testing.T) {
+			read := database.ServerCredentialGrant{Database: "database", Table: "items", Operation: "read", ReadColumns: []string{"name"}}
+			write := database.ServerCredentialGrant{Database: "database", Table: "items", Operation: "update", WriteColumns: []string{"rank"}}
+			multi, _, err := store.IssueServerCredential(caller, []database.ServerCredentialGrant{read, write}, time.Hour, allow)
+			if err != nil {
+				t.Fatal(err)
+			}
+			forbidden := write
+			forbidden.WriteColumns = []string{"amount"}
+			for _, requests := range [][]database.ServerCredentialGrant{nil, {read, read}, {read, forbidden}, {forbidden, read}, make([]database.ServerCredentialGrant, 129)} {
+				err := store.WithinServerCredentialScope(caller, multi, requests, func(context.Context, *sql.Tx, database.Namespace) error {
+					t.Fatal("incomplete scope reached transaction work")
+					return nil
+				}, allow)
+				if !errors.Is(err, database.ErrServerCredential) {
+					t.Fatalf("incomplete scope admitted: %v", err)
+				}
+			}
+			requests := []database.ServerCredentialGrant{
+				{Database: "database", Table: "items", Operation: "read", ReadColumns: []string{"name"}},
+				{Database: "database", Table: "items", Operation: "update", WriteColumns: []string{"rank"}},
+			}
+			calls, guards := 0, 0
+			err = store.WithinServerCredentialScope(caller, multi, requests, func(context.Context, *sql.Tx, database.Namespace) error {
+				calls++
+				return nil
+			}, func() error {
+				guards++
+				// Mutating the original footprint cannot change the admitted
+				// read or write columns, at either authorization boundary.
+				requests[0].ReadColumns[0] = "amount"
+				requests[1].WriteColumns[0] = "amount"
+				return nil
+			})
+			if err != nil || calls != 1 || guards != 2 {
+				t.Fatalf("immutable multi-scope fence: calls=%d guards=%d err=%v", calls, guards, err)
+			}
+			// A guard must not be able to convert a denied read into a
+			// different, authorized read by changing its backing slice.
+			request := database.ServerCredentialGrant{Database: "database", Table: "items", Operation: "read", ReadColumns: []string{"amount"}}
+			err = store.CheckServerCredential(caller, multi, request, func() error {
+				request.ReadColumns[0] = "name"
+				return nil
+			})
+			if !errors.Is(err, database.ErrServerCredential) {
+				t.Fatalf("point-in-time footprint changed at admission: %v", err)
+			}
+		})
 		if err := store.RevokeServerCredential(caller, binding.ID, allow); err != nil {
 			t.Fatal("revocation after fence release failed", err)
 		}

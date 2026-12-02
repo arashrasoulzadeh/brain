@@ -118,10 +118,8 @@ func validateServerCredentialScope(scope []ServerCredentialGrant) bool {
 	return true
 }
 
-func serverCredentialAllows(scope []ServerCredentialGrant, request ServerCredentialGrant) bool {
-	if !validServerCredentialGrant(request) || !validateServerCredentialScope(scope) {
-		return false
-	}
+// Both the stored and requested scopes have already been validated.
+func serverCredentialContains(scope []ServerCredentialGrant, request ServerCredentialGrant) bool {
 	for _, grant := range scope {
 		if grant.Database != request.Database || grant.Table != request.Table || grant.Operation != request.Operation {
 			continue
@@ -144,7 +142,7 @@ func serverCredentialAllows(scope []ServerCredentialGrant, request ServerCredent
 // The durable JSONB representation must use the exact issued grant keys.
 // Go's struct decoder otherwise ignores unknown fields and accepts case
 // aliases, which can interpret corrupt storage as an authorized grant.
-func allowsStoredServerCredentialScope(encoded []byte, request ServerCredentialGrant) bool {
+func allowsStoredServerCredentialScope(encoded []byte, requests []ServerCredentialGrant) bool {
 	if len(encoded) > 65536 {
 		return false
 	}
@@ -162,7 +160,15 @@ func allowsStoredServerCredentialScope(encoded []byte, request ServerCredentialG
 		}
 	}
 	var scope []ServerCredentialGrant
-	return json.Unmarshal(encoded, &scope) == nil && serverCredentialAllows(scope, request)
+	if json.Unmarshal(encoded, &scope) != nil || !validateServerCredentialScope(scope) || !validateServerCredentialScope(requests) {
+		return false
+	}
+	for _, request := range requests {
+		if !serverCredentialContains(scope, request) {
+			return false
+		}
+	}
+	return true
 }
 
 func credentialHex(size int) (string, error) {
@@ -303,12 +309,13 @@ func (s *Store) CheckServerCredential(ctx context.Context, binding ServerCredent
 	if !validServerCredentialBinding(ctx, binding) || !validServerCredentialGrant(request) {
 		return ErrServerCredential
 	}
+	requests := cloneServerCredentialScope([]ServerCredentialGrant{request})
 	return s.withServerCredentials(ctx, true, guard, func(ctx context.Context, tx *sql.Tx, table string) error {
-		return checkServerCredentialRow(ctx, tx, table, binding, request, false)
+		return checkServerCredentialRow(ctx, tx, table, binding, requests, false)
 	})
 }
 
-func checkServerCredentialRow(ctx context.Context, tx *sql.Tx, table string, binding ServerCredentialBinding, request ServerCredentialGrant, lock bool) error {
+func checkServerCredentialRow(ctx context.Context, tx *sql.Tx, table string, binding ServerCredentialBinding, requests []ServerCredentialGrant, lock bool) error {
 	query := "SELECT scope FROM " + table + " WHERE id=$1 AND generation=$2 AND NOT revoked AND expires_at>pg_catalog.clock_timestamp()"
 	if lock {
 		query += " FOR SHARE"
@@ -321,7 +328,7 @@ func checkServerCredentialRow(ctx context.Context, tx *sql.Tx, table string, bin
 	if err != nil {
 		return ErrUnavailable
 	}
-	if !allowsStoredServerCredentialScope(encoded, request) {
+	if !allowsStoredServerCredentialScope(encoded, requests) {
 		return ErrServerCredential
 	}
 	return nil
