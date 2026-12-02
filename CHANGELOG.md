@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `90880340` — 2026-12-02 12:54:10 +0330 — test(plugins): cover account pagination, invocation failures and subscription capacity
+  Files: tests/coverage/final-plugin-boundaries.test.ts
+- `9eaed82a` — 2026-12-02 08:44:53 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `f14002ac` — 2026-12-02 12:11:31 +0330 — test(relay): synchronize shutdown with admitted pending request
   Files: tests/coverage/backend-relay.test.ts
 - `7b27d0f7` — 2026-12-02 12:11:15 +0330 — test(tooling): exercise relay request limits and shutdown; fix fixture lint
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `01deb4c6` — 2026-12-01 19:47:27 +0330 — test(clients): extend malformed game fixtures and simplify explicit parser rejection
   Files: clients/android/src/main/kotlin/com/brain/client/GameSnapshot.kt,tests/native/game-snapshots.json
-- `14409d61` — 2026-12-01 16:13:27 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `dc0aff8d` — 2026-12-01 19:43:08 +0330 — test(android): exercise WebSocket upgrade retry and strict frame parsing
-  Files: tests/android/GameWatchTest.kt
