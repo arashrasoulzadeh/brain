@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `c4883442` — 2026-12-02 23:01:05 +0330 — feat(database): isolate fenced write receipts by server credential generation
+  Files: internal/database/server_credential_receipt.go,tests/database/server_credential_fence_postgres_test.go tests/database/server_credential_receipt_postgres_test.go
+- `ee1de824` — 2026-12-02 18:27:27 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `b5bb4a1c` — 2026-12-02 21:57:11 +0330 — feat(database): derive credential aggregate read footprints
   Files: internal/database/aggregate.go,tests/database/server_credential_aggregate_test.go
 - `af3b2956` — 2026-12-02 21:53:40 +0330 — feat(database): admit merged credential batches within a single durable fence
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: docs/plugin-guides/database.md,internal/database/command.go tests/database/command_test.go,tests/database/outbox_admission_test.go
 - `744c3ebd` — 2026-12-02 12:13:25 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
-- `5988feb8` — 2026-12-02 15:41:20 +0330 — test(database): verify scoped handoff and terminal receipt revocation checkpoints
-  Files: tests/database/scoped_capture_postgres_test.go
-- `72ec83f5` — 2026-12-02 15:40:12 +0330 — test(plugin): cover published function database admission and permission denial
-  Files: tests/plugin/database_published_function_admission_test.go,todo.md
