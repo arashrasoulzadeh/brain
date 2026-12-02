@@ -76,7 +76,8 @@ func ParentFromContext(ctx context.Context) (ParentScope, bool) {
 // FunctionHostCallAllowed is the transport-level shape check, not a grant.
 // The trusted handler must still enforce publication and resource policy.
 func FunctionHostCallAllowed(req Request, operation string) bool {
-	if req.Runtime.Kind != UserFunctionRuntimeKind || req.Auth.Capability != req.Artifact.Entrypoint ||
+	if !present(req.ProjectID) || req.Auth.ProjectID != req.ProjectID ||
+		req.Runtime.Kind != UserFunctionRuntimeKind || req.Auth.Capability != req.Artifact.Entrypoint ||
 		req.Artifact.ProjectID != req.ProjectID || req.Auth.Resource == "" || req.ParentID != "" ||
 		req.Auth.OriginalCaller != req.Auth.Caller {
 		return false
