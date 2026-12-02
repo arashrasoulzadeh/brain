@@ -58,3 +58,34 @@ test("formatter formats actual files and propagates parse errors", () => {
     assert.notEqual(run(cwd, "format-typescript.mjs").status, 0);
   } finally { rmSync(cwd, { recursive: true, force: true }); }
 });
+
+test("formatter propagates child termination and startup errors", () => {
+  const cwd = fixture();
+  try {
+    const preload = join(cwd, "preload.mjs");
+    writeFileSync(preload, `import { createRequire, syncBuiltinESMExports } from "node:module";
+import { EventEmitter } from "node:events";
+import assert from "node:assert/strict";
+const childProcess = createRequire(import.meta.url)("node:child_process");
+childProcess.spawn = (command, args, options) => {
+  assert.equal(command, process.execPath);
+  assert.match(args[0], /prettier\\.cjs$/);
+  assert.deepEqual(args.slice(1), ["--write", "plugins/**/*.ts", "tests/**/*.ts"]);
+  assert.equal(options.stdio, "inherit");
+  const child = new EventEmitter();
+  queueMicrotask(() => {
+    if (process.env.FORMATTER_FIXTURE === "error") child.emit("error", new Error("fixture startup failure"));
+    else child.emit("exit", null, "SIGTERM");
+  });
+  return child;
+};
+syncBuiltinESMExports();`);
+    for (const mode of ["signal", "error"]) {
+      const result = spawnSync(process.execPath, ["--import", preload, resolve(root, "scripts", "format-typescript.mjs")], {
+        cwd, encoding: "utf8", env: { ...process.env, FORMATTER_FIXTURE: mode }, timeout: 5000,
+      });
+      assert.equal(result.status, 1, result.stderr);
+      if (mode === "error") assert.match(result.stderr, /formatter could not start: fixture startup failure/);
+    }
+  } finally { rmSync(cwd, { recursive: true, force: true }); }
+});
