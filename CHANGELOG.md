@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `7779ad7b` — 2026-12-02 23:44:21 +0330 — fix(broker): reclaim abandoned expired invocation credentials
+  Files: internal/plugin/broker.go,tests/plugin/broker_expiry_test.go
+- `a0e155e5` — 2026-12-02 20:09:38 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `cba453e4` — 2026-12-02 23:19:07 +0330 — test(database): verify credential receipt recovery and revocation across independent hosts
   Files: tests/database/postgres_test.go,tests/database/server_credential_cross_host_postgres_test.go
 - `0ff6a7bb` — 2026-12-02 19:33:13 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `b5c069b7` — 2026-12-02 15:50:40 +0330 — test(database): exercise delivery runner failure, cancellation and identity boundaries
   Files: tests/database/delivery_runner_test.go
-- `e115dc21` — 2026-12-02 12:16:56 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `61a486fc` — 2026-12-02 15:45:25 +0330 — fix(database): reject ambiguous case aliases in typed command objects
-  Files: docs/plugin-guides/database.md,internal/database/command_json.go tests/database/command_test.go
