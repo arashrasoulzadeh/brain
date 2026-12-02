@@ -82,7 +82,14 @@ pg_catalog.set_config('brain.actor_id', $3, true)`, milliseconds, caller.Project
 	if err := work(ctx, tx, names); err != nil {
 		return err
 	}
+	// Do not consume commit authority for work whose transaction has ended.
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if err := authorizeCommit(); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
 		return err
 	}
 	if err := validateRuntimeScope(ctx, tx, names); err != nil {
