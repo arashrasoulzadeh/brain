@@ -262,6 +262,7 @@ func verifyServerCredentials(t *testing.T, ctx context.Context, admin *sql.DB, s
 	if err := store.CheckServerCredential(caller, expiring, access, allow); !errors.Is(err, database.ErrServerCredential) {
 		t.Fatal("expired binding accepted", err)
 	}
+	verifyServerCredentialFence(t, ctx, admin, store, alpha)
 }
 
 func TestServerCredentialRejectsInvalidAdmission(t *testing.T) {

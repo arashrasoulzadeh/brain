@@ -304,19 +304,27 @@ func (s *Store) CheckServerCredential(ctx context.Context, binding ServerCredent
 		return ErrServerCredential
 	}
 	return s.withServerCredentials(ctx, true, guard, func(ctx context.Context, tx *sql.Tx, table string) error {
-		var encoded []byte
-		err := tx.QueryRowContext(ctx, "SELECT scope FROM "+table+" WHERE id=$1 AND generation=$2 AND NOT revoked AND expires_at>pg_catalog.clock_timestamp()", binding.ID, binding.Generation).Scan(&encoded)
-		if errors.Is(err, sql.ErrNoRows) {
-			return ErrServerCredential
-		}
-		if err != nil {
-			return ErrUnavailable
-		}
-		if !allowsStoredServerCredentialScope(encoded, request) {
-			return ErrServerCredential
-		}
-		return nil
+		return checkServerCredentialRow(ctx, tx, table, binding, request, false)
 	})
+}
+
+func checkServerCredentialRow(ctx context.Context, tx *sql.Tx, table string, binding ServerCredentialBinding, request ServerCredentialGrant, lock bool) error {
+	query := "SELECT scope FROM " + table + " WHERE id=$1 AND generation=$2 AND NOT revoked AND expires_at>pg_catalog.clock_timestamp()"
+	if lock {
+		query += " FOR SHARE"
+	}
+	var encoded []byte
+	err := tx.QueryRowContext(ctx, query, binding.ID, binding.Generation).Scan(&encoded)
+	if errors.Is(err, sql.ErrNoRows) {
+		return ErrServerCredential
+	}
+	if err != nil {
+		return ErrUnavailable
+	}
+	if !allowsStoredServerCredentialScope(encoded, request) {
+		return ErrServerCredential
+	}
+	return nil
 }
 
 // RotateServerCredential replaces the secret and generation atomically.
