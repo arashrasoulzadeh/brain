@@ -504,4 +504,62 @@ func testDatabasePublishedFunction(t *testing.T, native bool) {
 	if err := admin.QueryRowContext(ctx, "SELECT count(*) FROM "+schema+`."public_items" WHERE name=$1`, "operator fixture").Scan(&count); err != nil || count != 1 {
 		t.Fatalf("transaction retry committed %d rows: %v", count, err)
 	}
+
+	// Exercise the saved function revision and permission guard through the
+	// scheduled operator entry point, rather than calling the registry alone.
+	operation = "database.records.transaction"
+	payload = json.RawMessage(`{"idempotency_key":"operator-draft","operations":[{"operation":"records.insert","payload":{"table":"public_items","fields":{"name":"operator draft","owner":"operator:root"}}}]}`)
+	draftPermissions := []string{transactionRoute.Capability, insertRoute.Capability}
+	setPermissions := func(permissions []string) {
+		t.Helper()
+		if err := service.UpdateFunctionPermissions(actor, projectID, "sample", permissions, true); err != nil {
+			t.Fatal(err)
+		}
+	}
+	runDraft := func() (map[string]any, error) {
+		return service.RunFunctionDraftContext(ctx, actor, projectID, "sample", source, nil)
+	}
+	assertDraftRows := func(want int) {
+		t.Helper()
+		var rows int
+		if err := admin.QueryRowContext(ctx, "SELECT count(*) FROM "+schema+`."public_items" WHERE name=$1`, "operator draft").Scan(&rows); err != nil || rows != want {
+			t.Fatalf("operator draft committed %d rows, want %d: %v", rows, want, err)
+		}
+	}
+	setPermissions(draftPermissions[:1])
+	if _, err := runDraft(); err == nil {
+		t.Fatal("operator draft committed without child permission")
+	}
+	assertDraftRows(0)
+	setPermissions(draftPermissions)
+	revokeAfterRead = true
+	if _, err := runDraft(); err == nil {
+		t.Fatal("operator draft committed after saved permissions were revoked")
+	}
+	revokeAfterRead = false
+	assertDraftRows(0)
+	setPermissions(draftPermissions)
+	failAfterStage = true
+	if _, err := runDraft(); err == nil {
+		t.Fatal("failed operator draft committed its staged transaction")
+	}
+	failAfterStage = false
+	assertDraftRows(0)
+	if _, err := service.RunFunctionDraftContext(ctx, actor, projectID, "sample", source+"\n// unsaved revision", nil); err == nil {
+		t.Fatal("unsaved function revision committed a transaction")
+	}
+	assertDraftRows(0)
+	for i := 0; i < 2; i++ {
+		result, err := runDraft()
+		if err != nil || result["database_transaction"] == nil {
+			t.Fatalf("operator draft transaction attempt %d: %v", i, err)
+		}
+		assertDraftRows(1)
+	}
+	setPermissions(draftPermissions[:1])
+	if _, err := runDraft(); err == nil {
+		t.Fatal("retry exposed a transaction receipt after child permission revocation")
+	}
+	assertDraftRows(1)
 }
+
