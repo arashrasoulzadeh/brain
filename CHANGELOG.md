@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `169a2a73` — 2026-12-02 11:43:37 +0330 — test(tooling): cover worker dispatch boundaries and portable formatter failures
+  Files: scripts/format-typescript.mjs,tests/coverage/tooling.test.ts tests/coverage/typescript-worker-boundaries.test.ts
+- `de9d4597` — 2026-12-02 08:12:49 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `b38f68e4` — 2026-12-02 11:41:12 +0330 — test(plugins): cover invitation recovery and IPv6 transport checks
   Files: plugins/files/routes.ts,tests/coverage/invite-https-boundaries.test.ts
 - `76bccaf9` — 2026-12-02 11:39:34 +0330 — test(plugins): cover durable auth and dashboard page validation
@@ -98,8 +102,4 @@ Automatically generated from commits on main.
 - `540bf2f5` — 2026-12-01 19:36:44 +0330 — test(android): verify player argument and session rejection before side effects
   Files: tests/android/NativeHttpBoundaryTest.kt
 - `9f45c5a6` — 2026-12-01 16:04:58 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `a9675901` — 2026-12-01 19:34:41 +0330 — fix(ci): run Flutter Chrome acceptance from conventional test root
-  Files: .github/workflows/coverage.yml
-- `b1928276` — 2026-12-01 16:04:16 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
