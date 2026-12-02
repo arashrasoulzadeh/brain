@@ -206,13 +206,30 @@ func (s *Store) withServerCredentials(ctx context.Context, readOnly bool, guard 
 	if err := ctx.Err(); err != nil {
 		return err
 	}
+	var recheck func() error
 	return s.WithinProject(ctx, readOnly, func(ctx context.Context, tx *sql.Tx, ns Namespace) error {
 		table, err := qualifiedRelation(ns, "_brain_server_credentials")
 		if err != nil {
 			return err
 		}
-		return work(ctx, tx, table)
-	}, guard)
+		if err := work(ctx, tx, table); err != nil {
+			return err
+		}
+		// Read-only credential operations must see the current durable row
+		// again after the external commit guard has run. Never replay writes.
+		if readOnly {
+			recheck = func() error { return work(ctx, tx, table) }
+		}
+		return nil
+	}, func() error {
+		if err := guard(); err != nil {
+			return err
+		}
+		if recheck != nil {
+			return recheck()
+		}
+		return nil
+	})
 }
 
 // IssueServerCredential returns the bearer once, only after durable commit.

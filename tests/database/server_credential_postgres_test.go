@@ -164,6 +164,51 @@ func verifyServerCredentials(t *testing.T, ctx context.Context, admin *sql.DB, s
 	if err := store.CheckServerCredential(caller, first, access, commitDenied()); !errors.Is(err, denied) {
 		t.Fatal("scope check ignored commit guard", err)
 	}
+	t.Run("credential_change_at_commit", func(t *testing.T) {
+		for _, tc := range []struct {
+			name   string
+			change string
+			check  bool
+		}{
+			{"authenticate_revoked", "revoked=true", false},
+			{"authenticate_rotated", "generation=generation+1,digest=repeat('0',64)", false},
+			{"authenticate_expired", "expires_at=pg_catalog.clock_timestamp()-interval '1 second'", false},
+			{"check_revoked", "revoked=true", true},
+			{"check_rotated", "generation=generation+1", true},
+			{"check_expired", "expires_at=pg_catalog.clock_timestamp()-interval '1 second'", true},
+			{"check_scope_changed", "scope='[]'::jsonb", true},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				binding, bearer, err := store.IssueServerCredential(caller, scope, time.Hour, allow)
+				if err != nil {
+					t.Fatal(err)
+				}
+				calls := 0
+				guard := func() error {
+					calls++
+					if calls == 2 {
+						// A separate database connection commits a change
+						// after the initial credential query has completed.
+						_, err := admin.ExecContext(ctx, "UPDATE "+table+" SET "+tc.change+" WHERE id=$1", binding.ID)
+						return err
+					}
+					return nil
+				}
+				if tc.check {
+					err = store.CheckServerCredential(caller, binding, access, guard)
+				} else {
+					var got database.ServerCredentialBinding
+					got, err = store.AuthenticateServerCredential(caller, bearer, guard)
+					if got != (database.ServerCredentialBinding{}) {
+						t.Fatal("stale credential binding escaped")
+					}
+				}
+				if calls != 2 || !errors.Is(err, database.ErrServerCredential) {
+					t.Fatalf("credential change was not fenced: calls=%d err=%v", calls, err)
+				}
+			})
+		}
+	})
 	if _, err := store.AuthenticateServerCredential(caller, first.ID+"."+strings.Repeat("0", 64), allow); !errors.Is(err, database.ErrServerCredential) {
 		t.Fatal("incorrect bearer accepted", err)
 	}
