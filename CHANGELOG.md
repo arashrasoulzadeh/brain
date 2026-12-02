@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `a0f61464` — 2026-12-02 13:01:33 +0330 — test(admin): verify project navigation state isolation and file proxy boundaries
+  Files: tests/admin-ui/dom-harness.mjs,tests/admin-ui/file-proxy.test.mjs tests/admin-ui/project-boundaries.test.mjs
+- `e8ec4be7` — 2026-12-02 09:24:24 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `90880340` — 2026-12-02 12:54:10 +0330 — test(plugins): cover account pagination, invocation failures and subscription capacity
   Files: tests/coverage/final-plugin-boundaries.test.ts
 - `9eaed82a` — 2026-12-02 08:44:53 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `c6c22a32` — 2026-12-01 19:52:56 +0330 — test(clients): verify arena roster limits and explicit recovery sequence validation
   Files: clients/android/src/main/kotlin/com/brain/client/MatchedArena.kt,tests/native/arena-responses.json
-- `9092cdd6` — 2026-12-01 16:17:42 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `01deb4c6` — 2026-12-01 19:47:27 +0330 — test(clients): extend malformed game fixtures and simplify explicit parser rejection
-  Files: clients/android/src/main/kotlin/com/brain/client/GameSnapshot.kt,tests/native/game-snapshots.json
