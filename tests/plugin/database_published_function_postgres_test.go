@@ -484,7 +484,7 @@ func testDatabasePublishedFunction(t *testing.T, native bool) {
 	insertRoute, _ := m.Route("database.records.insert")
 	createAccessRule(t, r, projectID, "operator-function", "operator:root", functions, invokeRoute, "sample", true)
 	createAccessRule(t, r, projectID, "operator-transaction", "operator:root", m, transactionRoute, "", true)
-	createAccessRule(t, r, projectID, "operator-insert", "operator:root", m, insertRoute, "public_items", true)
+	operatorInsertRevision := createAccessRule(t, r, projectID, "operator-insert", "operator:root", m, insertRoute, "public_items", true)
 	if err := r.GrantResource(projectID, m.ID, m.Version, insertRoute.Capability, "public_items"); err != nil {
 		t.Fatal(err)
 	}
@@ -511,12 +511,22 @@ func testDatabasePublishedFunction(t *testing.T, native bool) {
 	// construction and post-worker admission precede it. Reject there and
 	// verify that neither the row nor its idempotency receipt is committed.
 	guardBatch := json.RawMessage(`{"idempotency_key":"operator-final-guard","operations":[{"operation":"records.insert","payload":{"table":"public_items","fields":{"name":"operator final guard","owner":"operator:root"}}}]}`)
+	assertReceiptCount := func(key string, want int) {
+		t.Helper()
+		digest := sha256.Sum256([]byte("sample\x00" + key))
+		boundKey := "function-" + hex.EncodeToString(digest[:])
+		var receipts int
+		if err := admin.QueryRowContext(ctx, "SELECT count(*) FROM "+schema+`."_brain_idempotency" WHERE actor_id=$1 AND operation=$2 AND resource=$3 AND retry_key=$4`, "operator:root", "records.transaction", "transaction", boundKey).Scan(&receipts); err != nil || receipts != want {
+			t.Fatalf("transaction %s stored %d receipts, want %d: %v", key, receipts, want, err)
+		}
+	}
 	assertGuardRows := func(want int) {
 		t.Helper()
 		var rows int
 		if err := admin.QueryRowContext(ctx, "SELECT count(*) FROM "+schema+`."public_items" WHERE name=$1`, "operator final guard").Scan(&rows); err != nil || rows != want {
 			t.Fatalf("final guard committed %d rows, want %d: %v", rows, want, err)
 		}
+		assertReceiptCount("operator-final-guard", want)
 	}
 	for _, denied := range []string{transactionRoute.Capability, insertRoute.Capability} {
 		parentChecks := 0
@@ -547,6 +557,55 @@ func testDatabasePublishedFunction(t *testing.T, native bool) {
 		}
 		assertGuardRows(1)
 	}
+
+	// A later child must roll back earlier writes and must not reserve the
+	// batch retry key. The second insert deliberately violates NOT NULL.
+	partialBatch := json.RawMessage(`{"idempotency_key":"operator-partial","operations":[{"operation":"records.insert","payload":{"table":"public_items","fields":{"name":"operator partial first","owner":"operator:root"}}},{"operation":"records.insert","payload":{"table":"public_items","fields":{"name":"operator partial second"}}}]}`)
+	assertPartialRows := func(want int) {
+		t.Helper()
+		var rows int
+		if err := admin.QueryRowContext(ctx, "SELECT count(*) FROM "+schema+`."public_items" WHERE name IN ($1,$2)`, "operator partial first", "operator partial second").Scan(&rows); err != nil || rows != want {
+			t.Fatalf("partial transaction committed %d rows, want %d: %v", rows, want, err)
+		}
+	}
+	response, err := r.InvokeFunctionTransactionContext(ctx, projectID, "operator:root", "sample", partialBatch, allow)
+	if !errors.Is(err, plugin.ErrModelConflict) || response.Success || len(response.Payload) != 0 {
+		t.Fatalf("constraint failure did not reject whole batch: %v", err)
+	}
+	assertPartialRows(0)
+	assertReceiptCount("operator-partial", 0)
+	fixedBatch := json.RawMessage(`{"idempotency_key":"operator-partial","operations":[{"operation":"records.insert","payload":{"table":"public_items","fields":{"name":"operator partial first","owner":"operator:root"}}},{"operation":"records.insert","payload":{"table":"public_items","fields":{"name":"operator partial second","owner":"operator:root"}}}]}`)
+	var savedIDs []string
+	for i := 0; i < 2; i++ {
+		response, err := r.InvokeFunctionTransactionContext(ctx, projectID, "operator:root", "sample", fixedBatch, allow)
+		var receipt struct {
+			Results []struct {
+				Record struct {
+					ID string `json:"id"`
+				} `json:"record"`
+			} `json:"results"`
+		}
+		if err != nil || !response.Success || json.Unmarshal(response.Payload, &receipt) != nil || len(receipt.Results) != 2 {
+			t.Fatalf("corrected batch attempt %d did not return two records: %v", i, err)
+		}
+		for j, result := range receipt.Results {
+			if result.Record.ID == "" {
+				t.Fatal("transaction receipt missing record identity")
+			}
+			if i == 0 {
+				savedIDs = append(savedIDs, result.Record.ID)
+			} else if result.Record.ID != savedIDs[j] {
+				t.Fatal("replayed receipt changed record identity")
+			}
+		}
+		assertPartialRows(2)
+		assertReceiptCount("operator-partial", 1)
+	}
+	if response, err := r.InvokeFunctionTransactionContext(ctx, projectID, "operator:root", "sample", partialBatch, allow); !errors.Is(err, plugin.ErrModelConflict) || response.Success || len(response.Payload) != 0 {
+		t.Fatalf("changed batch replay did not reject conflicting digest: %v", err)
+	}
+	assertPartialRows(2)
+	assertReceiptCount("operator-partial", 1)
 
 	// Exercise the saved function revision and permission guard through the
 	// scheduled operator entry point, rather than calling the registry alone.
@@ -604,5 +663,14 @@ func testDatabasePublishedFunction(t *testing.T, native bool) {
 		t.Fatal("retry exposed a transaction receipt after child permission revocation")
 	}
 	assertDraftRows(1)
+
+	// A saved receipt is not an authorization credential. Revoke the
+	// persisted actor rule and deny a replay even with all function grants.
+	revokeAccessRule(t, r, projectID, "operator-insert", operatorInsertRevision)
+	if response, err := r.InvokeFunctionTransactionContext(ctx, projectID, "operator:root", "sample", fixedBatch, allow); !errors.Is(err, plugin.ErrActorDenied) || response.Success || len(response.Payload) != 0 {
+		t.Fatalf("revoked actor replay exposed a durable receipt: %v", err)
+	}
+	assertPartialRows(2)
+	assertReceiptCount("operator-partial", 1)
 }
 
