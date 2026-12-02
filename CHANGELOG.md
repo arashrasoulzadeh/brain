@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `5e5aeb68` — 2026-12-02 16:40:00 +0330 — fix(execution): enforce project binding in function host call guard
+  Files: internal/execution/host_call.go,tests/execution/function_host_scope_test.go
+- `d1220fb7` — 2026-12-02 16:37:52 +0330 — fix(execution): fence host call responses after cancellation
+  Files: internal/execution/host_call.go,tests/execution/host_call_boundary_test.go
+- `67a42c96` — 2026-12-02 13:07:24 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `25181650` — 2026-12-02 16:36:15 +0330 — fix(test): restore PostgreSQL regression compilation after import coverage change
   Files: tests/database/postgres_test.go
 - `68355d1b` — 2026-12-02 12:39:14 +0000 — docs: update changelog [skip ci]
@@ -96,10 +102,4 @@ Automatically generated from commits on main.
 - `c57dba1c` — 2026-12-02 13:26:18 +0330 — test(database): enforce function transaction size limit after retry-key binding
   Files: tests/database/function_transaction_test.go
 - `7fcf200d` — 2026-12-02 09:55:53 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `9f249366` — 2026-12-02 13:23:54 +0330 — test(database): verify operator draft commit and replay recheck saved permissions and revision
-  Files: tests/plugin/database_published_function_postgres_test.go
-- `d5b3f968` — 2026-12-02 13:23:01 +0330 — style(tests): format PostgreSQL observation rollback fixture
-  Files: tests/database/observation_claims_postgres_test.go
-- `c4926301` — 2026-12-02 09:52:27 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
