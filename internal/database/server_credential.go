@@ -47,6 +47,10 @@ func serverCredentialPlan(ns Namespace) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	owner, err := QuoteIdentifier(ns.Owner)
+	if err != nil {
+		return nil, err
+	}
 	writer, err := QuoteIdentifier(ns.Writer)
 	if err != nil {
 		return nil, err
@@ -57,6 +61,8 @@ func serverCredentialPlan(ns Namespace) ([]string, error) {
 		"ALTER TABLE " + table + " FORCE ROW LEVEL SECURITY",
 		"DROP POLICY IF EXISTS _brain_credential_host ON " + table,
 		"CREATE POLICY _brain_credential_host ON " + table + " TO " + runtime + " USING (pg_catalog.current_setting('brain.actor_id',true)='" + ServerCredentialPrincipal + "') WITH CHECK (pg_catalog.current_setting('brain.actor_id',true)='" + ServerCredentialPrincipal + "')",
+		"DROP POLICY IF EXISTS _brain_credential_retired_owner ON " + table,
+		"CREATE POLICY _brain_credential_retired_owner ON " + table + " FOR SELECT TO " + owner + " USING (revoked)",
 		"REVOKE ALL ON " + table + " FROM PUBLIC, " + runtime + ", " + writer,
 		"GRANT SELECT, INSERT ON " + table + " TO " + runtime,
 		"GRANT UPDATE (digest,generation,expires_at,revoked) ON " + table + " TO " + runtime,

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -138,17 +139,22 @@ func (s *Store) withinCompiledServerCredentialCommand(ctx context.Context, bindi
 		catalog = table
 		return []ServerCredentialGrant{grant}, nil
 	}, func(ctx context.Context, tx *sql.Tx, ns Namespace) error {
-		if !command.IsWrite() {
-			policy, err := storedReadExposure(ctx, tx, ns, catalog)
-			if err != nil {
-				return err
-			}
-			if policy.Mode == "private" && policy.ServerReads {
-				if _, err := tx.ExecContext(ctx, `SELECT pg_catalog.set_config('brain.server_read_table',$1,true),
+		policy, err := storedReadExposure(ctx, tx, ns, catalog)
+		if err != nil {
+			return err
+		}
+		operation := ""
+		published := policy.Mode == "private" && policy.ServerReads
+		if command.IsWrite() {
+			operation = footprint.Operation
+			published = policy.Mode == "private" && slices.Contains(policy.ServerWrites, operation)
+		}
+		if published {
+			if _, err := tx.ExecContext(ctx, `SELECT pg_catalog.set_config('brain.server_read_table',$1,true),
 pg_catalog.set_config('brain.server_read_id',$2,true),
-pg_catalog.set_config('brain.server_read_generation',$3,true)`, command.Table, binding.ID, strconv.FormatInt(binding.Generation, 10)); err != nil {
-					return ErrUnavailable
-				}
+pg_catalog.set_config('brain.server_read_generation',$3,true),
+pg_catalog.set_config('brain.server_write_operation',$4,true)`, command.Table, binding.ID, strconv.FormatInt(binding.Generation, 10), operation); err != nil {
+				return ErrUnavailable
 			}
 		}
 		return work(ctx, tx, ns, statement, footprint, catalog)

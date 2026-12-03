@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"slices"
 )
 
 // ReplayServerCredentialWrite authorizes the entire host-compiled write
@@ -76,6 +77,10 @@ func serverCredentialReceiptDigest(binding ServerCredentialBinding, scope []Serv
 // Work may execute only the compiled statement and return its bounded result;
 // existing row policies still apply. No plugin or client receives SQL.
 func (s *Store) ReplayCompiledServerCredentialWrite(ctx context.Context, binding ServerCredentialBinding, kind string, payload []byte, work func(context.Context, *sql.Tx, Namespace, Statement) (json.RawMessage, error), guard func() error) (json.RawMessage, error) {
+	return s.replayCompiledServerCredentialWrite(ctx, binding, kind, payload, work, guard, false)
+}
+
+func (s *Store) replayCompiledServerCredentialWrite(ctx context.Context, binding ServerCredentialBinding, kind string, payload []byte, work func(context.Context, *sql.Tx, Namespace, Statement) (json.RawMessage, error), guard func() error, requirePublication bool) (json.RawMessage, error) {
 	if work == nil || guard == nil {
 		return nil, ErrScopeRequired
 	}
@@ -90,7 +95,19 @@ func (s *Store) ReplayCompiledServerCredentialWrite(ctx context.Context, binding
 		return nil, ErrServerCredential
 	}
 	var result json.RawMessage
-	err = s.withinCompiledServerCredentialCommand(ctx, binding, command, func(ctx context.Context, tx *sql.Tx, ns Namespace, statement Statement, grant ServerCredentialGrant, _ Table) error {
+	err = s.withinCompiledServerCredentialCommand(ctx, binding, command, func(ctx context.Context, tx *sql.Tx, ns Namespace, statement Statement, grant ServerCredentialGrant, table Table) error {
+		if requirePublication {
+			// A stored receipt is not permission to return a result after
+			// publication is withdrawn. Check the reviewed policy before
+			// consulting the journal, not only when executing a new effect.
+			policy, err := storedReadExposure(ctx, tx, ns, table)
+			if err != nil {
+				return err
+			}
+			if policy.Mode != "private" || !slices.Contains(policy.ServerWrites, grant.Operation) {
+				return ErrServerCredential
+			}
+		}
 		version, fingerprint, err := registeredFingerprint(ctx, tx, ns, command.Table)
 		if err != nil {
 			return err
@@ -133,7 +150,7 @@ func (s *Store) WriteCompiledServerCredentialCommand(ctx context.Context, bindin
 	if err != nil {
 		return nil, err
 	}
-	return s.ReplayCompiledServerCredentialWrite(ctx, binding, kind, payload, func(ctx context.Context, tx *sql.Tx, _ Namespace, statement Statement) (json.RawMessage, error) {
+	return s.replayCompiledServerCredentialWrite(ctx, binding, kind, payload, func(ctx context.Context, tx *sql.Tx, _ Namespace, statement Statement) (json.RawMessage, error) {
 		rows, err := ExecuteRows(ctx, tx, statement, 1)
 		if err != nil {
 			return nil, err
@@ -143,5 +160,5 @@ func (s *Store) WriteCompiledServerCredentialCommand(ctx context.Context, bindin
 		}
 		// The compiler restricts mutation RETURNING to id and version.
 		return json.Marshal(map[string]interface{}{"table": command.Table, "record": rows[0]})
-	}, guard)
+	}, guard, true)
 }

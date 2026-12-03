@@ -109,5 +109,33 @@ func verifyServerCredentialReceipts(t *testing.T, ctx context.Context, admin *sq
 		if err := admin.QueryRowContext(ctx, "SELECT count(*) FROM "+schema+`."_brain_idempotency" WHERE actor_id=$1 AND operation='credential.write.v1' AND resource IN ($2,$3)`, database.ServerCredentialPrincipal, first.ID, second.ID).Scan(&rows); err != nil || rows != 4 {
 			t.Fatalf("unexpected credential receipts: %d, %v", rows, err)
 		}
+		journal := schema + `."_brain_idempotency"`
+		if _, err := admin.ExecContext(ctx, "UPDATE "+journal+" SET created_at=pg_catalog.clock_timestamp()-interval '31 days' WHERE actor_id=$1 AND operation='credential.write.v1' AND resource IN ($2,$3) AND retry_key IN ('retry','new')", database.ServerCredentialPrincipal, first.ID, second.ID); err != nil {
+			t.Fatal(err)
+		}
+		for _, limit := range []int{0, 1001} {
+			if count, err := database.ReclaimRevokedServerCredentialReceipts(ctx, admin, projectID, limit); !errors.Is(err, database.ErrQuery) || count != 0 {
+				t.Fatalf("invalid cleanup limit: %d, %v", count, err)
+			}
+		}
+		for _, want := range []int64{1, 1, 0} {
+			if count, err := database.ReclaimRevokedServerCredentialReceipts(ctx, admin, projectID, 1); err != nil || count != want {
+				t.Fatalf("bounded receipt reclamation: %d, %v, want %d", count, err, want)
+			}
+		}
+		if err := admin.QueryRowContext(ctx, "SELECT count(*) FROM "+journal+" WHERE actor_id=$1 AND operation='credential.write.v1' AND resource IN ($2,$3)", database.ServerCredentialPrincipal, first.ID, second.ID).Scan(&rows); err != nil || rows != 2 {
+			t.Fatalf("recent or live credential receipts removed: %d, %v", rows, err)
+		}
+		run(second, scope, "retry", digest, allow, nil, 5, 2)
+		run(rotated, scope, "new", digest, allow, database.ErrServerCredential, 5, 0)
+		if _, _, err := store.RotateServerCredential(caller, rotated, time.Hour, allow); !errors.Is(err, database.ErrServerCredential) {
+			t.Fatal("retired credential resurrected", err)
+		}
+		if err := store.WithinProject(caller, false, func(ctx context.Context, tx *sql.Tx, _ database.Namespace) error {
+			_, err := tx.ExecContext(ctx, "DELETE FROM "+journal+" WHERE resource=$1", second.ID)
+			return err
+		}, allow); err == nil {
+			t.Fatal("runtime acquired receipt deletion privileges")
+		}
 	})
 }
