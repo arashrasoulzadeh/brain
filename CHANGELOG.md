@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `4219a966` — 2026-12-04 02:06:50 +0330 — feat(database): publish server credential writes and reclaim retired receipts
+  Files: internal/database/exposure.go,internal/database/exposure_store.go internal/database/provision.go,internal/database/server_credential.go internal/database/server_credential_command.go,internal/database/server_credential_receipt.go internal/database/server_credential_reclaim.go,internal/database/server_write_exposure.go internal/database/transaction.go,tests/database/server_credential_receipt_postgres_test.go tests/plugin/database_published_function_postgres_test.go,tests/plugin/server_credential_writes_postgres_test.go
+- `7c007c26` — 2026-12-03 11:34:23 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `f97fea08` — 2026-12-03 15:04:10 +0330 — feat(broker): integrate reviewed server-only database reads
   Files: internal/database/exposure.go,internal/database/exposure_store.go internal/database/server_credential_command.go,internal/database/transaction.go internal/plugin/relational_storage.go,internal/plugin/server_credential_database.go tests/plugin/database_published_function_postgres_test.go,tests/plugin/server_credential_database_postgres_test.go tests/plugin/server_credential_database_test.go
 - `f6c2446f` — 2026-12-03 10:53:13 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `67e5a2e9` — 2026-12-02 16:05:23 +0330 — fix(execution): reject symlinked runtime source parent directories
   Files: internal/execution/runtime_identity.go,tests/execution/runtime_identity_symlink_test.go
-- `52fee53d` — 2026-12-02 16:02:53 +0330 — test(execution): verify function profile output size and envelope boundaries
-  Files: tests/execution/function_profile_limits_test.go
-- `ae4d63c7` — 2026-12-02 15:58:36 +0330 — fix(database): reject ambiguous nested legacy import data without advancing checkpoints
-  Files: internal/database/import.go,internal/database/legacy_mapping.go tests/database/legacy_snapshot_postgres_test.go,tests/database/postgres_test.go todo.md
