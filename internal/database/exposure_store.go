@@ -5,6 +5,7 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"slices"
 	"strings"
 
 	"brain/internal/project"
@@ -36,7 +37,7 @@ func checkExposurePolicyNames(ctx context.Context, tx *sql.Tx, ns Namespace, tab
 	var extra bool
 	err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_policy p
 JOIN pg_catalog.pg_class c ON c.oid=p.polrelid JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
-WHERE n.nspname=$1 AND c.relname=$2 AND p.polname NOT IN ('_brain_operator','_brain_server_read','_brain_published_read','_brain_published_insert','_brain_published_update','_brain_published_delete'))`, ns.Schema, table).Scan(&extra)
+WHERE n.nspname=$1 AND c.relname=$2 AND p.polname NOT IN ('_brain_operator','_brain_server_read','_brain_server_write_select','_brain_server_insert','_brain_server_update','_brain_server_delete','_brain_published_read','_brain_published_insert','_brain_published_update','_brain_published_delete'))`, ns.Schema, table).Scan(&extra)
 	if err != nil || extra {
 		return ErrSchemaDrift
 	}
@@ -47,21 +48,29 @@ func verifyReadExposurePolicy(ctx context.Context, tx *sql.Tx, ns Namespace, tab
 	if err := checkExposurePolicyNames(ctx, tx, ns, table.Name); err != nil {
 		return err
 	}
-	var total, read, insert, update, remove, server int
+	var total, read, insert, update, remove, server, serverSelect, serverInsert, serverUpdate, serverDelete int
 	err := tx.QueryRowContext(ctx, `SELECT count(*) FILTER (WHERE p.polname<>'_brain_operator'),
  count(*) FILTER (WHERE p.polname='_brain_server_read' AND p.polcmd='r'),
+ count(*) FILTER (WHERE p.polname='_brain_server_write_select' AND p.polcmd='r'),
+ count(*) FILTER (WHERE p.polname='_brain_server_insert' AND p.polcmd='a'),
+ count(*) FILTER (WHERE p.polname='_brain_server_update' AND p.polcmd='w'),
+ count(*) FILTER (WHERE p.polname='_brain_server_delete' AND p.polcmd='d'),
  count(*) FILTER (WHERE p.polname='_brain_published_read' AND p.polcmd='r'),
  count(*) FILTER (WHERE p.polname='_brain_published_insert' AND p.polcmd='a'),
  count(*) FILTER (WHERE p.polname='_brain_published_update' AND p.polcmd='w'),
  count(*) FILTER (WHERE p.polname='_brain_published_delete' AND p.polcmd='d')
  FROM pg_catalog.pg_policy p JOIN pg_catalog.pg_class c ON c.oid=p.polrelid
  JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
- WHERE n.nspname=$1 AND c.relname=$2`, ns.Schema, table.Name).Scan(&total, &server, &read, &insert, &update, &remove)
-	if err != nil || total != server+read+insert+update+remove {
+ WHERE n.nspname=$1 AND c.relname=$2`, ns.Schema, table.Name).Scan(&total, &server, &serverSelect, &serverInsert, &serverUpdate, &serverDelete, &read, &insert, &update, &remove)
+	if err != nil || total != server+serverSelect+serverInsert+serverUpdate+serverDelete+read+insert+update+remove {
 		return ErrSchemaDrift
 	}
 	if policy.Mode == "private" {
-		if read+insert+update+remove != 0 || (server == 1) != policy.ServerReads {
+		if read+insert+update+remove != 0 || (server == 1) != policy.ServerReads ||
+			(serverSelect == 1) != (len(policy.ServerWrites) != 0) ||
+			(serverInsert == 1) != slices.Contains(policy.ServerWrites, "insert") ||
+			(serverUpdate == 1) != slices.Contains(policy.ServerWrites, "update") ||
+			(serverDelete == 1) != slices.Contains(policy.ServerWrites, "delete") {
 			return ErrSchemaDrift
 		}
 		if policy.ServerReads {
@@ -74,9 +83,24 @@ WHERE n.nspname=$1 AND c.relname=$2 AND p.polname='_brain_server_read' AND p.pol
 				return ErrSchemaDrift
 			}
 		}
+		if len(policy.ServerWrites) != 0 {
+			// Disallow hidden unique keys, cascades and unreviewed trigger
+			// effects until relationship-aware authorization is available.
+			if err := verifyOwnerWriteSafety(ctx, tx, ns, table.Name); err != nil {
+				return err
+			}
+			var matches int
+			err := tx.QueryRowContext(ctx, `SELECT count(*) FROM pg_catalog.pg_policy p
+JOIN pg_catalog.pg_class c ON c.oid=p.polrelid JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+WHERE n.nspname=$1 AND c.relname=$2 AND p.polname IN ('_brain_server_write_select','_brain_server_insert','_brain_server_update','_brain_server_delete')
+AND pg_catalog.obj_description(p.oid,'pg_policy')=$3`, ns.Schema, table.Name, exposureDigest(policy)).Scan(&matches)
+			if err != nil || matches != len(policy.ServerWrites)+1 {
+				return ErrSchemaDrift
+			}
+		}
 		return nil
 	}
-	if server != 0 {
+	if server+serverSelect+serverInsert+serverUpdate+serverDelete != 0 {
 		return ErrSchemaDrift
 	}
 	writes := policy.Writes

@@ -11,6 +11,7 @@ import (
 type ReadExposure struct {
 	Mode          string              `json:"mode"`
 	ServerReads   bool                `json:"server_reads,omitempty"`
+	ServerWrites  []string            `json:"server_writes,omitempty"`
 	OwnerColumn   string              `json:"owner_column,omitempty"`
 	ReadColumns   []string            `json:"read_columns,omitempty"`
 	FilterColumns []string            `json:"filter_columns,omitempty"`
@@ -75,9 +76,9 @@ func validateReadExposure(table Table, policy ReadExposure) error {
 		if policy.Writes != nil || policy.OwnerColumn != "" || len(policy.ReadColumns)+len(policy.FilterColumns)+len(policy.SortColumns) != 0 {
 			return ErrQuery
 		}
-		return nil
+		return validateServerWriteExposure(policy.ServerWrites)
 	}
-	if policy.ServerReads {
+	if policy.ServerReads || len(policy.ServerWrites) != 0 {
 		return ErrQuery // Server-only publication must remain private to application actors.
 	}
 	if _, err := PublishedRelation(table, policy); err != nil {
@@ -112,6 +113,10 @@ func ReadExposurePlan(ns Namespace, table Table, policy ReadExposure) ([]string,
 	}
 	plan := []string{
 		"DROP POLICY IF EXISTS _brain_server_read ON " + target,
+		"DROP POLICY IF EXISTS _brain_server_write_select ON " + target,
+		"DROP POLICY IF EXISTS _brain_server_insert ON " + target,
+		"DROP POLICY IF EXISTS _brain_server_update ON " + target,
+		"DROP POLICY IF EXISTS _brain_server_delete ON " + target,
 		"DROP POLICY IF EXISTS _brain_published_read ON " + target,
 		"DROP POLICY IF EXISTS _brain_published_insert ON " + target,
 		"DROP POLICY IF EXISTS _brain_published_update ON " + target,
@@ -136,7 +141,11 @@ func ReadExposurePlan(ns Namespace, table Table, policy ReadExposure) ([]string,
 			plan = append(plan, "CREATE POLICY _brain_server_read ON "+target+" FOR SELECT TO "+runtime+" USING ("+condition+")",
 				"COMMENT ON POLICY _brain_server_read ON "+target+" IS '"+exposureDigest(policy)+"'")
 		}
-		return plan, nil
+		writes, err := serverWriteExposurePlan(ns, table.Name, target, runtime, policy)
+		if err != nil {
+			return nil, err
+		}
+		return append(plan, writes...), nil
 	}
 	const actor = "pg_catalog.current_setting('brain.actor_id',true)"
 	const prefix = "('user:' || pg_catalog.current_setting('brain.project_id',true) || ':')"
