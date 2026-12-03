@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `f97fea08` — 2026-12-03 15:04:10 +0330 — feat(broker): integrate reviewed server-only database reads
+  Files: internal/database/exposure.go,internal/database/exposure_store.go internal/database/server_credential_command.go,internal/database/transaction.go internal/plugin/relational_storage.go,internal/plugin/server_credential_database.go tests/plugin/database_published_function_postgres_test.go,tests/plugin/server_credential_database_postgres_test.go tests/plugin/server_credential_database_test.go
+- `f6c2446f` — 2026-12-03 10:53:13 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `5c1109fa` — 2026-12-03 14:22:54 +0330 — feat(database): execute scoped credential commands with durable receipts
   Files: internal/database/command.go,internal/database/server_credential.go internal/database/server_credential_command.go,internal/database/server_credential_fence.go internal/database/server_credential_receipt.go,tests/database/server_credential_compiled_postgres_test.go
 - `2c9d7fdf` — 2026-12-03 10:38:18 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: tests/execution/function_profile_limits_test.go
 - `ae4d63c7` — 2026-12-02 15:58:36 +0330 — fix(database): reject ambiguous nested legacy import data without advancing checkpoints
   Files: internal/database/import.go,internal/database/legacy_mapping.go tests/database/legacy_snapshot_postgres_test.go,tests/database/postgres_test.go todo.md
-- `4c704ce9` — 2026-12-02 15:56:32 +0330 — test(database): verify server credential commit rollback and invalid scope boundaries
-  Files: tests/database/server_credential_postgres_test.go
-- `97104b53` — 2026-12-02 12:24:37 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
