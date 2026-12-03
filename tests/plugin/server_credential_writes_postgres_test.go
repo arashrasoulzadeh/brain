@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"testing"
 	"time"
 
@@ -46,7 +47,7 @@ func verifyReviewedServerWrites(t *testing.T, ctx context.Context, admin *sql.DB
 			return r.ExecuteServerCredentialCommand(ctx, projectID, bearer, "records."+kind, json.RawMessage(body))
 		}
 		insert := `{"table":"server_mutations","fields":{"name":"one"},"idempotency_key":"insert"}`
-		if result, err := run("insert", insert); err == nil || result != nil {
+		if result, err := run("insert", insert); !errors.Is(err, plugin.ErrActorDenied) || result != nil {
 			t.Fatal("unreviewed write succeeded")
 		}
 		review, err := database.ReviewSchema(ctx, admin, projectID, name)
@@ -65,12 +66,35 @@ func verifyReviewedServerWrites(t *testing.T, ctx context.Context, admin *sql.DB
 			t.Fatalf("invalid insert receipt: %s, %v", raw, err)
 		}
 		id := receipt.Record["id"]
-		if retry, err := run("insert", insert); err != nil || string(retry) != string(raw) {
-			t.Fatalf("insert replay failed: %s, %v", retry, err)
+		// JSONB may reorder keys and add whitespace. Assert the actual
+		// response fields and durable effects instead of wire formatting.
+		assertReplay := func(kind, body, version string) {
+			t.Helper()
+			retry, err := run(kind, body)
+			var replay struct {
+				Table  string
+				Record map[string]string
+			}
+			if err != nil || json.Unmarshal(retry, &replay) != nil || replay.Table != name ||
+				!maps.Equal(replay.Record, map[string]string{"id": id, database.VersionColumn: version}) {
+				t.Fatalf("%s replay failed: %s, %v", kind, retry, err)
+			}
+		}
+		assertReplay("insert", insert, "1")
+		ns, _ := database.Names(projectID)
+		schema, _ := database.QuoteIdentifier(ns.Schema)
+		var count int
+		if err := admin.QueryRowContext(ctx, "SELECT count(*) FROM "+schema+`."server_mutations"`).Scan(&count); err != nil || count != 1 {
+			t.Fatalf("insert replay duplicated durable effect: %d, %v", count, err)
 		}
 		update := fmt.Sprintf(`{"table":"server_mutations","id":%q,"version":"1","fields":{"name":"two"},"idempotency_key":"update"}`, id)
 		if raw, err := run("update", update); err != nil || json.Unmarshal(raw, &receipt) != nil || receipt.Record[database.VersionColumn] != "2" {
 			t.Fatalf("update failed: %s, %v", raw, err)
+		}
+		assertReplay("update", update, "2")
+		var savedName, savedVersion string
+		if err := admin.QueryRowContext(ctx, "SELECT name,_brain_version::text FROM "+schema+`."server_mutations" WHERE id=$1`, id).Scan(&savedName, &savedVersion); err != nil || savedName != "two" || savedVersion != "2" {
+			t.Fatalf("update replay changed durable record: %q/%q, %v", savedName, savedVersion, err)
 		}
 		if raw, err := run("list", `{"table":"server_mutations","columns":["name"]}`); err != nil || string(raw) == "" {
 			t.Fatalf("read failed: %v", err)
@@ -93,11 +117,12 @@ func verifyReviewedServerWrites(t *testing.T, ctx context.Context, admin *sql.DB
 		if raw, err := run("delete", remove); err != nil || !json.Valid(raw) {
 			t.Fatalf("delete failed: %v", err)
 		}
-		ns, _ := database.Names(projectID)
-		schema, _ := database.QuoteIdentifier(ns.Schema)
-		var count int
+		assertReplay("delete", remove, "2")
 		if err := admin.QueryRowContext(ctx, "SELECT count(*) FROM "+schema+`."server_mutations"`).Scan(&count); err != nil || count != 0 {
 			t.Fatalf("unexpected durable effects: %d, %v", count, err)
+		}
+		if err := admin.QueryRowContext(ctx, "SELECT count(*) FROM "+schema+`."_brain_outbox" WHERE table_name=$1 AND record_id=$2`, name, id).Scan(&count); err != nil || count != 3 {
+			t.Fatalf("retries duplicated outbox effects: %d, %v", count, err)
 		}
 		review, err = database.ReviewSchema(ctx, admin, projectID, name)
 		if err != nil {
