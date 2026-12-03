@@ -25,6 +25,15 @@ func (s *Store) WithinServerCredentialScope(ctx context.Context, binding ServerC
 		return ErrServerCredential
 	}
 	requests = cloneServerCredentialScope(requests)
+	return s.withinPreparedServerCredentialScope(ctx, binding, func(context.Context, *sql.Tx, Namespace) ([]ServerCredentialGrant, error) {
+		return requests, nil
+	}, work, guard)
+}
+
+// withinPreparedServerCredentialScope locks the live credential before catalog
+// preparation, authorizes the resulting immutable footprint, then runs work.
+// Preparation is trusted host code and must not perform application effects.
+func (s *Store) withinPreparedServerCredentialScope(ctx context.Context, binding ServerCredentialBinding, prepare func(context.Context, *sql.Tx, Namespace) ([]ServerCredentialGrant, error), work func(context.Context, *sql.Tx, Namespace) error, guard func() error) error {
 	ns, err := Names(binding.ProjectID)
 	if err != nil {
 		return err
@@ -41,9 +50,18 @@ func (s *Store) WithinServerCredentialScope(ctx context.Context, binding ServerC
 		}
 		return nil
 	}, func(ctx context.Context, tx *sql.Tx, table string) error {
-		if err := checkServerCredentialRow(ctx, tx, table, binding, requests, true); err != nil {
+		encoded, err := readServerCredentialRow(ctx, tx, table, binding, true)
+		if err != nil {
 			return err
 		}
+		requests, err := prepare(ctx, tx, ns)
+		if err != nil {
+			return err
+		}
+		if !validateServerCredentialScope(requests) || !allowsStoredServerCredentialScope(encoded, requests) {
+			return ErrServerCredential
+		}
+		requests = cloneServerCredentialScope(requests)
 		// Recheck the exact same immutable footprint, without repeating work.
 		recheck = func() error {
 			return checkServerCredentialRow(ctx, tx, table, binding, requests, false)

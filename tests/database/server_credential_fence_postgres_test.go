@@ -16,6 +16,7 @@ import (
 func verifyServerCredentialFence(t *testing.T, ctx context.Context, admin *sql.DB, store *database.Store, projectID string) {
 	t.Helper()
 	verifyServerCredentialReceipts(t, ctx, admin, store, projectID)
+	verifyCompiledServerCredentialCommand(t, ctx, admin, store, projectID)
 	t.Run("server_credential_fence", func(t *testing.T) {
 		caller := project.WithCaller(ctx, projectID, database.ServerCredentialPrincipal)
 		grant := database.ServerCredentialGrant{Database: "database", Table: "items", Operation: "read", ReadColumns: []string{"name"}}

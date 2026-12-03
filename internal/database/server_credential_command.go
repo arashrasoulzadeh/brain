@@ -1,6 +1,9 @@
 package database
 
 import (
+	"context"
+	"database/sql"
+	"encoding/json"
 	"strconv"
 	"strings"
 )
@@ -46,4 +49,55 @@ func CompileServerCredentialCommand(ns Namespace, databaseName string, table Tab
 	default:
 		return Statement{}, ServerCredentialGrant{}, ErrServerCredential
 	}
+}
+
+// WithinCompiledServerCredentialCommand is a host-only bridge between a
+// structured record request and its durable credential fence. The broker
+// must separately authorize the exact request at admission and commit.
+// Catalog inspection and SQL compilation occur under the same transaction
+// and credential lock as work. This does not grant application row access:
+// existing PostgreSQL row policies and production feature gates still apply.
+// Work must not execute unrelated SQL or disclose the statement to a worker.
+func (s *Store) WithinCompiledServerCredentialCommand(ctx context.Context, binding ServerCredentialBinding, kind string, payload []byte, work func(context.Context, *sql.Tx, Namespace, Statement) error, guard func() error) error {
+	if work == nil || guard == nil {
+		return ErrScopeRequired
+	}
+	if !validServerCredentialBinding(ctx, binding) {
+		return ErrServerCredential
+	}
+	command, err := DecodeCommand(kind, payload)
+	if err != nil {
+		return err
+	}
+	// Unlike the registry's decoder callers, this boundary does not have
+	// a prevalidated payload identity. Only the host context selects it.
+	var raw map[string]json.RawMessage
+	if json.Unmarshal(payload, &raw) != nil {
+		return ErrQuery
+	}
+	for _, field := range []string{"projectId", "project_id"} {
+		if _, exists := raw[field]; exists {
+			return ErrScopeRequired
+		}
+	}
+	switch kind {
+	case "records.get", "records.list", "records.aggregate", "records.insert", "records.update", "records.delete":
+	default:
+		return ErrServerCredential
+	}
+	var statement Statement
+	return s.withinPreparedServerCredentialScope(ctx, binding, func(ctx context.Context, tx *sql.Tx, ns Namespace) ([]ServerCredentialGrant, error) {
+		table, err := Inspect(ctx, tx, ns, command.Table)
+		if err != nil {
+			return nil, err
+		}
+		compiled, grant, err := CompileServerCredentialCommand(ns, "database", table, command)
+		if err != nil {
+			return nil, err
+		}
+		statement = compiled
+		return []ServerCredentialGrant{grant}, nil
+	}, func(ctx context.Context, tx *sql.Tx, ns Namespace) error {
+		return work(ctx, tx, ns, statement)
+	}, guard)
 }
