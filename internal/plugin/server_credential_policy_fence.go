@@ -1,0 +1,80 @@
+package plugin
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+)
+
+// fenceServerCredentialPolicyLocked serializes this host-only PostgreSQL
+// command with changes to the shared SQLite lifecycle and access rule store.
+// Callers hold the local lifecycle, readiness and installation read locks.
+// This deliberately uses SQLite's single-writer reservation: it is a
+// conservative bridge until the policy authority moves into PostgreSQL.
+// It is not a distributed fence across independent SQLite databases.
+func (r *Registry) fenceServerCredentialPolicyLocked(ctx context.Context, projectID string) (func(), error) {
+	storage, ok := r.storage.(*SQLiteStorage)
+	if !ok || storage == nil || storage.db == nil {
+		return nil, ErrActorDenied
+	}
+	// Cancellation must not release the reservation before PostgreSQL has
+	// actually finished committing or rolling back. The caller owns its
+	// lifetime and defers rollback; all admission SQL uses the request
+	// context, and the PostgreSQL store has its own bounded transaction.
+	tx, err := storage.db.BeginTx(context.WithoutCancel(ctx), nil)
+	if err != nil {
+		return nil, ErrLifecycleStorage
+	}
+	release := func() { _ = tx.Rollback() }
+	failed := true
+	defer func() {
+		if failed {
+			release()
+		}
+	}()
+	// An UPDATE acquires the writer reservation without publishing any
+	// change. SQLite allows committed reads while it is held. Never commit
+	// this maintenance transaction, including on successful execution.
+	result, err := tx.ExecContext(ctx, `UPDATE plugin_state SET value_json=value_json
+WHERE project_id='' AND namespace='registry' AND state_key='lifecycle'`)
+	if err != nil {
+		return nil, ErrLifecycleStorage
+	}
+	if count, err := result.RowsAffected(); err != nil || count != 1 {
+		return nil, ErrLifecycleStorage
+	}
+	var encoded []byte
+	if err := tx.QueryRowContext(ctx, `SELECT value_json FROM plugin_state
+WHERE project_id='' AND namespace='registry' AND state_key='lifecycle'`).Scan(&encoded); err != nil {
+		return nil, ErrLifecycleStorage
+	}
+	var persisted persistedRegistryState
+	if err := json.Unmarshal(encoded, &persisted); err != nil {
+		return nil, ErrLifecycleStorage
+	}
+	// A stale local registry must not retain an old capability, resource,
+	// configuration, promotion or provider readiness after another host
+	// changes the durable state. Unrelated projects need not match.
+	snapshot := func(installations map[string]Installation, readiness map[string]bool) ([]byte, error) {
+		state := persistedRegistryState{Installations: map[string]Installation{}, Readiness: map[string]bool{}}
+		for key, installation := range installations {
+			if installation.ProjectID != projectID || (installation.PluginID != "database" && installation.PluginID != accessPluginID) {
+				continue
+			}
+			state.Installations[key] = installation
+			manifestKey := installation.PluginID + "@" + installation.Version
+			state.Readiness[manifestKey] = readiness[manifestKey]
+		}
+		return json.Marshal(state)
+	}
+	durable, err := snapshot(persisted.Installations, persisted.Readiness)
+	if err != nil {
+		return nil, ErrLifecycleStorage
+	}
+	local, err := snapshot(r.installations, r.readiness)
+	if err != nil || !bytes.Equal(local, durable) {
+		return nil, ErrActorDenied
+	}
+	failed = false
+	return release, nil
+}
