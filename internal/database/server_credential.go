@@ -317,7 +317,7 @@ func (s *Store) CheckServerCredential(ctx context.Context, binding ServerCredent
 	})
 }
 
-func checkServerCredentialRow(ctx context.Context, tx *sql.Tx, table string, binding ServerCredentialBinding, requests []ServerCredentialGrant, lock bool) error {
+func readServerCredentialRow(ctx context.Context, tx *sql.Tx, table string, binding ServerCredentialBinding, lock bool) ([]byte, error) {
 	query := "SELECT scope FROM " + table + " WHERE id=$1 AND generation=$2 AND NOT revoked AND expires_at>pg_catalog.clock_timestamp()"
 	if lock {
 		query += " FOR SHARE"
@@ -325,10 +325,18 @@ func checkServerCredentialRow(ctx context.Context, tx *sql.Tx, table string, bin
 	var encoded []byte
 	err := tx.QueryRowContext(ctx, query, binding.ID, binding.Generation).Scan(&encoded)
 	if errors.Is(err, sql.ErrNoRows) {
-		return ErrServerCredential
+		return nil, ErrServerCredential
 	}
 	if err != nil {
-		return ErrUnavailable
+		return nil, ErrUnavailable
+	}
+	return encoded, nil
+}
+
+func checkServerCredentialRow(ctx context.Context, tx *sql.Tx, table string, binding ServerCredentialBinding, requests []ServerCredentialGrant, lock bool) error {
+	encoded, err := readServerCredentialRow(ctx, tx, table, binding, lock)
+	if err != nil {
+		return err
 	}
 	if !allowsStoredServerCredentialScope(encoded, requests) {
 		return ErrServerCredential
