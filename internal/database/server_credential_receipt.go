@@ -90,7 +90,7 @@ func (s *Store) ReplayCompiledServerCredentialWrite(ctx context.Context, binding
 		return nil, ErrServerCredential
 	}
 	var result json.RawMessage
-	err = s.withinCompiledServerCredentialCommand(ctx, binding, command, func(ctx context.Context, tx *sql.Tx, ns Namespace, statement Statement, grant ServerCredentialGrant) error {
+	err = s.withinCompiledServerCredentialCommand(ctx, binding, command, func(ctx context.Context, tx *sql.Tx, ns Namespace, statement Statement, grant ServerCredentialGrant, _ Table) error {
 		version, fingerprint, err := registeredFingerprint(ctx, tx, ns, command.Table)
 		if err != nil {
 			return err
@@ -122,4 +122,26 @@ func (s *Store) ReplayCompiledServerCredentialWrite(ctx context.Context, binding
 		return nil, err
 	}
 	return result, nil
+}
+
+// WriteCompiledServerCredentialCommand executes only the compiled mutation,
+// and persists the minimal record receipt in the same fenced transaction.
+// It does not bypass row policies or independent host authorization.
+func (s *Store) WriteCompiledServerCredentialCommand(ctx context.Context, binding ServerCredentialBinding, kind string, payload []byte, guard func() error) (json.RawMessage, error) {
+	payload = append([]byte(nil), payload...)
+	command, err := decodeServerCredentialCommand(kind, payload)
+	if err != nil {
+		return nil, err
+	}
+	return s.ReplayCompiledServerCredentialWrite(ctx, binding, kind, payload, func(ctx context.Context, tx *sql.Tx, _ Namespace, statement Statement) (json.RawMessage, error) {
+		rows, err := ExecuteRows(ctx, tx, statement, 1)
+		if err != nil {
+			return nil, err
+		}
+		if len(rows) != 1 {
+			return nil, ErrConflict
+		}
+		// The compiler restricts mutation RETURNING to id and version.
+		return json.Marshal(map[string]interface{}{"table": command.Table, "record": rows[0]})
+	}, guard)
 }

@@ -73,7 +73,7 @@ func (s *Store) WithinCompiledServerCredentialCommand(ctx context.Context, bindi
 	if command.IsWrite() {
 		return ErrServerCredential
 	}
-	return s.withinCompiledServerCredentialCommand(ctx, binding, command, func(ctx context.Context, tx *sql.Tx, ns Namespace, statement Statement, _ ServerCredentialGrant) error {
+	return s.withinCompiledServerCredentialCommand(ctx, binding, command, func(ctx context.Context, tx *sql.Tx, ns Namespace, statement Statement, _ ServerCredentialGrant, _ Table) error {
 		return work(ctx, tx, ns, statement)
 	}, guard)
 }
@@ -117,9 +117,10 @@ func credentialAllowsCommand(encoded []byte, command Command) bool {
 	return false
 }
 
-func (s *Store) withinCompiledServerCredentialCommand(ctx context.Context, binding ServerCredentialBinding, command Command, work func(context.Context, *sql.Tx, Namespace, Statement, ServerCredentialGrant) error, guard func() error) error {
+func (s *Store) withinCompiledServerCredentialCommand(ctx context.Context, binding ServerCredentialBinding, command Command, work func(context.Context, *sql.Tx, Namespace, Statement, ServerCredentialGrant, Table) error, guard func() error) error {
 	var statement Statement
 	var footprint ServerCredentialGrant
+	var catalog Table
 	return s.withinPreparedServerCredentialScope(ctx, binding, func(ctx context.Context, tx *sql.Tx, ns Namespace, encoded []byte) ([]ServerCredentialGrant, error) {
 		if !credentialAllowsCommand(encoded, command) {
 			return nil, ErrServerCredential
@@ -134,8 +135,55 @@ func (s *Store) withinCompiledServerCredentialCommand(ctx context.Context, bindi
 		}
 		statement = compiled
 		footprint = grant
+		catalog = table
 		return []ServerCredentialGrant{grant}, nil
 	}, func(ctx context.Context, tx *sql.Tx, ns Namespace) error {
-		return work(ctx, tx, ns, statement, footprint)
+		return work(ctx, tx, ns, statement, footprint, catalog)
 	}, guard)
+}
+
+// ReadCompiledServerCredentialCommand runs only the host-compiled read and
+// returns the ordinary bounded command result after commit authorization.
+// The caller must be trusted host code with an independent broker guard.
+// This does not grant access to rows hidden by PostgreSQL policy.
+func (s *Store) ReadCompiledServerCredentialCommand(ctx context.Context, binding ServerCredentialBinding, kind string, payload []byte, guard func() error) (json.RawMessage, error) {
+	if guard == nil {
+		return nil, ErrScopeRequired
+	}
+	if !validServerCredentialBinding(ctx, binding) {
+		return nil, ErrServerCredential
+	}
+	command, err := decodeServerCredentialCommand(kind, payload)
+	if err != nil {
+		return nil, err
+	}
+	if command.IsWrite() {
+		return nil, ErrServerCredential
+	}
+	var result json.RawMessage
+	err = s.withinCompiledServerCredentialCommand(ctx, binding, command, func(ctx context.Context, tx *sql.Tx, _ Namespace, statement Statement, _ ServerCredentialGrant, table Table) error {
+		relation := table.Relation().Relation
+		if kind == "records.aggregate" {
+			query, err := command.aggregateQuery(table, relation)
+			if err != nil {
+				return err
+			}
+			rows, err := ExecuteRows(ctx, tx, statement, 1)
+			if err != nil {
+				return err
+			}
+			result, err = aggregateResult(command.Table, query, rows)
+			return err
+		}
+		query, order, scope, err := command.readQuery(table, relation)
+		if err != nil {
+			return err
+		}
+		result, err = command.executeCompiledRead(ctx, tx, statement, query, order, scope)
+		return err
+	}, guard)
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
 }

@@ -33,6 +33,28 @@ func verifyCompiledServerCredentialCommand(t *testing.T, ctx context.Context, ad
 			t.Fatal(err)
 		}
 		payload := []byte(`{"table":"items","columns":["name"]}`)
+		result, err := store.ReadCompiledServerCredentialCommand(caller, binding, "records.list", payload, allow)
+		var page struct {
+			Table string            `json:"table"`
+			Rows  []json.RawMessage `json:"rows"`
+		}
+		if err != nil || json.Unmarshal(result, &page) != nil || page.Table != "items" || page.Rows == nil || len(page.Rows) != 0 {
+			t.Fatalf("unexpected bounded read: %s, %v", result, err)
+		}
+		if result, err := store.ReadCompiledServerCredentialCommand(caller, binding, "records.list", []byte(`{"table":"items"}`), allow); !errors.Is(err, database.ErrServerCredential) || result != nil {
+			t.Fatalf("ungranted projection returned a result: %v", err)
+		}
+		deniedRead := errors.New("read commit denied")
+		readGuards := 0
+		if result, err := store.ReadCompiledServerCredentialCommand(caller, binding, "records.list", payload, func() error {
+			readGuards++
+			if readGuards == 2 {
+				return deniedRead
+			}
+			return nil
+		}); !errors.Is(err, deniedRead) || result != nil || readGuards != 2 {
+			t.Fatalf("read result escaped commit authorization: %v", err)
+		}
 		calls := 0
 		work := func(ctx context.Context, tx *sql.Tx, got database.Namespace, statement database.Statement) error {
 			calls++
@@ -110,6 +132,9 @@ func verifyCompiledServerCredentialReceipt(t *testing.T, ctx context.Context, st
 			t.Fatal(err)
 		}
 		payload := []byte(`{"table":"items","fields":{"name":"first"},"idempotency_key":"compiled-retry"}`)
+		if result, err := store.WriteCompiledServerCredentialCommand(caller, binding, "records.insert", payload, allow); err == nil || result != nil {
+			t.Fatalf("credential bypassed application row policy: %s, %v", result, err)
+		}
 		if err := store.WithinCompiledServerCredentialCommand(caller, binding, "records.insert", payload, func(context.Context, *sql.Tx, database.Namespace, database.Statement) error {
 			t.Fatal("mutation reached the non-receipt path")
 			return nil
