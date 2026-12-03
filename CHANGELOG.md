@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `a4c41695` — 2026-12-03 13:50:54 +0330 — feat(database): compile credential scopes from normalized record commands
+  Files: internal/database/command.go,internal/database/server_credential_command.go tests/database/server_credential_command_test.go
+- `8e74fdba` — 2026-12-02 21:59:40 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `7779ad7b` — 2026-12-02 23:44:21 +0330 — fix(broker): reclaim abandoned expired invocation credentials
   Files: internal/plugin/broker.go,tests/plugin/broker_expiry_test.go
 - `a0e155e5` — 2026-12-02 20:09:38 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: cmd/brain/database_migration.go,tests/cli/test_cli.py
 - `a295b448` — 2026-12-02 15:52:38 +0330 — test(cli): exercise native database schema planning and offline admission boundaries
   Files: tests/cli/test_cli.py
-- `d154f0be` — 2026-12-02 12:21:46 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `b5c069b7` — 2026-12-02 15:50:40 +0330 — test(database): exercise delivery runner failure, cancellation and identity boundaries
-  Files: tests/database/delivery_runner_test.go
