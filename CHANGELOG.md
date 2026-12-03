@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `6582f18f` — 2026-12-03 14:08:04 +0330 — feat(database): fence compiled credential commands in one transaction
+  Files: internal/database/server_credential.go,internal/database/server_credential_command.go internal/database/server_credential_fence.go,tests/database/server_credential_compiled_postgres_test.go tests/database/server_credential_fence_postgres_test.go
+- `e3e8c001` — 2026-12-03 10:21:07 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `a4c41695` — 2026-12-03 13:50:54 +0330 — feat(database): compile credential scopes from normalized record commands
   Files: internal/database/command.go,internal/database/server_credential_command.go tests/database/server_credential_command_test.go
 - `8e74fdba` — 2026-12-02 21:59:40 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: tests/cli/test_cli.py
 - `27444f28` — 2026-12-02 12:23:34 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
-- `d01092ba` — 2026-12-02 15:53:28 +0330 — fix(cli): validate offline migration requests before opening privileged database pool
-  Files: cmd/brain/database_migration.go,tests/cli/test_cli.py
-- `a295b448` — 2026-12-02 15:52:38 +0330 — test(cli): exercise native database schema planning and offline admission boundaries
-  Files: tests/cli/test_cli.py
