@@ -2,6 +2,7 @@ package plugin_test
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"testing"
@@ -85,5 +86,90 @@ func verifyServerCredentialBrokerPostgres(t *testing.T, ctx context.Context, r *
 		}
 		revokeAccessRule(t, r, projectID, "server-credential-read", revision)
 		run(another, payload, plugin.ErrActorDenied)
+	})
+}
+
+func verifyReviewedServerRead(t *testing.T, ctx context.Context, admin *sql.DB, r *plugin.Registry, store *database.Store, projectID string, m plugin.Manifest) {
+	t.Helper()
+	t.Run("reviewed_server_read", func(t *testing.T) {
+		const name = "server_items"
+		if err := database.ApplyTableDefinition(ctx, admin, projectID, database.TableDefinition{Name: name, Columns: []database.ColumnDefinition{
+			{Name: "name", Type: "string"}, {Name: "secret", Type: "string"},
+		}}); err != nil {
+			t.Fatal(err)
+		}
+		ns, err := database.Names(projectID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		schema, _ := database.QuoteIdentifier(ns.Schema)
+		if _, err := admin.ExecContext(ctx, "INSERT INTO "+schema+`."server_items" (name,secret) VALUES ('visible','hidden')`); err != nil {
+			t.Fatal(err)
+		}
+		route, _ := m.Route("database.records.list")
+		if err := r.GrantResource(projectID, m.ID, m.Version, route.Capability, name); err != nil {
+			t.Fatal(err)
+		}
+		createAccessRule(t, r, projectID, "reviewed-server-read", "host", m, route, name, true)
+		caller := project.WithCaller(ctx, projectID, database.ServerCredentialPrincipal)
+		allow := func() error { return nil }
+		_, bearer, err := store.IssueServerCredential(caller, []database.ServerCredentialGrant{{Database: "database", Table: name, Operation: "read", ReadColumns: []string{"id", "name"}}}, time.Hour, allow)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body := json.RawMessage(`{"table":"server_items","columns":["name"]}`)
+		read := func(want int) {
+			t.Helper()
+			raw, err := r.ExecuteServerCredentialCommand(ctx, projectID, bearer, "records.list", body)
+			var page struct {
+				Rows []map[string]json.RawMessage
+			}
+			if err != nil || json.Unmarshal(raw, &page) != nil || len(page.Rows) != want {
+				t.Fatalf("reviewed credential read: want %d rows, got %d, err=%v", want, len(page.Rows), err)
+			}
+			for _, row := range page.Rows {
+				if row["secret"] != nil || string(row["name"]) != `"visible"` {
+					t.Fatal("credential projection leaked ungranted column")
+				}
+			}
+		}
+		read(0)
+		review, err := database.ReviewSchema(ctx, admin, projectID, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := database.ApplyMigration(ctx, admin, projectID, database.MigrationDefinition{ID: "review-server-read", Version: 1, Table: name, ExpectedFingerprint: review.Fingerprint,
+			ReadExposure: &database.ReadExposure{Mode: "private", ServerReads: true}}, "apply"); err != nil {
+			t.Fatal(err)
+		}
+		read(1)
+		if result, err := r.ExecuteServerCredentialCommand(ctx, projectID, bearer, "records.list", json.RawMessage(`{"table":"server_items","columns":["secret"]}`)); !errors.Is(err, plugin.ErrActorDenied) || result != nil {
+			t.Fatalf("ungranted column became visible: %v", err)
+		}
+		// A pooled host principal or application principal alone is not
+		// enough to use the reviewed policy. No binding survives the commit.
+		for _, actor := range []string{database.ServerCredentialPrincipal, "public", "user:" + projectID + ":alice"} {
+			if err := store.WithinProject(project.WithCaller(ctx, projectID, actor), true, func(ctx context.Context, tx *sql.Tx, _ database.Namespace) error {
+				var count int
+				if err := tx.QueryRowContext(ctx, "SELECT count(*) FROM "+schema+`."server_items"`).Scan(&count); err != nil {
+					return err
+				}
+				if count != 0 {
+					t.Fatal("unbound principal inherited server credential rows")
+				}
+				return nil
+			}, allow); err != nil {
+				t.Fatal(err)
+			}
+		}
+		review, err = database.ReviewSchema(ctx, admin, projectID, name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := database.ApplyMigration(ctx, admin, projectID, database.MigrationDefinition{ID: "disable-server-read", Version: 2, Table: name, ExpectedFingerprint: review.Fingerprint,
+			ReadExposure: &database.ReadExposure{Mode: "private"}}, "apply"); err != nil {
+			t.Fatal(err)
+		}
+		read(0)
 	})
 }
