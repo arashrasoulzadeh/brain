@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `5c1109fa` — 2026-12-03 14:22:54 +0330 — feat(database): execute scoped credential commands with durable receipts
+  Files: internal/database/command.go,internal/database/server_credential.go internal/database/server_credential_command.go,internal/database/server_credential_fence.go internal/database/server_credential_receipt.go,tests/database/server_credential_compiled_postgres_test.go
+- `2c9d7fdf` — 2026-12-03 10:38:18 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `6582f18f` — 2026-12-03 14:08:04 +0330 — feat(database): fence compiled credential commands in one transaction
   Files: internal/database/server_credential.go,internal/database/server_credential_command.go internal/database/server_credential_fence.go,tests/database/server_credential_compiled_postgres_test.go tests/database/server_credential_fence_postgres_test.go
 - `e3e8c001` — 2026-12-03 10:21:07 +0000 — docs: update changelog [skip ci]
@@ -98,8 +102,4 @@ Automatically generated from commits on main.
 - `4c704ce9` — 2026-12-02 15:56:32 +0330 — test(database): verify server credential commit rollback and invalid scope boundaries
   Files: tests/database/server_credential_postgres_test.go
 - `97104b53` — 2026-12-02 12:24:37 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `0e30ca39` — 2026-12-02 15:54:23 +0330 — test(cli): verify read-only legacy inventory pagination and import admission
-  Files: tests/cli/test_cli.py
-- `27444f28` — 2026-12-02 12:23:34 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
