@@ -154,6 +154,26 @@ class CLITest(unittest.TestCase):
                              contains="relational storage unavailable" if project == "alpha" else "active project required",
                              PROJECTS_FILE=str(path), **offline)
 
+    def test_credential_receipt_maintenance_requires_offline_confirmation(self):
+        command = "database-migration-reclaim-credential-receipts"
+        self.cli(command, "alpha", "100", "--confirm", expected=1,
+                 contains="offline migration required", BRAIN_DATABASE_MIGRATION_OFFLINE="0")
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "projects.sqlite"
+            with sqlite3.connect(path) as connection:
+                connection.execute("CREATE TABLE projects (id TEXT PRIMARY KEY, active INTEGER NOT NULL)")
+                connection.executemany("INSERT INTO projects VALUES (?, ?)", [("alpha", 1), ("disabled", 0)])
+            env = dict(PROJECTS_FILE=str(path), BRAIN_DATABASE_MIGRATION_OFFLINE="1",
+                       BRAIN_DATABASE_MIGRATION_DSN="")
+            self.cli(command, "alpha", "100", expected=1, contains="usage:", **env)
+            for limit in ("0", "1001", "invalid"):
+                self.cli(command, "alpha", limit, "--confirm", expected=1,
+                         contains="receipt reclaim limit", **env)
+            self.cli(command, "disabled", "100", "--confirm", expected=1,
+                     contains="active project required", **env)
+            self.cli(command, "alpha", "100", "--confirm", expected=1,
+                     contains="relational storage unavailable", **env)
+
     def test_database_migration_validates_before_connecting(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "projects.sqlite"

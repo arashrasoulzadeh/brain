@@ -229,3 +229,15 @@ The scheduled function host now maps explicitly pinned `database.published.<capa
 ## Host-only server credential storage foundation
 
 Offline project reprovisioning installs the internal credential table with forced RLS restricted to the exact host storage principal. The host generates a 128-bit identifier and a 256-bit bearer secret; only the SHA-256 digest is persisted. Scopes are immutable explicit database/table/operation and read/write column allowlists, with a mandatory lifetime of 1 second to 90 days evaluated against PostgreSQL time. Rotation uses a generation compare-and-swap and immediately invalidates the previous bearer; revocation disables the logical credential. The initial storage primitive has no grace period or public routes. Point-in-time scope checks are not transaction fences. Broker integration, audit events, management UI, complete column-footprint extraction and atomic commit/delivery/replay revocation checks remain release blockers. Existing publication gates remain unchanged.
+
+
+### Offline revoked credential receipt maintenance
+
+After stopping application traffic, verifying backups and reprovisioning existing project schemas, an operator with the separate migration connection may reclaim aged receipts in bounded batches:
+
+```sh
+export BRAIN_DATABASE_MIGRATION_OFFLINE=1
+brain database-migration-reclaim-credential-receipts PROJECT_ID 100 --confirm
+```
+
+Use the existing explicit `PROJECTS_FILE` and secret-managed `BRAIN_DATABASE_MIGRATION_DSN`. The command requires an active project, a limit of 1–1,000, and explicit confirmation. It prints the project ID and number of reclaimed receipts, never bearer secrets or receipt payloads. Only receipts at least 30 days old belonging to permanently revoked server credentials are eligible. Active or merely expired credentials retain all generations' receipts; revoked credential tombstones remain. The operation takes the exclusive project maintenance lock. Repeat a bounded batch only as needed. This is not a background runtime task or a public endpoint.
