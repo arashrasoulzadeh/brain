@@ -239,21 +239,10 @@ func (command Command) execute(ctx context.Context, tx *sql.Tx, namespace Namesp
 	case "records.bulk_insert", "records.bulk_update", "records.bulk_delete":
 		return executeBulk(ctx, tx, namespace, table, command.Kind, command.Rows)
 	case "records.aggregate":
-		if err := validateFilterTree(command.Filters); err != nil {
-			return nil, err
-		}
-		filters, err := normalizeFilters(table, relation.Relation, command.Filters)
+		query, err := command.aggregateQuery(table, relation.Relation)
 		if err != nil {
 			return nil, err
 		}
-		if err := validateMetrics(table, command.Metrics); err != nil {
-			return nil, err
-		}
-		maxRows := 10000
-		if command.MaxRows != nil {
-			maxRows = *command.MaxRows
-		}
-		query := Aggregate{Metrics: command.Metrics, Filters: filters, MaxRows: maxRows}
 		statement, err := BuildAggregate(namespace, relation.Relation, query)
 		if err != nil {
 			return nil, err
@@ -266,13 +255,9 @@ func (command Command) execute(ctx context.Context, tx *sql.Tx, namespace Namesp
 	case "records.get", "records.list":
 		return command.executeRead(ctx, tx, namespace, table, relation.Relation)
 	case "records.insert", "records.upsert", "records.update", "records.delete":
-		fields := make(map[string]interface{}, len(command.Fields))
-		for name, value := range command.Fields {
-			normalized, err := NormalizeValue(table.Column(name), value)
-			if err != nil {
-				return nil, err
-			}
-			fields[name] = normalized
+		fields, err := command.normalizedFields(table)
+		if err != nil {
+			return nil, err
 		}
 		version, _ := strconv.ParseInt(command.Version, 10, 64)
 		var statement Statement
@@ -302,44 +287,9 @@ func (command Command) execute(ctx context.Context, tx *sql.Tx, namespace Namesp
 }
 
 func (command Command) executeRead(ctx context.Context, tx *sql.Tx, namespace Namespace, table Table, relation Relation) (json.RawMessage, error) {
-	limit := command.pageLimit()
-	columns := command.Columns
-	if len(columns) == 0 {
-		columns = relation.ReadColumns
-	}
-	if err := validateFilterTree(command.Filters); err != nil {
-		return nil, err
-	}
-	filters, err := normalizeFilters(table, relation, command.Filters)
+	query, order, scope, err := command.readQuery(table, relation)
 	if err != nil {
 		return nil, err
-	}
-	query := Select{Columns: columns, Filters: filters, Limit: limit, Descending: command.Descending, OrderBy: command.OrderBy}
-	var order []Sort
-	var scope string
-	if command.Kind == "records.get" {
-		query.Filters = []Predicate{{Column: "id", Operator: "eq", Value: command.ID}}
-		query.Limit = 1
-	} else if len(command.OrderBy) != 0 {
-		order, err = resolveOrder(relation, command.OrderBy)
-		if err != nil {
-			return nil, err
-		}
-		scope, err = sortScope(command.Filters)
-		if err != nil {
-			return nil, err
-		}
-		if command.After != "" {
-			query.SortAfter, err = decodeSortCursor(command.After, table, order, scope)
-			if err != nil {
-				return nil, err
-			}
-		}
-	} else if command.After != "" {
-		query.After, err = NormalizeValue(table.Column("id"), command.After)
-		if err != nil {
-			return nil, err
-		}
 	}
 	statement, err := BuildSelect(namespace, relation, query)
 	if err != nil {
@@ -356,9 +306,82 @@ func (command Command) executeRead(ctx context.Context, tx *sql.Tx, namespace Na
 		return json.Marshal(map[string]interface{}{"table": command.Table, "record": rows[0]})
 	}
 	if len(order) != 0 {
-		return sortedPageResult(command.Table, rows, limit, columns, order, scope)
+		return sortedPageResult(command.Table, rows, query.Limit, query.Columns, order, scope)
 	}
-	return pageResult(command.Table, rows, limit, "id")
+	return pageResult(command.Table, rows, query.Limit, "id")
+}
+
+func (command Command) readQuery(table Table, relation Relation) (Select, []Sort, string, error) {
+	limit := command.pageLimit()
+	columns := command.Columns
+	if len(columns) == 0 {
+		columns = relation.ReadColumns
+	}
+	if err := validateFilterTree(command.Filters); err != nil {
+		return Select{}, nil, "", err
+	}
+	filters, err := normalizeFilters(table, relation, command.Filters)
+	if err != nil {
+		return Select{}, nil, "", err
+	}
+	query := Select{Columns: columns, Filters: filters, Limit: limit, Descending: command.Descending, OrderBy: command.OrderBy}
+	var order []Sort
+	var scope string
+	if command.Kind == "records.get" {
+		query.Filters = []Predicate{{Column: "id", Operator: "eq", Value: command.ID}}
+		query.Limit = 1
+	} else if len(command.OrderBy) != 0 {
+		order, err = resolveOrder(relation, command.OrderBy)
+		if err != nil {
+			return Select{}, nil, "", err
+		}
+		scope, err = sortScope(command.Filters)
+		if err != nil {
+			return Select{}, nil, "", err
+		}
+		if command.After != "" {
+			query.SortAfter, err = decodeSortCursor(command.After, table, order, scope)
+			if err != nil {
+				return Select{}, nil, "", err
+			}
+		}
+	} else if command.After != "" {
+		query.After, err = NormalizeValue(table.Column("id"), command.After)
+		if err != nil {
+			return Select{}, nil, "", err
+		}
+	}
+	return query, order, scope, nil
+}
+
+func (command Command) aggregateQuery(table Table, relation Relation) (Aggregate, error) {
+	if err := validateFilterTree(command.Filters); err != nil {
+		return Aggregate{}, err
+	}
+	filters, err := normalizeFilters(table, relation, command.Filters)
+	if err != nil {
+		return Aggregate{}, err
+	}
+	if err := validateMetrics(table, command.Metrics); err != nil {
+		return Aggregate{}, err
+	}
+	maxRows := 10000
+	if command.MaxRows != nil {
+		maxRows = *command.MaxRows
+	}
+	return Aggregate{Metrics: command.Metrics, Filters: filters, MaxRows: maxRows}, nil
+}
+
+func (command Command) normalizedFields(table Table) (map[string]interface{}, error) {
+	fields := make(map[string]interface{}, len(command.Fields))
+	for name, value := range command.Fields {
+		normalized, err := NormalizeValue(table.Column(name), value)
+		if err != nil {
+			return nil, err
+		}
+		fields[name] = normalized
+	}
+	return fields, nil
 }
 
 func pageResult(table string, rows []map[string]interface{}, limit int, key string) (json.RawMessage, error) {
