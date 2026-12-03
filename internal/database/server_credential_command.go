@@ -52,7 +52,7 @@ func CompileServerCredentialCommand(ns Namespace, databaseName string, table Tab
 }
 
 // WithinCompiledServerCredentialCommand is a host-only bridge between a
-// structured record request and its durable credential fence. The broker
+// structured read request and its durable credential fence. The broker
 // must separately authorize the exact request at admission and commit.
 // Catalog inspection and SQL compilation occur under the same transaction
 // and credential lock as work. This does not grant application row access:
@@ -65,27 +65,46 @@ func (s *Store) WithinCompiledServerCredentialCommand(ctx context.Context, bindi
 	if !validServerCredentialBinding(ctx, binding) {
 		return ErrServerCredential
 	}
-	command, err := DecodeCommand(kind, payload)
+	command, err := decodeServerCredentialCommand(kind, payload)
 	if err != nil {
 		return err
+	}
+	// Mutations must use the receipt-aware path, even for trusted hosts.
+	if command.IsWrite() {
+		return ErrServerCredential
+	}
+	return s.withinCompiledServerCredentialCommand(ctx, binding, command, func(ctx context.Context, tx *sql.Tx, ns Namespace, statement Statement, _ ServerCredentialGrant) error {
+		return work(ctx, tx, ns, statement)
+	}, guard)
+}
+
+func decodeServerCredentialCommand(kind string, payload []byte) (Command, error) {
+	command, err := DecodeCommand(kind, payload)
+	if err != nil {
+		return Command{}, err
 	}
 	// Unlike the registry's decoder callers, this boundary does not have
 	// a prevalidated payload identity. Only the host context selects it.
 	var raw map[string]json.RawMessage
 	if json.Unmarshal(payload, &raw) != nil {
-		return ErrQuery
+		return Command{}, ErrQuery
 	}
 	for _, field := range []string{"projectId", "project_id"} {
 		if _, exists := raw[field]; exists {
-			return ErrScopeRequired
+			return Command{}, ErrScopeRequired
 		}
 	}
 	switch kind {
 	case "records.get", "records.list", "records.aggregate", "records.insert", "records.update", "records.delete":
 	default:
-		return ErrServerCredential
+		return Command{}, ErrServerCredential
 	}
+	return command, nil
+}
+
+func (s *Store) withinCompiledServerCredentialCommand(ctx context.Context, binding ServerCredentialBinding, command Command, work func(context.Context, *sql.Tx, Namespace, Statement, ServerCredentialGrant) error, guard func() error) error {
 	var statement Statement
+	var footprint ServerCredentialGrant
 	return s.withinPreparedServerCredentialScope(ctx, binding, func(ctx context.Context, tx *sql.Tx, ns Namespace) ([]ServerCredentialGrant, error) {
 		table, err := Inspect(ctx, tx, ns, command.Table)
 		if err != nil {
@@ -96,8 +115,9 @@ func (s *Store) WithinCompiledServerCredentialCommand(ctx context.Context, bindi
 			return nil, err
 		}
 		statement = compiled
+		footprint = grant
 		return []ServerCredentialGrant{grant}, nil
 	}, func(ctx context.Context, tx *sql.Tx, ns Namespace) error {
-		return work(ctx, tx, ns, statement)
+		return work(ctx, tx, ns, statement, footprint)
 	}, guard)
 }
