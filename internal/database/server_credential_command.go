@@ -102,10 +102,28 @@ func decodeServerCredentialCommand(kind string, payload []byte) (Command, error)
 	return command, nil
 }
 
+// Check the operation and table before inspecting any schema metadata.
+// The complete compiled footprint is still checked under the durable fence.
+func credentialAllowsCommand(encoded []byte, command Command) bool {
+	operation := "read"
+	if command.IsWrite() {
+		operation = strings.TrimPrefix(command.Kind, "records.")
+	}
+	for _, grant := range decodeStoredServerCredentialScope(encoded) {
+		if grant.Database == "database" && grant.Table == command.Table && grant.Operation == operation {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Store) withinCompiledServerCredentialCommand(ctx context.Context, binding ServerCredentialBinding, command Command, work func(context.Context, *sql.Tx, Namespace, Statement, ServerCredentialGrant) error, guard func() error) error {
 	var statement Statement
 	var footprint ServerCredentialGrant
-	return s.withinPreparedServerCredentialScope(ctx, binding, func(ctx context.Context, tx *sql.Tx, ns Namespace) ([]ServerCredentialGrant, error) {
+	return s.withinPreparedServerCredentialScope(ctx, binding, func(ctx context.Context, tx *sql.Tx, ns Namespace, encoded []byte) ([]ServerCredentialGrant, error) {
+		if !credentialAllowsCommand(encoded, command) {
+			return nil, ErrServerCredential
+		}
 		table, err := Inspect(ctx, tx, ns, command.Table)
 		if err != nil {
 			return nil, err

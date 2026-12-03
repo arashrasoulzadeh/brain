@@ -65,6 +65,20 @@ func verifyCompiledServerCredentialCommand(t *testing.T, ctx context.Context, ad
 		if err := store.WithinCompiledServerCredentialCommand(caller, binding, "records.list", []byte(`{"projectId":"foreign","table":"items","columns":["name"]}`), work, allow); !errors.Is(err, database.ErrScopeRequired) || calls != 1 {
 			t.Fatalf("payload identity admitted: %v", err)
 		}
+		// Ungranted tables must be indistinguishable, regardless of whether
+		// they exist or are reserved internal relations.
+		for _, table := range []string{"missing_table", "_brain_server_credentials", "_brain_idempotency"} {
+			body := []byte(`{"table":"` + table + `","columns":["name"]}`)
+			if err := store.WithinCompiledServerCredentialCommand(caller, binding, "records.list", body, work, allow); !errors.Is(err, database.ErrServerCredential) || calls != 1 {
+				t.Fatalf("ungranted relation leaked catalog status: %v", err)
+			}
+		}
+		if result, err := store.ReplayCompiledServerCredentialWrite(caller, binding, "records.insert", []byte(`{"table":"items","fields":{"unknown":"value"},"idempotency_key":"denied"}`), func(context.Context, *sql.Tx, database.Namespace, database.Statement) (json.RawMessage, error) {
+			t.Fatal("ungranted operation reached execution")
+			return nil, nil
+		}, allow); !errors.Is(err, database.ErrServerCredential) || result != nil {
+			t.Fatalf("ungranted mutation leaked catalog validation: %v", err)
+		}
 		denied := errors.New("broker denied compiled commit")
 		guards := 0
 		if err := store.WithinCompiledServerCredentialCommand(caller, binding, "records.list", payload, work, func() error {
