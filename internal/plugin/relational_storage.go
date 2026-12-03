@@ -190,7 +190,7 @@ func relationalError(err error) error {
 		return ErrModelConflict
 	case errors.Is(err, database.ErrSchemaDrift), errors.Is(err, database.ErrUnavailable):
 		return ErrStoredResourceMissing
-	case errors.Is(err, database.ErrScopeRequired), errors.Is(err, database.ErrUnsafeRole):
+	case errors.Is(err, database.ErrScopeRequired), errors.Is(err, database.ErrUnsafeRole), errors.Is(err, database.ErrServerCredential):
 		return ErrActorDenied
 	case errors.Is(err, ErrObservationCapacity), errors.Is(err, ErrGrantDenied), errors.Is(err, ErrActorDenied), errors.Is(err, ErrProjectInvalid), errors.Is(err, ErrDisabled), errors.Is(err, ErrNotReady), errors.Is(err, ErrLifecycleStorage):
 		return err

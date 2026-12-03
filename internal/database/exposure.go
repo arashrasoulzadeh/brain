@@ -10,6 +10,7 @@ import (
 // broker permission and is not accepted from application query payloads.
 type ReadExposure struct {
 	Mode          string              `json:"mode"`
+	ServerReads   bool                `json:"server_reads,omitempty"`
 	OwnerColumn   string              `json:"owner_column,omitempty"`
 	ReadColumns   []string            `json:"read_columns,omitempty"`
 	FilterColumns []string            `json:"filter_columns,omitempty"`
@@ -76,6 +77,9 @@ func validateReadExposure(table Table, policy ReadExposure) error {
 		}
 		return nil
 	}
+	if policy.ServerReads {
+		return ErrQuery // Server-only publication must remain private to application actors.
+	}
 	if _, err := PublishedRelation(table, policy); err != nil {
 		return err
 	}
@@ -107,6 +111,7 @@ func ReadExposurePlan(ns Namespace, table Table, policy ReadExposure) ([]string,
 		return nil, err
 	}
 	plan := []string{
+		"DROP POLICY IF EXISTS _brain_server_read ON " + target,
 		"DROP POLICY IF EXISTS _brain_published_read ON " + target,
 		"DROP POLICY IF EXISTS _brain_published_insert ON " + target,
 		"DROP POLICY IF EXISTS _brain_published_update ON " + target,
@@ -115,6 +120,22 @@ func ReadExposurePlan(ns Namespace, table Table, policy ReadExposure) ([]string,
 		"CREATE POLICY _brain_operator ON " + target + " TO " + runtime + ` USING (pg_catalog.current_setting('brain.actor_id',true) LIKE 'operator:%') WITH CHECK (pg_catalog.current_setting('brain.actor_id',true) LIKE 'operator:%')`,
 	}
 	if policy.Mode == "private" {
+		if policy.ServerReads {
+			credentials, err := qualifiedRelation(ns, "_brain_server_credentials")
+			if err != nil {
+				return nil, err
+			}
+			// The host installs these transaction-local bindings only after
+			// checking the exact compiled columns under the durable row lock.
+			condition := "pg_catalog.current_setting('brain.actor_id',true)='" + ServerCredentialPrincipal + "'" +
+				" AND pg_catalog.current_setting('brain.server_read_table',true)='" + table.Name + "'" +
+				" AND EXISTS (SELECT 1 FROM " + credentials + " AS credential WHERE credential.id=pg_catalog.current_setting('brain.server_read_id',true)" +
+				" AND credential.generation::text=pg_catalog.current_setting('brain.server_read_generation',true)" +
+				" AND NOT credential.revoked AND credential.expires_at>pg_catalog.clock_timestamp()" +
+				" AND credential.scope @> '[{\"database\":\"database\",\"table\":\"" + table.Name + "\",\"operation\":\"read\"}]'::jsonb)"
+			plan = append(plan, "CREATE POLICY _brain_server_read ON "+target+" FOR SELECT TO "+runtime+" USING ("+condition+")",
+				"COMMENT ON POLICY _brain_server_read ON "+target+" IS '"+exposureDigest(policy)+"'")
+		}
 		return plan, nil
 	}
 	const actor = "pg_catalog.current_setting('brain.actor_id',true)"

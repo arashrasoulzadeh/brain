@@ -36,7 +36,7 @@ func checkExposurePolicyNames(ctx context.Context, tx *sql.Tx, ns Namespace, tab
 	var extra bool
 	err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM pg_catalog.pg_policy p
 JOIN pg_catalog.pg_class c ON c.oid=p.polrelid JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
-WHERE n.nspname=$1 AND c.relname=$2 AND p.polname NOT IN ('_brain_operator','_brain_published_read','_brain_published_insert','_brain_published_update','_brain_published_delete'))`, ns.Schema, table).Scan(&extra)
+WHERE n.nspname=$1 AND c.relname=$2 AND p.polname NOT IN ('_brain_operator','_brain_server_read','_brain_published_read','_brain_published_insert','_brain_published_update','_brain_published_delete'))`, ns.Schema, table).Scan(&extra)
 	if err != nil || extra {
 		return ErrSchemaDrift
 	}
@@ -47,23 +47,37 @@ func verifyReadExposurePolicy(ctx context.Context, tx *sql.Tx, ns Namespace, tab
 	if err := checkExposurePolicyNames(ctx, tx, ns, table.Name); err != nil {
 		return err
 	}
-	var total, read, insert, update, remove int
+	var total, read, insert, update, remove, server int
 	err := tx.QueryRowContext(ctx, `SELECT count(*) FILTER (WHERE p.polname<>'_brain_operator'),
+ count(*) FILTER (WHERE p.polname='_brain_server_read' AND p.polcmd='r'),
  count(*) FILTER (WHERE p.polname='_brain_published_read' AND p.polcmd='r'),
  count(*) FILTER (WHERE p.polname='_brain_published_insert' AND p.polcmd='a'),
  count(*) FILTER (WHERE p.polname='_brain_published_update' AND p.polcmd='w'),
  count(*) FILTER (WHERE p.polname='_brain_published_delete' AND p.polcmd='d')
  FROM pg_catalog.pg_policy p JOIN pg_catalog.pg_class c ON c.oid=p.polrelid
  JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
- WHERE n.nspname=$1 AND c.relname=$2`, ns.Schema, table.Name).Scan(&total, &read, &insert, &update, &remove)
-	if err != nil || total != read+insert+update+remove {
+ WHERE n.nspname=$1 AND c.relname=$2`, ns.Schema, table.Name).Scan(&total, &server, &read, &insert, &update, &remove)
+	if err != nil || total != server+read+insert+update+remove {
 		return ErrSchemaDrift
 	}
 	if policy.Mode == "private" {
-		if read+insert+update+remove != 0 {
+		if read+insert+update+remove != 0 || (server == 1) != policy.ServerReads {
 			return ErrSchemaDrift
 		}
+		if policy.ServerReads {
+			var digest string
+			err := tx.QueryRowContext(ctx, `SELECT COALESCE(pg_catalog.obj_description(p.oid,'pg_policy'),'')
+FROM pg_catalog.pg_policy p JOIN pg_catalog.pg_class c ON c.oid=p.polrelid
+JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
+WHERE n.nspname=$1 AND c.relname=$2 AND p.polname='_brain_server_read' AND p.polcmd='r'`, ns.Schema, table.Name).Scan(&digest)
+			if err != nil || digest != exposureDigest(policy) {
+				return ErrSchemaDrift
+			}
+		}
 		return nil
+	}
+	if server != 0 {
+		return ErrSchemaDrift
 	}
 	writes := policy.Writes
 	if read != 1 || (insert == 1) != (writes != nil && writes.AllowInsert) ||
