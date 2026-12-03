@@ -225,6 +225,9 @@ func testDatabasePublishedFunction(t *testing.T, native bool) {
 		t.Fatal(err)
 	}
 
+	if !native {
+		verifyServerCredentialBrokerPostgres(t, ctx, r, store, projectID, m)
+	}
 	if native {
 		testPublishedDatabaseRuntime(t, ctx, r, storage, projectID, m, ownerReadRevision)
 		return

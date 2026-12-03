@@ -47,6 +47,10 @@ func TestServerCredentialHostAdmissionRequiresIndependentPolicy(t *testing.T) {
 	installAccessTestPlugin(t, r, "alpha", accessManifest(t), &contractWorker{ready: true})
 	run("alpha", bearer, "records.list", payload, plugin.ErrActorDenied)
 	revision := createAccessRule(t, r, "alpha", "credential-host", "host", m, route, "items", true)
+	run("alpha", bearer, "records.list", payload, plugin.ErrActorDenied)
+	if err := r.Configure("alpha", m.ID, m.Version, map[string]any{"publishedReads": true}); err != nil {
+		t.Fatal(err)
+	}
 	run("alpha", bearer, "records.list", payload, plugin.ErrStoredResourceMissing)
 	run("alpha", bearer, "records.list", json.RawMessage(`{"table":"other"}`), plugin.ErrGrantDenied)
 	run("beta", bearer, "records.list", payload, plugin.ErrGrantDenied)

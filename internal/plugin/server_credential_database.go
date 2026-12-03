@@ -70,6 +70,16 @@ func (r *Registry) ExecuteServerCredentialCommand(ctx context.Context, projectID
 			route.Call != nil || route.WebSocketAdmission != "" || !installation.Resources[capability][command.Table] {
 			return ErrGrantDenied
 		}
+		// Until separate reviewed server publication is implemented, use the
+		// existing production kill switches as an additional restriction.
+		// Enabling them does not create a credential row policy.
+		gate := "publishedReads"
+		if command.IsWrite() {
+			gate = "publishedWrites"
+		}
+		if installation.Config[gate] != true {
+			return ErrActorDenied
+		}
 		return r.authorizeInvocationLocked(request, false)
 	}
 	if err := guard(); err != nil {
