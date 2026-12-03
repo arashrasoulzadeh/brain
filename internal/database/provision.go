@@ -118,6 +118,11 @@ WHERE api.rolname=$1 AND member.rolname<>$2)`, names.Runtime, login).Scan(&safe)
 		return err
 	}
 	plan = append(plan, credentialPlan...)
+	receiptMaintenance, err := serverCredentialReceiptMaintenancePlan(names)
+	if err != nil {
+		return err
+	}
+	plan = append(plan, receiptMaintenance...)
 	for _, statement := range plan {
 		if _, err := tx.ExecContext(ctx, statement); err != nil {
 			return err
