@@ -295,6 +295,10 @@ func (command Command) executeRead(ctx context.Context, tx *sql.Tx, namespace Na
 	if err != nil {
 		return nil, err
 	}
+	return command.executeCompiledRead(ctx, tx, statement, query, order, scope)
+}
+
+func (command Command) executeCompiledRead(ctx context.Context, tx *sql.Tx, statement Statement, query Select, order []Sort, scope string) (json.RawMessage, error) {
 	rows, err := ExecuteRows(ctx, tx, statement, query.Limit+1)
 	if err != nil {
 		return nil, err
