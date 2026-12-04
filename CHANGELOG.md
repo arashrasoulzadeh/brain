@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `5b9cea9a` — 2026-12-04 22:39:55 +0330 — feat(runtime): fence shared credential policy and expose offline maintenance
+  Files: cmd/brain/database_migration.go,docs/database-redesign.md internal/plugin/server_credential_database.go,internal/plugin/server_credential_policy_fence.go tests/cli/test_cli.py,tests/plugin/server_credential_database_test.go
+- `5980ebd5` — 2026-12-03 22:37:22 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `4219a966` — 2026-12-04 02:06:50 +0330 — feat(database): publish server credential writes and reclaim retired receipts
   Files: internal/database/exposure.go,internal/database/exposure_store.go internal/database/provision.go,internal/database/server_credential.go internal/database/server_credential_command.go,internal/database/server_credential_receipt.go internal/database/server_credential_reclaim.go,internal/database/server_write_exposure.go internal/database/transaction.go,tests/database/server_credential_receipt_postgres_test.go tests/plugin/database_published_function_postgres_test.go,tests/plugin/server_credential_writes_postgres_test.go
 - `7c007c26` — 2026-12-03 11:34:23 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `25181650` — 2026-12-02 16:36:15 +0330 — fix(test): restore PostgreSQL regression compilation after import coverage change
   Files: tests/database/postgres_test.go
-- `68355d1b` — 2026-12-02 12:39:14 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `67e5a2e9` — 2026-12-02 16:05:23 +0330 — fix(execution): reject symlinked runtime source parent directories
-  Files: internal/execution/runtime_identity.go,tests/execution/runtime_identity_symlink_test.go
