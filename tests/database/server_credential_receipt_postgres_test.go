@@ -194,7 +194,7 @@ func verifyServerCredentialReceipts(t *testing.T, ctx context.Context, admin *sq
 		if err := admin.QueryRowContext(ctx, "SELECT count(*) FROM "+audit+" WHERE credential_id=$1 AND action='revoke'", first.ID).Scan(&rows); err != nil || rows != 1 {
 			t.Fatalf("duplicate revocation audit: %d, %v", rows, err)
 		}
-		for _, statement := range []string{"SELECT count(*) FROM "+audit, "DELETE FROM "+audit} {
+		for _, statement := range []string{"SELECT count(*) FROM " + audit, "DELETE FROM " + audit} {
 			if err := store.WithinProject(caller, false, func(ctx context.Context, tx *sql.Tx, _ database.Namespace) error {
 				_, err := tx.ExecContext(ctx, statement)
 				return err
