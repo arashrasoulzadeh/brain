@@ -265,3 +265,15 @@ brain database-migration-credential-inventory PROJECT_ID "" 50
 ```
 
 Use the returned `next` identifier for subsequent pages when `more` is true. The fixed projection excludes scope, bearer and digest. This uses the separate migration owner, not a worker, user or public route. The owner inventory SELECT policy does not grant any additional runtime role permissions. Changes between separate page requests are not a single snapshot.
+
+
+### Offline emergency credential revocation
+
+Stop application traffic, verify backups and review the credential inventory before confirming the exact current generation:
+
+```sh
+export BRAIN_DATABASE_MIGRATION_OFFLINE=1
+brain database-migration-credential-revoke PROJECT_ID CREDENTIAL_ID GENERATION --confirm
+```
+
+This command uses the existing separate migration connection and an active project. It rejects a stale generation without affecting a rotated replacement. Repeating a successful revocation of the same generation is idempotent. Revocation is permanent, serialized against platform transactions by the project maintenance lock, and recorded by the credential audit trigger. It does not require the bearer or change runtime grants. Reprovision the project before using the command. This is offline emergency administration, not the recent-authenticated online management UI.

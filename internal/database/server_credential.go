@@ -65,6 +65,8 @@ func serverCredentialPlan(ns Namespace) ([]string, error) {
 		"CREATE POLICY _brain_credential_retired_owner ON " + table + " FOR SELECT TO " + owner + " USING (revoked)",
 		"DROP POLICY IF EXISTS _brain_credential_inventory_owner ON " + table,
 		"CREATE POLICY _brain_credential_inventory_owner ON " + table + " FOR SELECT TO " + owner + " USING (true)",
+		"DROP POLICY IF EXISTS _brain_credential_revoke_owner ON " + table,
+		"CREATE POLICY _brain_credential_revoke_owner ON " + table + " FOR UPDATE TO " + owner + " USING (NOT revoked) WITH CHECK (revoked)",
 		"REVOKE ALL ON " + table + " FROM PUBLIC, " + runtime + ", " + writer,
 		"GRANT SELECT, INSERT ON " + table + " TO " + runtime,
 		"GRANT UPDATE (digest,generation,expires_at,revoked) ON " + table + " TO " + runtime,

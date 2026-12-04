@@ -164,6 +164,30 @@ func verifyServerCredentialReceipts(t *testing.T, ctx context.Context, admin *sq
 		if err := admin.QueryRowContext(ctx, "SELECT string_agg(action||':'||generation::text,',' ORDER BY sequence) FROM "+audit+" WHERE credential_id=$1", second.ID).Scan(&events); err != nil || events != "issue:1" {
 			t.Fatalf("denied rotation left audit: %q, %v", events, err)
 		}
+		// Emergency revocation must reject a stale generation, retain a
+		// live credential on denial, and audit a successful revoke once.
+		third := issue()
+		replacement, _, err := store.RotateServerCredential(caller, third, time.Hour, allow)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := database.RevokeOfflineServerCredential(ctx, admin, projectID, third.ID, third.Generation); !errors.Is(err, database.ErrServerCredential) {
+			t.Fatalf("stale emergency revocation: %v", err)
+		}
+		if err := store.CheckServerCredential(caller, replacement, scope[1], allow); err != nil {
+			t.Fatalf("stale confirmation affected replacement: %v", err)
+		}
+		for range 2 {
+			if err := database.RevokeOfflineServerCredential(ctx, admin, projectID, replacement.ID, replacement.Generation); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := store.CheckServerCredential(caller, replacement, scope[1], allow); !errors.Is(err, database.ErrServerCredential) {
+			t.Fatalf("emergency revocation did not fence credential: %v", err)
+		}
+		if err := admin.QueryRowContext(ctx, "SELECT string_agg(action||':'||generation::text,',' ORDER BY sequence) FROM "+audit+" WHERE credential_id=$1", third.ID).Scan(&events); err != nil || events != "issue:1,rotate:2,revoke:2" {
+			t.Fatalf("emergency revocation audit: %q, %v", events, err)
+		}
 		if err := store.RevokeServerCredential(caller, first.ID, allow); err != nil {
 			t.Fatal(err)
 		}

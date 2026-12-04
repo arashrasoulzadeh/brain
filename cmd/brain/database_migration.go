@@ -32,7 +32,20 @@ func migrationCommand(args []string) error {
 	var auditAfter int64
 	var auditLimit int
 	var inventoryLimit int
+	var revokeGeneration int64
 	switch mode {
+	case "credential-revoke":
+		if len(args) != 5 || args[4] != "--confirm" {
+			return errors.New("usage: brain database-migration-credential-revoke PROJECT CREDENTIAL_ID GENERATION --confirm")
+		}
+		if len(args[2]) != 32 || strings.Trim(args[2], "0123456789abcdef") != "" {
+			return errors.New("invalid credential ID")
+		}
+		var err error
+		revokeGeneration, err = strconv.ParseInt(args[3], 10, 64)
+		if err != nil || revokeGeneration < 1 {
+			return errors.New("invalid credential generation")
+		}
 	case "credential-inventory":
 		if len(args) != 4 {
 			return errors.New("usage: brain database-migration-credential-inventory PROJECT AFTER LIMIT")
@@ -127,6 +140,16 @@ func migrationCommand(args []string) error {
 	defer pool.Close()
 	var result database.MigrationResult
 	switch mode {
+	case "credential-revoke":
+		if err := database.RevokeOfflineServerCredential(ctx, pool, projectID, args[2], revokeGeneration); err != nil {
+			return errors.New("credential revocation rejected or rolled back; review current generation and restricted diagnostics")
+		}
+		return json.NewEncoder(os.Stdout).Encode(struct {
+			ProjectID    string `json:"project_id"`
+			CredentialID string `json:"credential_id"`
+			Generation   string `json:"generation"`
+			Revoked      bool   `json:"revoked"`
+		}{projectID, args[2], strconv.FormatInt(revokeGeneration, 10), true})
 	case "credential-inventory":
 		page, err := database.ReviewServerCredentialInventory(ctx, pool, projectID, args[2], inventoryLimit)
 		if err != nil {
