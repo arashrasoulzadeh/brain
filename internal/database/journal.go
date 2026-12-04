@@ -40,6 +40,10 @@ PRIMARY KEY (actor_id, operation, resource, retry_key))`,
 		"DROP POLICY IF EXISTS _brain_actor ON " + retries,
 		"CREATE POLICY _brain_actor ON " + retries + " TO " + runtime +
 			` USING (actor_id=pg_catalog.current_setting('brain.actor_id',true)) WITH CHECK (actor_id=pg_catalog.current_setting('brain.actor_id',true))`,
+		"DROP POLICY IF EXISTS _brain_credential_receipt_scope ON " + retries,
+		"CREATE POLICY _brain_credential_receipt_scope ON " + retries + " AS RESTRICTIVE FOR ALL TO " + runtime +
+			` USING (operation<>'credential.write.v1' OR (actor_id='` + ServerCredentialPrincipal + `' AND resource=pg_catalog.current_setting('brain.credential_receipt_id',true)))` +
+			` WITH CHECK (operation<>'credential.write.v1' OR (actor_id='` + ServerCredentialPrincipal + `' AND resource=pg_catalog.current_setting('brain.credential_receipt_id',true)))`,
 		"REVOKE ALL ON " + retries + " FROM PUBLIC",
 		"GRANT SELECT, INSERT ON " + retries + " TO " + runtime,
 		"CREATE TABLE IF NOT EXISTS " + outbox + ` (

@@ -62,6 +62,11 @@ func (s *Store) withinPreparedServerCredentialScope(ctx context.Context, binding
 			return ErrServerCredential
 		}
 		requests = cloneServerCredentialScope(requests)
+		// Receipt rows have an additional restrictive policy. Bind the
+		// logical ID only after validating the live credential and scope.
+		if _, err := tx.ExecContext(ctx, "SELECT pg_catalog.set_config('brain.credential_receipt_id',$1,true)", binding.ID); err != nil {
+			return ErrUnavailable
+		}
 		// Recheck the exact same immutable footprint, without repeating work.
 		recheck = func() error {
 			return checkServerCredentialRow(ctx, tx, table, binding, requests, false)
