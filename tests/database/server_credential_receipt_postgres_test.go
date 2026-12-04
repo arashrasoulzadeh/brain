@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -113,6 +114,22 @@ func verifyServerCredentialReceipts(t *testing.T, ctx context.Context, admin *sq
 		var events string
 		if err := admin.QueryRowContext(ctx, "SELECT string_agg(action||':'||generation::text,',' ORDER BY sequence) FROM "+audit+" WHERE credential_id=$1", first.ID).Scan(&events); err != nil || events != "issue:1,rotate:2,revoke:2" {
 			t.Fatalf("credential lifecycle audit: %q, %v", events, err)
+		}
+		page, err := database.ReviewServerCredentialAudit(ctx, admin, projectID, first.ID, 0, 2)
+		if err != nil || len(page.Events) != 2 || !page.More || page.Events[0].Action != "issue" || page.Events[1].Action != "rotate" {
+			t.Fatalf("credential audit first page: %+v, %v", page, err)
+		}
+		cursor, err := strconv.ParseInt(page.Next, 10, 64)
+		if err != nil || cursor <= 0 {
+			t.Fatalf("invalid audit cursor: %s, %v", page.Next, err)
+		}
+		page, err = database.ReviewServerCredentialAudit(ctx, admin, projectID, first.ID, cursor, 2)
+		if err != nil || len(page.Events) != 1 || page.More || page.Events[0].Action != "revoke" || page.Events[0].CredentialID != first.ID || page.Events[0].Generation != "2" {
+			t.Fatalf("credential audit last page: %+v, %v", page, err)
+		}
+		foreign, err := database.ReviewServerCredentialAudit(ctx, admin, projectID, strings.Repeat("0", 32), 0, 2)
+		if err != nil || len(foreign.Events) != 0 || foreign.More || foreign.Next != "0" {
+			t.Fatalf("unknown credential audit: %+v, %v", foreign, err)
 		}
 		// A denied credential mutation must roll back its audit too.
 		if _, _, err := store.RotateServerCredential(caller, second, time.Hour, denyCommit()); !errors.Is(err, denied) {

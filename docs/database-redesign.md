@@ -241,3 +241,15 @@ brain database-migration-reclaim-credential-receipts PROJECT_ID 100 --confirm
 ```
 
 Use the existing explicit `PROJECTS_FILE` and secret-managed `BRAIN_DATABASE_MIGRATION_DSN`. The command requires an active project, a limit of 1–1,000, and explicit confirmation. It prints the project ID and number of reclaimed receipts, never bearer secrets or receipt payloads. Only receipts at least 30 days old belonging to permanently revoked server credentials are eligible. Active or merely expired credentials retain all generations' receipts; revoked credential tombstones remain. The operation takes the exclusive project maintenance lock. Repeat a bounded batch only as needed. This is not a background runtime task or a public endpoint.
+
+
+### Offline credential audit review
+
+After provisioning the credential audit table and stopping application traffic, use the separate migration connection to review one credential's lifecycle history:
+
+```sh
+export BRAIN_DATABASE_MIGRATION_OFFLINE=1
+brain database-migration-credential-audit PROJECT_ID CREDENTIAL_ID 0 50
+```
+
+Supply the returned decimal-string `next` cursor for subsequent pages when `more` is true. Each page contains at most 100 events, ordered by sequence, with the credential identifier, generation, lifecycle action and UTC timestamp only. No bearer, digest, scope or receipt payload is returned. Existing credentials have audit history from installation of the audit trigger onward; older events are not reconstructed. The audit is a privileged offline review operation, not a plugin or browser endpoint.
