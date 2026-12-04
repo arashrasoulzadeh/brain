@@ -33,7 +33,16 @@ func (r *Registry) BindRegistryStorage(storage RegistryStateStore) error {
 		r.storage = nil
 		return nil
 	}
-	installations, readiness, err := storage.LoadRegistryState()
+	var installations map[string]Installation
+	var readiness map[string]bool
+	var snapshot string
+	var exists bool
+	var err error
+	if sqlite, ok := storage.(*SQLiteStorage); ok {
+		installations, readiness, snapshot, exists, err = sqlite.loadRegistrySnapshot()
+	} else {
+		installations, readiness, err = storage.LoadRegistryState()
+	}
 	if err != nil {
 		return err
 	}
@@ -53,6 +62,8 @@ func (r *Registry) BindRegistryStorage(storage RegistryStateStore) error {
 	}
 	r.active = active
 	r.storage = storage
+	r.storageSnapshot = snapshot
+	r.storageSnapshotExists = exists
 	for key, installation := range installations {
 		if _, registered := r.registered[installation.PluginID+"@"+installation.Version]; registered {
 			r.installations[key] = installation
@@ -114,7 +125,18 @@ func (r *Registry) persistLifecycleState() error {
 	if r.storage == nil {
 		return r.LifecycleStorageHealth()
 	}
-	if err := r.storage.SaveRegistryState(r.installations, r.readiness); err != nil {
+	var err error
+	if sqlite, ok := r.storage.(*SQLiteStorage); ok {
+		var next string
+		next, err = sqlite.saveRegistrySnapshot(r.installations, r.readiness, r.storageSnapshot, r.storageSnapshotExists)
+		if err == nil {
+			r.storageSnapshot = next
+			r.storageSnapshotExists = true
+		}
+	} else {
+		err = r.storage.SaveRegistryState(r.installations, r.readiness)
+	}
+	if err != nil {
 		r.storageFailed.Store(true)
 		return ErrLifecycleStorage
 	}

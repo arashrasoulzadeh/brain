@@ -75,6 +75,49 @@ func (s *SQLiteStorage) LoadRegistryState() (map[string]Installation, map[string
 	return state.Installations, state.Readiness, nil
 }
 
+// loadRegistrySnapshot returns the exact bytes that the registry loaded.
+// Never derive a compare-and-swap baseline by re-reading after a mutation.
+func (s *SQLiteStorage) loadRegistrySnapshot() (map[string]Installation, map[string]bool, string, bool, error) {
+	var encoded string
+	err := s.db.QueryRow(`SELECT value_json FROM plugin_state WHERE project_id='' AND namespace='registry' AND state_key='lifecycle'`).Scan(&encoded)
+	if errors.Is(err, sql.ErrNoRows) {
+		return map[string]Installation{}, map[string]bool{}, "", false, nil
+	}
+	if err != nil {
+		return nil, nil, "", false, err
+	}
+	var state persistedRegistryState
+	if err := json.Unmarshal([]byte(encoded), &state); err != nil {
+		return nil, nil, "", false, err
+	}
+	return state.Installations, state.Readiness, encoded, true, nil
+}
+
+// saveRegistrySnapshot rejects a stale host instead of replacing a newer
+// lifecycle snapshot. SQLite serializes the comparison and write. A
+// conflicted registry must reload authoritative state before it can write.
+func (s *SQLiteStorage) saveRegistrySnapshot(installations map[string]Installation, readiness map[string]bool, expected string, exists bool) (string, error) {
+	encoded, err := json.Marshal(map[string]any{"installations": installations, "readiness": readiness})
+	if err != nil {
+		return "", err
+	}
+	var result sql.Result
+	if exists {
+		result, err = s.db.Exec(`UPDATE plugin_state SET value_json=?
+WHERE project_id='' AND namespace='registry' AND state_key='lifecycle' AND value_json=?`, string(encoded), expected)
+	} else {
+		result, err = s.db.Exec(`INSERT INTO plugin_state(project_id,namespace,state_key,value_json)
+VALUES('','registry','lifecycle',?) ON CONFLICT(project_id,namespace,state_key) DO NOTHING`, string(encoded))
+	}
+	if err != nil {
+		return "", err
+	}
+	if count, err := result.RowsAffected(); err != nil || count != 1 {
+		return "", ErrLifecycleStorage
+	}
+	return string(encoded), nil
+}
+
 func (s *SQLiteStorage) PutState(projectID, namespace, key string, value map[string]any) error {
 	return putSQLiteState(s.db, projectID, namespace, key, value)
 }

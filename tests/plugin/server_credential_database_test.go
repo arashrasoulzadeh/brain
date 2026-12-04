@@ -92,4 +92,17 @@ func TestServerCredentialHostRejectsStaleDurablePolicy(t *testing.T) {
 	}
 	// First still has an enabled local snapshot, but the durable gate wins.
 	run(plugin.ErrActorDenied)
+	// A different lifecycle change from the stale host must not overwrite
+	// the newer gate. Retrying a full snapshot is equally unsafe.
+	if err := first.Configure("alpha", m.ID, m.Version, map[string]any{"publishedReads": true}); !errors.Is(err, plugin.ErrLifecycleStorage) {
+		t.Fatalf("stale lifecycle write: %v", err)
+	}
+	if err := first.FlushLifecycleState(); !errors.Is(err, plugin.ErrLifecycleStorage) {
+		t.Fatalf("stale lifecycle flush: %v", err)
+	}
+	third, _ := accessRegistryAtPath(t, path, m)
+	result, err := third.ExecuteServerCredentialCommand(context.Background(), "alpha", bearer, "records.list", payload)
+	if !errors.Is(err, plugin.ErrActorDenied) || result != nil {
+		t.Fatalf("revoked gate was overwritten: %v", err)
+	}
 }
