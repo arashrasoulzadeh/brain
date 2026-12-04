@@ -131,6 +131,32 @@ func verifyServerCredentialReceipts(t *testing.T, ctx context.Context, admin *sq
 		if err != nil || len(foreign.Events) != 0 || foreign.More || foreign.Next != "0" {
 			t.Fatalf("unknown credential audit: %+v, %v", foreign, err)
 		}
+		// Inventory may include credentials created by other subtests; walk
+		// bounded pages and find the two logical credentials by identifier.
+		found := map[string]database.ServerCredentialMetadata{}
+		after := ""
+		for {
+			inventory, err := database.ReviewServerCredentialInventory(ctx, admin, projectID, after, 1)
+			if err != nil || len(inventory.Credentials) > 1 {
+				t.Fatalf("credential inventory: %+v, %v", inventory, err)
+			}
+			for _, item := range inventory.Credentials {
+				if item.ID <= after {
+					t.Fatalf("inventory repeated cursor: %s", item.ID)
+				}
+				found[item.ID] = item
+			}
+			if !inventory.More {
+				break
+			}
+			if inventory.Next <= after {
+				t.Fatal("inventory did not advance")
+			}
+			after = inventory.Next
+		}
+		if found[first.ID].Status != "revoked" || found[first.ID].Generation != "2" || found[second.ID].Status != "active" || found[second.ID].Generation != "1" {
+			t.Fatalf("credential inventory lifecycle state: %+v", found)
+		}
 		// A denied credential mutation must roll back its audit too.
 		if _, _, err := store.RotateServerCredential(caller, second, time.Hour, denyCommit()); !errors.Is(err, denied) {
 			t.Fatalf("denied rotation: %v", err)

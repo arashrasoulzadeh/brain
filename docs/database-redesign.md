@@ -253,3 +253,15 @@ brain database-migration-credential-audit PROJECT_ID CREDENTIAL_ID 0 50
 ```
 
 Supply the returned decimal-string `next` cursor for subsequent pages when `more` is true. Each page contains at most 100 events, ordered by sequence, with the credential identifier, generation, lifecycle action and UTC timestamp only. No bearer, digest, scope or receipt payload is returned. Existing credentials have audit history from installation of the audit trigger onward; older events are not reconstructed. The audit is a privileged offline review operation, not a plugin or browser endpoint.
+
+
+### Offline credential inventory
+
+With application traffic stopped and the project reprovisioned, list credential identifiers, generations, expiration timestamps and current active/expired/revoked state:
+
+```sh
+export BRAIN_DATABASE_MIGRATION_OFFLINE=1
+brain database-migration-credential-inventory PROJECT_ID "" 50
+```
+
+Use the returned `next` identifier for subsequent pages when `more` is true. The fixed projection excludes scope, bearer and digest. This uses the separate migration owner, not a worker, user or public route. The owner inventory SELECT policy does not grant any additional runtime role permissions. Changes between separate page requests are not a single snapshot.

@@ -31,7 +31,20 @@ func migrationCommand(args []string) error {
 	var reclaimLimit int
 	var auditAfter int64
 	var auditLimit int
+	var inventoryLimit int
 	switch mode {
+	case "credential-inventory":
+		if len(args) != 4 {
+			return errors.New("usage: brain database-migration-credential-inventory PROJECT AFTER LIMIT")
+		}
+		if args[2] != "" && (len(args[2]) != 32 || strings.Trim(args[2], "0123456789abcdef") != "") {
+			return errors.New("invalid credential inventory cursor")
+		}
+		var err error
+		inventoryLimit, err = strconv.Atoi(args[3])
+		if err != nil || inventoryLimit < 1 || inventoryLimit > 100 {
+			return errors.New("credential inventory limit must be between 1 and 100")
+		}
 	case "credential-audit":
 		if len(args) != 5 {
 			return errors.New("usage: brain database-migration-credential-audit PROJECT CREDENTIAL_ID AFTER LIMIT")
@@ -114,6 +127,12 @@ func migrationCommand(args []string) error {
 	defer pool.Close()
 	var result database.MigrationResult
 	switch mode {
+	case "credential-inventory":
+		page, err := database.ReviewServerCredentialInventory(ctx, pool, projectID, args[2], inventoryLimit)
+		if err != nil {
+			return errors.New("credential inventory unavailable; inspect restricted diagnostics")
+		}
+		return json.NewEncoder(os.Stdout).Encode(page)
 	case "credential-audit":
 		page, err := database.ReviewServerCredentialAudit(ctx, pool, projectID, args[2], auditAfter, auditLimit)
 		if err != nil {

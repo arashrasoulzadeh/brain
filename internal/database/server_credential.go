@@ -63,6 +63,8 @@ func serverCredentialPlan(ns Namespace) ([]string, error) {
 		"CREATE POLICY _brain_credential_host ON " + table + " TO " + runtime + " USING (pg_catalog.current_setting('brain.actor_id',true)='" + ServerCredentialPrincipal + "') WITH CHECK (pg_catalog.current_setting('brain.actor_id',true)='" + ServerCredentialPrincipal + "')",
 		"DROP POLICY IF EXISTS _brain_credential_retired_owner ON " + table,
 		"CREATE POLICY _brain_credential_retired_owner ON " + table + " FOR SELECT TO " + owner + " USING (revoked)",
+		"DROP POLICY IF EXISTS _brain_credential_inventory_owner ON " + table,
+		"CREATE POLICY _brain_credential_inventory_owner ON " + table + " FOR SELECT TO " + owner + " USING (true)",
 		"REVOKE ALL ON " + table + " FROM PUBLIC, " + runtime + ", " + writer,
 		"GRANT SELECT, INSERT ON " + table + " TO " + runtime,
 		"GRANT UPDATE (digest,generation,expires_at,revoked) ON " + table + " TO " + runtime,
