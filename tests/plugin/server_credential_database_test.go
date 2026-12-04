@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"path/filepath"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -56,4 +57,39 @@ func TestServerCredentialHostAdmissionRequiresIndependentPolicy(t *testing.T) {
 	run("beta", bearer, "records.list", payload, plugin.ErrGrantDenied)
 	revokeAccessRule(t, r, "alpha", "credential-host", revision)
 	run("alpha", bearer, "records.list", payload, plugin.ErrActorDenied)
+}
+
+func TestServerCredentialHostRejectsStaleDurablePolicy(t *testing.T) {
+	m, err := plugin.LoadManifest("../../plugins/database/plugin.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(t.TempDir(), "shared.sqlite")
+	first, _ := accessRegistryAtPath(t, path, m)
+	installAccessTestPlugin(t, first, "alpha", m, &contractWorker{ready: true})
+	installAccessTestPlugin(t, first, "alpha", accessManifest(t), &contractWorker{ready: true})
+	route, _ := m.Route("database.records.list")
+	if err := first.GrantResource("alpha", m.ID, m.Version, route.Capability, "items"); err != nil {
+		t.Fatal(err)
+	}
+	createAccessRule(t, first, "alpha", "shared-host", "host", m, route, "items", true)
+	if err := first.Configure("alpha", m.ID, m.Version, map[string]any{"publishedReads": true}); err != nil {
+		t.Fatal(err)
+	}
+	bearer := strings.Repeat("a", 32) + "." + strings.Repeat("b", 64)
+	payload := json.RawMessage(`{"table":"items","columns":["name"]}`)
+	run := func(want error) {
+		t.Helper()
+		result, err := first.ExecuteServerCredentialCommand(context.Background(), "alpha", bearer, "records.list", payload)
+		if !errors.Is(err, want) || result != nil {
+			t.Fatalf("durable admission: %v, want %v", err, want)
+		}
+	}
+	run(plugin.ErrStoredResourceMissing)
+	second, _ := accessRegistryAtPath(t, path, m)
+	if err := second.Configure("alpha", m.ID, m.Version, map[string]any{"publishedReads": false}); err != nil {
+		t.Fatal(err)
+	}
+	// First still has an enabled local snapshot, but the durable gate wins.
+	run(plugin.ErrActorDenied)
 }

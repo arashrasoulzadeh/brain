@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -27,7 +28,17 @@ func migrationCommand(args []string) error {
 		return errors.New("invalid project ID")
 	}
 	mode := strings.TrimPrefix(args[0], "database-migration-")
+	var reclaimLimit int
 	switch mode {
+	case "reclaim-credential-receipts":
+		if len(args) != 4 || args[3] != "--confirm" {
+			return errors.New("usage: brain database-migration-reclaim-credential-receipts PROJECT LIMIT --confirm")
+		}
+		var err error
+		reclaimLimit, err = strconv.Atoi(args[2])
+		if err != nil || reclaimLimit < 1 || reclaimLimit > 1000 {
+			return errors.New("receipt reclaim limit must be between 1 and 1000")
+		}
 	case "review":
 		if len(args) != 3 {
 			return errors.New("usage: brain database-migration-review PROJECT TABLE")
@@ -85,6 +96,15 @@ func migrationCommand(args []string) error {
 	defer pool.Close()
 	var result database.MigrationResult
 	switch mode {
+	case "reclaim-credential-receipts":
+		count, err := database.ReclaimRevokedServerCredentialReceipts(ctx, pool, projectID, reclaimLimit)
+		if err != nil {
+			return errors.New("credential receipt maintenance rejected or rolled back; inspect restricted diagnostics")
+		}
+		return json.NewEncoder(os.Stdout).Encode(struct {
+			ProjectID string `json:"project_id"`
+			Reclaimed int64  `json:"reclaimed"`
+		}{projectID, count})
 	case "review":
 		result, err = database.ReviewSchema(ctx, pool, projectID, args[2])
 	case "register":

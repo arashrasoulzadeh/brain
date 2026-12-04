@@ -14,7 +14,7 @@ import (
 // of the bearer. The raw bearer and its durable binding stay in the host.
 // Require the current database manifest, explicit table grant and Access
 // Management host permission independently of the durable credential scope.
-// PostgreSQL row policies remain authoritative; this adds no row policy.
+// PostgreSQL row policies remain authoritative.
 func (r *Registry) ExecuteServerCredentialCommand(ctx context.Context, projectID, bearer, kind string, payload json.RawMessage) (json.RawMessage, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -70,9 +70,8 @@ func (r *Registry) ExecuteServerCredentialCommand(ctx context.Context, projectID
 			route.Call != nil || route.WebSocketAdmission != "" || !installation.Resources[capability][command.Table] {
 			return ErrGrantDenied
 		}
-		// Until separate reviewed server publication is implemented, use the
-		// existing production kill switches as an additional restriction.
-		// Enabling them does not create a credential row policy.
+		// The existing production kill switches remain an independent
+		// restriction in addition to the reviewed credential row policy.
 		gate := "publishedReads"
 		if command.IsWrite() {
 			gate = "publishedWrites"
@@ -82,6 +81,17 @@ func (r *Registry) ExecuteServerCredentialCommand(ctx context.Context, projectID
 		}
 		return r.authorizeInvocationLocked(request, false)
 	}
+	if err := guard(); err != nil {
+		return nil, err
+	}
+	// The local locks alone cannot fence a second registry sharing the
+	// durable SQLite policy store. Hold its writer reservation until the
+	// PostgreSQL effect/receipt has committed or rolled back.
+	release, err := r.fenceServerCredentialPolicyLocked(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
 	if err := guard(); err != nil {
 		return nil, err
 	}
