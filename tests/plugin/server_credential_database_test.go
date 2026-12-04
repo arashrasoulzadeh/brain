@@ -72,7 +72,7 @@ func TestServerCredentialHostRejectsStaleDurablePolicy(t *testing.T) {
 	if err := first.GrantResource("alpha", m.ID, m.Version, route.Capability, "items"); err != nil {
 		t.Fatal(err)
 	}
-	createAccessRule(t, first, "shared-host", "host", m, route, "items", true)
+	createAccessRule(t, first, "alpha", "shared-host", "host", m, route, "items", true)
 	if err := first.Configure("alpha", m.ID, m.Version, map[string]any{"publishedReads": true}); err != nil {
 		t.Fatal(err)
 	}
