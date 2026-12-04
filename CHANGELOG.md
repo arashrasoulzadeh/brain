@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `cdfd7e8e` — 2026-12-05 01:23:40 +0330 — fix(runtime): fence stale lifecycle snapshots with durable compare-and-swap
+  Files: internal/plugin/plugin.go,internal/plugin/registry_storage.go internal/plugin/sqlite_storage.go,tests/plugin/server_credential_database_test.go
+- `dc87ed5f` — 2026-12-04 19:10:09 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `5b9cea9a` — 2026-12-04 22:39:55 +0330 — feat(runtime): fence shared credential policy and expose offline maintenance
   Files: cmd/brain/database_migration.go,docs/database-redesign.md internal/plugin/server_credential_database.go,internal/plugin/server_credential_policy_fence.go tests/cli/test_cli.py,tests/plugin/server_credential_database_test.go
 - `5980ebd5` — 2026-12-03 22:37:22 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: internal/execution/host_call.go,tests/execution/function_host_scope_test.go
 - `d1220fb7` — 2026-12-02 16:37:52 +0330 — fix(execution): fence host call responses after cancellation
   Files: internal/execution/host_call.go,tests/execution/host_call_boundary_test.go
-- `67a42c96` — 2026-12-02 13:07:24 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `25181650` — 2026-12-02 16:36:15 +0330 — fix(test): restore PostgreSQL regression compilation after import coverage change
-  Files: tests/database/postgres_test.go
