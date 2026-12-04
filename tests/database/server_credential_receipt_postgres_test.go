@@ -109,6 +109,32 @@ func verifyServerCredentialReceipts(t *testing.T, ctx context.Context, admin *sq
 		if err := admin.QueryRowContext(ctx, "SELECT count(*) FROM "+schema+`."_brain_idempotency" WHERE actor_id=$1 AND operation='credential.write.v1' AND resource IN ($2,$3)`, database.ServerCredentialPrincipal, first.ID, second.ID).Scan(&rows); err != nil || rows != 4 {
 			t.Fatalf("unexpected credential receipts: %d, %v", rows, err)
 		}
+		audit := schema + `."_brain_server_credential_audit"`
+		var events string
+		if err := admin.QueryRowContext(ctx, "SELECT string_agg(action||':'||generation::text,',' ORDER BY sequence) FROM "+audit+" WHERE credential_id=$1", first.ID).Scan(&events); err != nil || events != "issue:1,rotate:2,revoke:2" {
+			t.Fatalf("credential lifecycle audit: %q, %v", events, err)
+		}
+		// A denied credential mutation must roll back its audit too.
+		if _, _, err := store.RotateServerCredential(caller, second, time.Hour, denyCommit()); !errors.Is(err, denied) {
+			t.Fatalf("denied rotation: %v", err)
+		}
+		if err := admin.QueryRowContext(ctx, "SELECT string_agg(action||':'||generation::text,',' ORDER BY sequence) FROM "+audit+" WHERE credential_id=$1", second.ID).Scan(&events); err != nil || events != "issue:1" {
+			t.Fatalf("denied rotation left audit: %q, %v", events, err)
+		}
+		if err := store.RevokeServerCredential(caller, first.ID, allow); err != nil {
+			t.Fatal(err)
+		}
+		if err := admin.QueryRowContext(ctx, "SELECT count(*) FROM "+audit+" WHERE credential_id=$1 AND action='revoke'", first.ID).Scan(&rows); err != nil || rows != 1 {
+			t.Fatalf("duplicate revocation audit: %d, %v", rows, err)
+		}
+		for _, statement := range []string{"SELECT count(*) FROM "+audit, "DELETE FROM "+audit} {
+			if err := store.WithinProject(caller, false, func(ctx context.Context, tx *sql.Tx, _ database.Namespace) error {
+				_, err := tx.ExecContext(ctx, statement)
+				return err
+			}, allow); err == nil {
+				t.Fatal("runtime gained audit access")
+			}
+		}
 		journal := schema + `."_brain_idempotency"`
 		if _, err := admin.ExecContext(ctx, "UPDATE "+journal+" SET created_at=pg_catalog.clock_timestamp()-interval '31 days' WHERE actor_id=$1 AND operation='credential.write.v1' AND resource IN ($2,$3) AND retry_key IN ('retry','new')", database.ServerCredentialPrincipal, first.ID, second.ID); err != nil {
 			t.Fatal(err)
