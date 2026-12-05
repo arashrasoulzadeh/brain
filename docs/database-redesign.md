@@ -348,3 +348,16 @@ Use the existing explicit `PROJECTS_FILE` and secret-managed restricted `BRAIN_D
 ### PostgreSQL-authoritative host credential execution
 
 The trusted local credential command can explicitly select the seeded PostgreSQL authority with `BRAIN_DATABASE_POLICY_AUTHORITY=postgres`. This path reads the project policy from PostgreSQL, uses the discovered manifests and the existing broker, and does not open `PROJECTS_FILE` or start workers. Both credential authentication and the compiled operation pin the same project policy revision inside their native transactions; a changed revision denies admission or receipt replay. Current resource grants, deny-overrides access rules, publication gates, credential scope and native row policies remain independent requirements. Missing or inactive policy fails closed; no SQLite fallback occurs. The default legacy path is unchanged. This is a staged host-only integration, not the general runtime cutover: authoritative online policy management, user sessions, watches and other runtime paths still require migration and production acceptance. Freeze legacy writers and do not use this mode in production until coordinated cutover is verified.
+
+### Durable project policy revision audit
+
+Reprovision projects offline to install the owner-controlled policy audit trigger. Each successful initialization or replacement records only the revision, predecessor, action and database timestamp in the same transaction. Failed authorization, failed CAS and rolled-back operations leave no successful change event. The runtime and direct-writer roles cannot insert, change, delete or read audit rows; the trigger rejects same-revision changes and reuse of any recorded revision. An existing unaudited snapshot is recorded as a baseline on its first subsequent replacement; its original creation time is not inferred, and historical pre-upgrade changes cannot be reconstructed.
+
+Read bounded, project-scoped revision metadata using the existing offline migration connection (including inactive projects):
+
+```sh
+export BRAIN_DATABASE_MIGRATION_OFFLINE=1
+brain database-migration-policy-audit PROJECT_ID 0 100
+```
+
+Continue with the returned decimal-string cursor. No policy documents, grant details, configuration or credential secrets are exposed. This records durable revision transitions, not individual operator identity or full policy-management semantics; those require the trusted management boundary. Production gates remain unchanged.
