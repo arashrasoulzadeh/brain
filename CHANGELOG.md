@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `1899f2c8` — 2026-12-06 02:21:23 +0330 — fix(plugin): strip sha256 prefix in legacy migration and enable outbox/observation config in PG16 tests
+  Files: internal/admin/function_migration.go,tests/plugin/database_watch_websocket_postgres_test.go tests/plugin/postgres_observation_dispatcher_postgres_test.go
+- `6d011804` — 2026-12-05 22:45:58 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `ba67d6bf` — 2026-12-06 02:15:44 +0330 — test(database): use valid UUID for upsert fixture and drain full outbox batch in trigger test
   Files: tests/database/durable_functions_workflows_postgres_test.go,tests/database/principal_pool_isolation_postgres_test.go
 - `0dcb91e7` — 2026-12-05 22:41:49 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `114ced1e` — 2026-12-05 16:49:52 +0330 — feat(database): audit policy revisions atomically and reject revision reuse
   Files: cmd/brain/database_migration.go,cmd/brain/database_policy_audit.go docs/database-redesign.md,internal/database/project_policy_audit.go internal/database/provision.go,tests/cli/test_cli.py tests/database/project_policy_postgres_test.go
-- `05a176ff` — 2026-12-05 16:42:13 +0330 — feat(database): execute trusted credentials under PostgreSQL policy authority
-  Files: cmd/brain/database_credential_execute.go,docs/database-redesign.md internal/database/project_policy.go,internal/database/transaction.go internal/plugin/access_management.go,internal/plugin/project_policy_authorization.go internal/plugin/project_policy_migration.go,internal/plugin/relational_storage.go internal/plugin/server_credential_database.go,tests/cli/test_cli.py tests/plugin/database_postgres_credential_policy_test.go,tests/plugin/database_published_function_postgres_test.go
-- `1fb55217` — 2026-12-05 13:09:32 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
