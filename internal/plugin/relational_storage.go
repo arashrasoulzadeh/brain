@@ -120,6 +120,7 @@ func (p relationalStoragePlanner) prepareResponseWithObservations(request Worker
 				return relationalError(err)
 			}
 		}
+		var cascades []database.Authorization
 		if p.policy == nil {
 			// Legacy compatibility keeps its shared SQLite reservation.
 			release, err := p.registry.fenceRelationalPolicyLocked(request.executionContext(), request.ProjectID, false)
@@ -143,7 +144,10 @@ func (p relationalStoragePlanner) prepareResponseWithObservations(request Worker
 				if err := p.registry.authorizeInvocationLocked(request, false); err != nil {
 					return err
 				}
-				return p.authorizeChildrenLocked(request, command)
+				if err := p.authorizeChildrenLocked(request, command); err != nil {
+					return err
+				}
+				return p.authorizeAdditionalLocked(request, cascades)
 			})
 			if err != nil {
 				return relationalError(err)
@@ -176,6 +180,16 @@ func (p relationalStoragePlanner) prepareResponseWithObservations(request Worker
 			return nil
 		}
 		err = p.relational.WithinProject(ctx, !command.IsWrite(), func(ctx context.Context, tx *sql.Tx, namespace database.Namespace) error {
+			if command.IsWrite() {
+				var err error
+				cascades, err = database.CommandCascadeAuthorizations(ctx, tx, namespace, command)
+				if err != nil {
+					return err
+				}
+				if err := p.authorizeAdditionalLocked(request, cascades); err != nil {
+					return err
+				}
+			}
 			var err error
 			result, err = command.Execute(ctx, tx, namespace, actor)
 			return err
@@ -188,7 +202,10 @@ func (p relationalStoragePlanner) prepareResponseWithObservations(request Worker
 			if err := p.registry.authorizeInvocationLocked(request, false); err != nil {
 				return err
 			}
-			return p.authorizeChildrenLocked(request, command)
+			if err := p.authorizeChildrenLocked(request, command); err != nil {
+				return err
+			}
+			return p.authorizeAdditionalLocked(request, cascades)
 		})
 		if err != nil {
 			return relationalError(err)
@@ -202,8 +219,15 @@ func (p relationalStoragePlanner) prepareResponseWithObservations(request Worker
 // the parent invocation. It does not issue a new credential or accept a
 // caller-supplied scope. Registry readiness/installation locks must be held.
 func (p relationalStoragePlanner) authorizeChildrenLocked(request WorkerRequest, command database.Command) error {
+	return p.authorizeAdditionalLocked(request, command.RequiredAuthorizations())
+}
+
+func (p relationalStoragePlanner) authorizeAdditionalLocked(request WorkerRequest, requiredList []database.Authorization) error {
+	if len(requiredList) == 0 {
+		return nil
+	}
 	manifest := p.registry.registered[request.PluginID+"@"+request.Version].Manifest
-	for _, required := range command.RequiredAuthorizations() {
+	for _, required := range requiredList {
 		child := request
 		child.Operation = "database." + required.Kind
 		route, exists := manifest.Route(child.Operation)

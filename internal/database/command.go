@@ -184,6 +184,11 @@ func (command Command) Execute(ctx context.Context, tx *sql.Tx, namespace Namesp
 	if !strings.HasPrefix(actor, "operator:") || len(actor) == len("operator:") {
 		return nil, ErrScopeRequired
 	}
+	if command.IsWrite() {
+		if _, err := CommandCascadeAuthorizations(ctx, tx, namespace, command); err != nil {
+			return nil, err
+		}
+	}
 	if command.Kind == "records.transaction" {
 		return command.executeTransaction(ctx, tx, namespace, actor)
 	}

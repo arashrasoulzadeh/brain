@@ -41,6 +41,8 @@ func describeSchema(ctx context.Context, tx *sql.Tx, ns Namespace, table Table) 
  CASE WHEN rn.nspname=n.nspname THEN rc.relname::text ELSE NULL END AS reference_table,
  CASE WHEN rn.nspname=n.nspname THEN (SELECT pg_catalog.jsonb_agg(a.attname ORDER BY v.ord) FROM pg_catalog.unnest(k.confkey) WITH ORDINALITY AS v(attnum,ord)
  JOIN pg_catalog.pg_attribute a ON a.attrelid=rc.oid AND a.attnum=v.attnum) ELSE NULL END AS reference_columns,
+ CASE WHEN k.contype='f' THEN CASE k.confdeltype WHEN 'a' THEN 'no_action' WHEN 'r' THEN 'restrict' WHEN 'c' THEN 'cascade' WHEN 'n' THEN 'set_null' WHEN 'd' THEN 'set_default' ELSE NULL END ELSE NULL END AS on_delete,
+ CASE WHEN k.contype='f' THEN CASE k.confupdtype WHEN 'a' THEN 'no_action' WHEN 'r' THEN 'restrict' WHEN 'c' THEN 'cascade' WHEN 'n' THEN 'set_null' WHEN 'd' THEN 'set_default' ELSE NULL END ELSE NULL END AS on_update,
  COALESCE(rn.nspname<>n.nspname,false) AS external_reference
  FROM pg_catalog.pg_constraint k JOIN pg_catalog.pg_class c ON c.oid=k.conrelid JOIN pg_catalog.pg_namespace n ON n.oid=c.relnamespace
  LEFT JOIN pg_catalog.pg_class rc ON rc.oid=k.confrelid LEFT JOIN pg_catalog.pg_namespace rn ON rn.oid=rc.relnamespace

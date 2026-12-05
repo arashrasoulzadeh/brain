@@ -202,19 +202,21 @@ func ApplyTableDefinition(ctx context.Context, migration *sql.DB, projectID stri
 	if _, err := tx.ExecContext(ctx, `SELECT pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended($1, 0))`, names.Schema); err != nil {
 		return err
 	}
-	for _, key := range definition.ForeignKeys {
-		if key.ReferenceTable == definition.Name {
-			continue
+	sourceCols := map[string]Column{"id": {Name: "id", Type: "uuid", Nullable: false, HasDefault: true}}
+	for _, col := range definition.Columns {
+		sourceCols[col.Name] = Column{Name: col.Name, Type: col.Type, Nullable: col.Nullable, HasDefault: col.Default != nil}
+	}
+	localUniques := [][]string{{"id"}}
+	for _, uq := range definition.UniqueConstraints {
+		localUniques = append(localUniques, uq.Columns)
+	}
+	for _, idx := range definition.Indexes {
+		if idx.Unique {
+			localUniques = append(localUniques, idx.Columns)
 		}
-		target, err := Inspect(ctx, tx, names, key.ReferenceTable)
-		if err != nil {
-			return err
-		}
-		for _, column := range key.ReferenceColumns {
-			if target.Column(column).Name == "" {
-				return ErrSchemaDrift
-			}
-		}
+	}
+	if err := ValidateForeignKeyDependencies(ctx, tx, names, definition.Name, sourceCols, localUniques, definition.ForeignKeys); err != nil {
+		return err
 	}
 	for _, statement := range plan {
 		if _, err := tx.ExecContext(ctx, statement); err != nil {

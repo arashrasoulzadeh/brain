@@ -105,23 +105,28 @@ func decodeServerCredentialCommand(kind string, payload []byte) (Command, error)
 
 // Check the operation and table before inspecting any schema metadata.
 // The complete compiled footprint is still checked under the durable fence.
-func credentialAllowsCommand(encoded []byte, command Command) bool {
-	operation := "read"
-	if command.IsWrite() {
-		operation = strings.TrimPrefix(command.Kind, "records.")
-	}
+func credentialAllowsOperation(encoded []byte, table, operation string) bool {
 	for _, grant := range decodeStoredServerCredentialScope(encoded) {
-		if grant.Database == "database" && grant.Table == command.Table && grant.Operation == operation {
+		if grant.Database == "database" && grant.Table == table && grant.Operation == operation {
 			return true
 		}
 	}
 	return false
 }
 
+func credentialAllowsCommand(encoded []byte, command Command) bool {
+	operation := "read"
+	if command.IsWrite() {
+		operation = strings.TrimPrefix(command.Kind, "records.")
+	}
+	return credentialAllowsOperation(encoded, command.Table, operation)
+}
+
 func (s *Store) withinCompiledServerCredentialCommand(ctx context.Context, binding ServerCredentialBinding, command Command, work func(context.Context, *sql.Tx, Namespace, Statement, ServerCredentialGrant, Table) error, guard func() error) error {
 	var statement Statement
 	var footprint ServerCredentialGrant
 	var catalog Table
+	var cascades []Authorization
 	return s.withinPreparedServerCredentialScope(ctx, binding, func(ctx context.Context, tx *sql.Tx, ns Namespace, encoded []byte) ([]ServerCredentialGrant, error) {
 		if !credentialAllowsCommand(encoded, command) {
 			return nil, ErrServerCredential
@@ -129,6 +134,18 @@ func (s *Store) withinCompiledServerCredentialCommand(ctx context.Context, bindi
 		table, err := Inspect(ctx, tx, ns, command.Table)
 		if err != nil {
 			return nil, err
+		}
+		if command.IsWrite() {
+			cascades, err = CommandCascadeAuthorizations(ctx, tx, ns, command)
+			if err != nil {
+				return nil, err
+			}
+			for _, cascade := range cascades {
+				childOp := strings.TrimPrefix(cascade.Kind, "records.")
+				if !credentialAllowsOperation(encoded, cascade.Table, childOp) {
+					return nil, ErrServerCredential
+				}
+			}
 		}
 		compiled, grant, err := CompileServerCredentialCommand(ns, "database", table, command)
 		if err != nil {
@@ -142,6 +159,20 @@ func (s *Store) withinCompiledServerCredentialCommand(ctx context.Context, bindi
 		policy, err := storedReadExposure(ctx, tx, ns, catalog)
 		if err != nil {
 			return err
+		}
+		for _, cascade := range cascades {
+			childTable, err := Inspect(ctx, tx, ns, cascade.Table)
+			if err != nil {
+				return err
+			}
+			childPolicy, err := storedReadExposure(ctx, tx, ns, childTable)
+			if err != nil {
+				return err
+			}
+			childOp := strings.TrimPrefix(cascade.Kind, "records.")
+			if childPolicy.Mode != "private" || !slices.Contains(childPolicy.ServerWrites, childOp) {
+				return ErrServerCredential
+			}
 		}
 		operation := ""
 		published := policy.Mode == "private" && policy.ServerReads

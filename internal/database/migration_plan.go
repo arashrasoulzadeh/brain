@@ -18,14 +18,15 @@ type MigrationDefinition struct {
 }
 
 type MigrationStep struct {
-	Kind    string            `json:"kind"`
-	Name    string            `json:"name,omitempty"`
-	NewName string            `json:"new_name,omitempty"`
-	Column  *ColumnDefinition `json:"column,omitempty"`
-	Index   *IndexDefinition  `json:"index,omitempty"`
-	Unique  *UniqueDefinition `json:"unique,omitempty"`
-	Default json.RawMessage   `json:"default,omitempty"`
-	Check   *CheckDefinition  `json:"check,omitempty"`
+	Kind       string                `json:"kind"`
+	Name       string                `json:"name,omitempty"`
+	NewName    string                `json:"new_name,omitempty"`
+	Column     *ColumnDefinition     `json:"column,omitempty"`
+	Index      *IndexDefinition      `json:"index,omitempty"`
+	Unique     *UniqueDefinition     `json:"unique,omitempty"`
+	ForeignKey *ForeignKeyDefinition `json:"foreign_key,omitempty"`
+	Default    json.RawMessage       `json:"default,omitempty"`
+	Check      *CheckDefinition      `json:"check,omitempty"`
 }
 
 func validFingerprint(value string) bool {
@@ -59,7 +60,7 @@ func BuildMigrationPlan(namespace Namespace, table Table, definition MigrationDe
 	names := map[string]bool{definition.Table: true}
 	plan := make([]string, 0, len(definition.Steps))
 	for _, step := range definition.Steps {
-		if (step.Default != nil && step.Kind != "set_default") || (step.Check != nil && step.Kind != "add_check") {
+		if (step.Default != nil && step.Kind != "set_default") || (step.Check != nil && step.Kind != "add_check") || (step.ForeignKey != nil && step.Kind != "add_foreign_key") {
 			return nil, ErrQuery
 		}
 		switch step.Kind {
@@ -79,8 +80,10 @@ func BuildMigrationPlan(namespace Namespace, table Table, definition MigrationDe
 				if err != nil {
 					return nil, err
 				}
+				meta.HasDefault = true
 				plan = append(plan, prefix+"SET DEFAULT "+literal)
 			case "drop_default":
+				meta.HasDefault = false
 				plan = append(plan, prefix+"DROP DEFAULT")
 			case "set_not_null":
 				meta.Nullable = false
@@ -100,6 +103,16 @@ func BuildMigrationPlan(namespace Namespace, table Table, definition MigrationDe
 			}
 			names[step.Check.Name] = true
 			plan = append(plan, "ALTER TABLE "+target+" ADD "+clause)
+		case "add_foreign_key":
+			if step.ForeignKey == nil || step.Name != "" || step.NewName != "" || step.Column != nil || step.Index != nil || step.Unique != nil || names[step.ForeignKey.Name] {
+				return nil, ErrQuery
+			}
+			clause, err := foreignKeyClause(namespace, definition.Table, *step.ForeignKey, metadata)
+			if err != nil {
+				return nil, err
+			}
+			names[step.ForeignKey.Name] = true
+			plan = append(plan, "ALTER TABLE "+target+" ADD "+clause)
 		case "enable_scoped_capture":
 			if len(definition.Steps) != 1 || step.Name != "" || step.NewName != "" || step.Column != nil || step.Index != nil || step.Unique != nil {
 				return nil, ErrQuery
@@ -118,7 +131,7 @@ func BuildMigrationPlan(namespace Namespace, table Table, definition MigrationDe
 			if err != nil {
 				return nil, err
 			}
-			meta := Column{Name: col.Name, Type: col.Type, Nullable: col.Nullable}
+			meta := Column{Name: col.Name, Type: col.Type, Nullable: col.Nullable, HasDefault: col.Default != nil}
 			statement := "ALTER TABLE " + target + " ADD COLUMN " + name + " " + typ
 			if !col.Nullable {
 				statement += " NOT NULL"

@@ -234,6 +234,7 @@ func testDatabasePublishedFunction(t *testing.T, native bool) {
 		verifyServerCredentialBrokerPostgres(t, ctx, r, store, projectID, m)
 		verifyReviewedServerRead(t, ctx, admin, r, store, projectID, m)
 		verifyReviewedServerWrites(t, ctx, admin, r, store, projectID, m)
+		verifyDatabaseCascadeAuthorization(t, ctx, admin, store, projectID, m)
 	}
 	if native {
 		testPublishedDatabaseRuntime(t, ctx, r, storage, projectID, m, ownerReadRevision)

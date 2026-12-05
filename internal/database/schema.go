@@ -56,7 +56,7 @@ func CreateTablePlan(namespace Namespace, definition TableDefinition) ([]string,
 		`"_brain_updated_at" TIMESTAMPTZ NOT NULL DEFAULT pg_catalog.clock_timestamp()`,
 	}
 	seen := map[string]bool{"id": true}
-	metadata := map[string]Column{}
+	metadata := map[string]Column{"id": {Name: "id", Type: "uuid", Nullable: false, HasDefault: true}}
 	for _, column := range definition.Columns {
 		sqlType, ok := columnTypes[column.Type]
 		if !ok || seen[column.Name] || strings.HasPrefix(column.Name, "_brain_") {
@@ -71,7 +71,7 @@ func CreateTablePlan(namespace Namespace, definition TableDefinition) ([]string,
 		if !column.Nullable {
 			entry += " NOT NULL"
 		}
-		meta := Column{Name: column.Name, Type: column.Type, Nullable: column.Nullable}
+		meta := Column{Name: column.Name, Type: column.Type, Nullable: column.Nullable, HasDefault: column.Default != nil}
 		metadata[column.Name] = meta
 		if column.Default != nil {
 			literal, err := schemaLiteral(meta, column.Default)
@@ -82,7 +82,7 @@ func CreateTablePlan(namespace Namespace, definition TableDefinition) ([]string,
 		}
 		columns = append(columns, entry)
 	}
-	constraints, indexes, err := schemaObjectPlan(namespace, definition, table, seen)
+	constraints, indexes, err := schemaObjectPlan(namespace, definition, table, seen, metadata)
 	if err != nil {
 		return nil, err
 	}

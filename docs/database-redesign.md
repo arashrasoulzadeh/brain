@@ -417,3 +417,7 @@ brain database-migration-session-audit PROJECT_ID AFTER LIMIT
 ```
 
 No tokens, digests, hashes or refresh credentials enter audit output. These restrictions apply only to the initialized PostgreSQL access-session authority; legacy issuance and refresh must remain frozen. No Auth observation or public management transport is switched to the staged adapter until durable delivery and full auth cutover are verified.
+
+### Composite constraints and restricted cascades
+
+Guided table creation and forward migrations now support composite foreign keys (`add_foreign_key`), column-to-column and compound `AND`/`OR` check constraints, and restricted referential actions (`no_action`, `restrict`, `cascade`, `set_null`, `set_default`). Mutating actions validate nullable/default requirements, reject immutable `id` updates and self-referential cascades, verify target column types and exact composite unique-key coverage, and enforce acyclic cascade graphs bounded to depth 4. Operator schema inspection (`tables.describe`) projects `on_delete` and `on_update` metadata. At write execution and commit, the host resolves transitive cascade targets from PostgreSQL catalog constraints, inspects every affected child table, and enforces operator/server-credential authorization on every cascaded child table before committing atomically.

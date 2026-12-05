@@ -155,6 +155,9 @@ func ApplyMigration(ctx context.Context, pool *sql.DB, projectID string, definit
 	if err != nil {
 		return MigrationResult{}, err
 	}
+	if err := validateMigrationForeignKeys(ctx, tx, ns, table, definition); err != nil {
+		return MigrationResult{}, err
+	}
 	result := MigrationResult{Table: table.Name, Version: definition.Version, Fingerprint: before, Statements: plan}
 	if mode == "preview" {
 		return result, nil
@@ -206,4 +209,55 @@ func ApplyMigration(ctx context.Context, pool *sql.DB, projectID string, definit
 		return MigrationResult{}, err
 	}
 	return result, nil
+}
+
+func validateMigrationForeignKeys(ctx context.Context, tx *sql.Tx, ns Namespace, table Table, definition MigrationDefinition) error {
+	sourceCols := make(map[string]Column, len(table.Columns))
+	for _, col := range table.Columns {
+		sourceCols[col.Name] = col
+	}
+	var localUniques [][]string
+	var keys []ForeignKeyDefinition
+	for _, step := range definition.Steps {
+		switch step.Kind {
+		case "add_column":
+			if step.Column != nil {
+				sourceCols[step.Column.Name] = Column{Name: step.Column.Name, Type: step.Column.Type, Nullable: step.Column.Nullable, HasDefault: step.Column.Default != nil}
+			}
+		case "rename_column":
+			meta := sourceCols[step.Name]
+			delete(sourceCols, step.Name)
+			meta.Name = step.NewName
+			sourceCols[step.NewName] = meta
+		case "set_default":
+			meta := sourceCols[step.Name]
+			meta.HasDefault = true
+			sourceCols[step.Name] = meta
+		case "drop_default":
+			meta := sourceCols[step.Name]
+			meta.HasDefault = false
+			sourceCols[step.Name] = meta
+		case "set_not_null":
+			meta := sourceCols[step.Name]
+			meta.Nullable = false
+			sourceCols[step.Name] = meta
+		case "drop_not_null":
+			meta := sourceCols[step.Name]
+			meta.Nullable = true
+			sourceCols[step.Name] = meta
+		case "add_unique":
+			if step.Unique != nil {
+				localUniques = append(localUniques, step.Unique.Columns)
+			}
+		case "add_index":
+			if step.Index != nil && step.Index.Unique {
+				localUniques = append(localUniques, step.Index.Columns)
+			}
+		case "add_foreign_key":
+			if step.ForeignKey != nil {
+				keys = append(keys, *step.ForeignKey)
+			}
+		}
+	}
+	return ValidateForeignKeyDependencies(ctx, tx, ns, table.Name, sourceCols, localUniques, keys)
 }
