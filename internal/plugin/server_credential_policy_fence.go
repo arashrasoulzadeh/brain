@@ -3,6 +3,7 @@ package plugin
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 )
 
@@ -22,6 +23,16 @@ func (r *Registry) fenceServerCredentialPolicyLocked(ctx context.Context, projec
 // database routes include all project installations, since function calls
 // and authenticated routes can depend on additional plugin policy.
 func (r *Registry) fenceRelationalPolicyLocked(ctx context.Context, projectID string, credentialOnly bool) (func(), error) {
+	tx, err := r.reserveRelationalPolicyLocked(ctx, projectID, credentialOnly)
+	if err != nil {
+		return nil, err
+	}
+	return func() { _ = tx.Rollback() }, nil
+}
+
+// reserveRelationalPolicyLocked also lets watch operations commit their own
+// SQLite state in the reserved transaction rather than nesting a second writer.
+func (r *Registry) reserveRelationalPolicyLocked(ctx context.Context, projectID string, credentialOnly bool) (*sql.Tx, error) {
 	storage, ok := r.storage.(*SQLiteStorage)
 	if !ok || storage == nil || storage.db == nil {
 		return nil, ErrActorDenied
@@ -42,8 +53,9 @@ func (r *Registry) fenceRelationalPolicyLocked(ctx context.Context, projectID st
 		}
 	}()
 	// An UPDATE acquires the writer reservation without publishing any
-	// change. SQLite allows committed reads while it is held. Never commit
-	// this maintenance transaction, including on successful execution.
+	// change. SQLite allows committed reads while it is held. Ordinary
+	// relational commands roll it back; watch commands may commit their
+	// own watch changes together with this unchanged policy snapshot.
 	result, err := tx.ExecContext(ctx, `UPDATE plugin_state SET value_json=value_json
 WHERE project_id='' AND namespace='registry' AND state_key='lifecycle'`)
 	if err != nil {
@@ -85,5 +97,5 @@ WHERE project_id='' AND namespace='registry' AND state_key='lifecycle'`).Scan(&e
 		return nil, ErrActorDenied
 	}
 	failed = false
-	return release, nil
+	return tx, nil
 }

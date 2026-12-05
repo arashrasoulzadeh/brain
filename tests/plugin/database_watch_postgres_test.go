@@ -305,6 +305,37 @@ func TestDatabaseWatchPostgresHandoff(t *testing.T) {
 			t.Fatalf("durable handoff count=%d want=%d: %v", count, want, err)
 		}
 	}
+	// A second host can revoke the durable subscription gate while this
+	// host still has a ready worker and its old installation in memory.
+	// All three watch operations must fail without modifying watch state.
+	other := plugin.NewRegistry(1)
+	for _, manifest := range r.RegisteredManifests() {
+		if err := other.Register(manifest); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := other.BindRegistryStorage(storage); err != nil {
+		t.Fatal(err)
+	}
+	if err := other.Configure(projectID, m.ID, m.Version, map[string]any{"publishedSubscriptions": false}); err != nil {
+		t.Fatal(err)
+	}
+	for operation, payload := range map[string]map[string]string{
+		"database.published.user.watch.open":  {"table": table.Name},
+		"database.published.user.watch.poll":  {"table": table.Name, "ticket": open.Ticket, "after": open.Revision},
+		"database.published.user.watch.close": {"table": table.Name, "ticket": open.Ticket},
+	} {
+		if _, err := invoke(operation, payload); !errors.Is(err, plugin.ErrActorDenied) {
+			t.Fatalf("stale host admitted %s: %v", operation, err)
+		}
+	}
+	var watchCount int
+	if err := receipts.QueryRowContext(ctx, "SELECT count(*) FROM plugin_database_watches WHERE project_id=?", projectID).Scan(&watchCount); err != nil || watchCount != 1 {
+		t.Fatalf("revoked watch operation changed allocation: %d %v", watchCount, err)
+	}
+	if err := other.Configure(projectID, m.ID, m.Version, map[string]any{"publishedSubscriptions": true}); err != nil {
+		t.Fatal(err)
+	}
 	list(0)
 	poll(open.Revision, false)
 	insert(projectID+":bob", "hidden")

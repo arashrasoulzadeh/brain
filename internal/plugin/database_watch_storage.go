@@ -96,6 +96,22 @@ CREATE INDEX IF NOT EXISTS plugin_database_watch_expiry ON plugin_database_watch
 }
 
 func (s *SQLiteStorage) openDatabaseWatch(ctx context.Context, binding databaseWatchBinding, now time.Time) (databaseWatchResponse, error) {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return databaseWatchResponse{}, err
+	}
+	defer tx.Rollback()
+	result, err := openDatabaseWatchTx(ctx, tx, binding, now)
+	if err != nil {
+		return databaseWatchResponse{}, err
+	}
+	if err := tx.Commit(); err != nil {
+		return databaseWatchResponse{}, err
+	}
+	return result, nil
+}
+
+func openDatabaseWatchTx(ctx context.Context, tx *sql.Tx, binding databaseWatchBinding, now time.Time) (databaseWatchResponse, error) {
 	ticket, err := newModelRevision()
 	if err != nil {
 		return databaseWatchResponse{}, err
@@ -105,11 +121,6 @@ func (s *SQLiteStorage) openDatabaseWatch(ctx context.Context, binding databaseW
 		return databaseWatchResponse{}, err
 	}
 	expires := now.Add(databaseWatchTTL).UnixMilli()
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return databaseWatchResponse{}, err
-	}
-	defer tx.Rollback()
 	if _, err := tx.ExecContext(ctx, "DELETE FROM plugin_database_watches WHERE expires_at<=?", now.UnixMilli()); err != nil {
 		return databaseWatchResponse{}, err
 	}
@@ -134,9 +145,6 @@ SELECT ?,?,?,?,?,?,?,?,?,?,? WHERE
 	if count != 1 {
 		return databaseWatchResponse{}, ErrObservationCapacity
 	}
-	if err := tx.Commit(); err != nil {
-		return databaseWatchResponse{}, err
-	}
 	return databaseWatchResponse{Ticket: ticket, Revision: generation, ExpiresAt: expires}, nil
 }
 
@@ -149,9 +157,18 @@ func watchArguments(binding databaseWatchBinding, ticket string, now time.Time) 
 		binding.Scope.Revision, binding.Scope.Fingerprint, binding.Scope.Mode, now.UnixMilli()}
 }
 
+type databaseWatchExecutor interface {
+	ExecContext(context.Context, string, ...any) (sql.Result, error)
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}
+
 func (s *SQLiteStorage) pollDatabaseWatch(ctx context.Context, binding databaseWatchBinding, command databaseWatchCommand, now time.Time) (databaseWatchResponse, error) {
+	return pollDatabaseWatch(ctx, s.db, binding, command, now)
+}
+
+func pollDatabaseWatch(ctx context.Context, db databaseWatchExecutor, binding databaseWatchBinding, command databaseWatchCommand, now time.Time) (databaseWatchResponse, error) {
 	var result databaseWatchResponse
-	err := s.db.QueryRowContext(ctx, "SELECT generation,expires_at FROM plugin_database_watches WHERE "+databaseWatchPredicate,
+	err := db.QueryRowContext(ctx, "SELECT generation,expires_at FROM plugin_database_watches WHERE "+databaseWatchPredicate,
 		watchArguments(binding, command.Ticket, now)...).Scan(&result.Revision, &result.ExpiresAt)
 	if errors.Is(err, sql.ErrNoRows) {
 		return databaseWatchResponse{}, ErrGrantDenied
@@ -170,7 +187,11 @@ func (s *SQLiteStorage) pollDatabaseWatch(ctx context.Context, binding databaseW
 }
 
 func (s *SQLiteStorage) closeDatabaseWatch(ctx context.Context, binding databaseWatchBinding, command databaseWatchCommand, now time.Time) (databaseWatchResponse, error) {
-	result, err := s.db.ExecContext(ctx, "DELETE FROM plugin_database_watches WHERE "+databaseWatchPredicate,
+	return closeDatabaseWatch(ctx, s.db, binding, command, now)
+}
+
+func closeDatabaseWatch(ctx context.Context, db databaseWatchExecutor, binding databaseWatchBinding, command databaseWatchCommand, now time.Time) (databaseWatchResponse, error) {
+	result, err := db.ExecContext(ctx, "DELETE FROM plugin_database_watches WHERE "+databaseWatchPredicate,
 		watchArguments(binding, command.Ticket, now)...)
 	if err != nil {
 		return databaseWatchResponse{}, err

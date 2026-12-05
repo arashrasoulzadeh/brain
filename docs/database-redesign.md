@@ -313,3 +313,7 @@ The bearer file must be a regular, non-symlink file without group/other permissi
 
 
 Ordinary PostgreSQL record commands now also reserve the shared SQLite policy writer during their SQL transaction. They compare the local and durable project installation/readiness snapshots and recheck current admission after acquiring the reservation, preventing a second host sharing the same SQLite file from superseding a grant, publication gate or session during the database commit. This conservative bridge serializes SQLite writers while native record operations commit. It does not cover cross-store watch mutations, independent SQLite files, or provide a fully distributed PostgreSQL permission authority.
+
+### Shared policy reservation for watch commands
+
+Authenticated watch open, poll and close reuse the shared SQLite policy writer reservation inside native publication validation. Watch allocation, polling and cancellation use the reserved transaction directly; allocation or cancellation is committed only after the PostgreSQL read-only scope validation and final authorization succeed. This rejects an already-stale local installation and serializes watch state with shared lifecycle and session writers. It does not fence the independent observation handoff, eliminate cross-store lock ordering or replace the required PostgreSQL policy authority. Production gates remain unchanged.
