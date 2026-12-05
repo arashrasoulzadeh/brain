@@ -27,8 +27,11 @@ func (s *Store) WithPublishedWatch(ctx context.Context, tableName string, author
 	if err != nil {
 		return err
 	}
-	if _, err := ownerIdentity(ns, caller.ActorID); err != nil {
-		return ErrScopeRequired
+	isPublic := caller.ActorID == "public"
+	if !isPublic {
+		if _, err := ownerIdentity(ns, caller.ActorID); err != nil {
+			return ErrScopeRequired
+		}
 	}
 	if err := authorize(); err != nil {
 		return err
@@ -42,7 +45,11 @@ func (s *Store) WithPublishedWatch(ctx context.Context, tableName string, author
 		if err != nil {
 			return err
 		}
-		if policy.Mode != "owner" && policy.Mode != "authenticated" {
+		if isPublic {
+			if policy.Mode != "public" {
+				return ErrScopeRequired
+			}
+		} else if policy.Mode != "owner" && policy.Mode != "authenticated" {
 			return ErrScopeRequired
 		}
 		if _, err := PublishedRelation(table, policy); err != nil {
@@ -82,7 +89,7 @@ AND tr.tgenabled IN ('O','A') AND fn.pronamespace=n.oid AND fn.proname='_brain_c
 // audiences receive invalidations, but neither learns the other's identity.
 func WatchMatchesChange(projectID, principal string, scope WatchScope, event ChangeLease) bool {
 	if !event.Scoped || event.ScopeRevision != scope.Revision || event.Fingerprint != scope.Fingerprint ||
-		!validFingerprint(scope.Fingerprint) || (scope.Mode != "owner" && scope.Mode != "authenticated") {
+		!validFingerprint(scope.Fingerprint) || (scope.Mode != "public" && scope.Mode != "owner" && scope.Mode != "authenticated") {
 		return false
 	}
 	if (event.Operation != "INSERT") != (event.OldScope != nil) || (event.Operation != "DELETE") != (event.NewScope != nil) {

@@ -41,17 +41,18 @@ func decodeDatabaseWatch(operation string, payload []byte) (databaseWatchCommand
 		return command, ErrInvalidWorkerRequest
 	}
 	switch operation {
-	case "database.published.user.watch.open":
+	case "database.published.user.watch.open", "database.published.public.watch.open":
 		if len(fields) != 1 {
 			return command, ErrInvalidWorkerRequest
 		}
-	case "database.published.user.watch.poll":
+	case "database.published.user.watch.poll", "database.published.public.watch.poll":
 		if len(fields) != 3 || json.Unmarshal(fields["ticket"], &command.Ticket) != nil ||
 			json.Unmarshal(fields["after"], &command.After) != nil || !watchTokenPattern.MatchString(command.After) ||
 			!watchTokenPattern.MatchString(command.Ticket) {
 			return command, ErrInvalidWorkerRequest
 		}
-	case "database.published.user.watch.close":
+	case "database.published.user.watch.renew", "database.published.public.watch.renew",
+		"database.published.user.watch.close", "database.published.public.watch.close":
 		if len(fields) != 2 || json.Unmarshal(fields["ticket"], &command.Ticket) != nil || !watchTokenPattern.MatchString(command.Ticket) {
 			return command, ErrInvalidWorkerRequest
 		}
@@ -86,7 +87,7 @@ func (s *SQLiteStorage) initializeDatabaseWatches() error {
 	_, err := s.db.Exec(`CREATE TABLE IF NOT EXISTS plugin_database_watches (
 project_id TEXT NOT NULL,plugin_version TEXT NOT NULL,table_name TEXT NOT NULL,
 principal TEXT NOT NULL,session_digest TEXT NOT NULL,ticket_digest TEXT NOT NULL,
-schema_revision INTEGER NOT NULL,fingerprint TEXT NOT NULL,mode TEXT NOT NULL CHECK(mode IN ('owner','authenticated')),
+schema_revision INTEGER NOT NULL,fingerprint TEXT NOT NULL,mode TEXT NOT NULL CHECK(mode IN ('public','owner','authenticated')),
 generation TEXT NOT NULL,expires_at INTEGER NOT NULL,
 PRIMARY KEY(project_id,ticket_digest));
 CREATE INDEX IF NOT EXISTS plugin_database_watch_table ON plugin_database_watches(project_id,plugin_version,table_name,expires_at);
@@ -124,6 +125,10 @@ func openDatabaseWatchTx(ctx context.Context, tx *sql.Tx, binding databaseWatchB
 	if _, err := tx.ExecContext(ctx, "DELETE FROM plugin_database_watches WHERE expires_at<=?", now.UnixMilli()); err != nil {
 		return databaseWatchResponse{}, err
 	}
+	sessionCap := maxSessionDatabaseWatches
+	if binding.Principal == "public" {
+		sessionCap = maxProjectDatabaseWatches
+	}
 	// The guarded insert and cleanup serialize concurrent openings, including
 	// when different tables or sessions contend for the same project limit.
 	result, err := tx.ExecContext(ctx, `INSERT INTO plugin_database_watches
@@ -134,7 +139,7 @@ SELECT ?,?,?,?,?,?,?,?,?,?,? WHERE
 (SELECT count(*) FROM plugin_database_watches WHERE project_id=? AND session_digest=?)<?`,
 		binding.ProjectID, binding.Version, binding.Table, binding.Principal, binding.SessionDigest, authTokenDigest(ticket),
 		binding.Scope.Revision, binding.Scope.Fingerprint, binding.Scope.Mode, generation, expires,
-		maxDatabaseWatches, binding.ProjectID, maxProjectDatabaseWatches, binding.ProjectID, binding.SessionDigest, maxSessionDatabaseWatches)
+		maxDatabaseWatches, binding.ProjectID, maxProjectDatabaseWatches, binding.ProjectID, binding.SessionDigest, sessionCap)
 	if err != nil {
 		return databaseWatchResponse{}, err
 	}
@@ -186,6 +191,28 @@ func pollDatabaseWatch(ctx context.Context, db databaseWatchExecutor, binding da
 	return result, nil
 }
 
+func renewDatabaseWatch(ctx context.Context, db databaseWatchExecutor, binding databaseWatchBinding, command databaseWatchCommand, now time.Time) (databaseWatchResponse, error) {
+	expires := now.Add(databaseWatchTTL).UnixMilli()
+	args := append([]any{expires}, watchArguments(binding, command.Ticket, now)...)
+	result, err := db.ExecContext(ctx, "UPDATE plugin_database_watches SET expires_at=? WHERE "+databaseWatchPredicate, args...)
+	if err != nil {
+		return databaseWatchResponse{}, err
+	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		return databaseWatchResponse{}, err
+	}
+	if count != 1 {
+		return databaseWatchResponse{}, ErrGrantDenied
+	}
+	var generation string
+	if err := db.QueryRowContext(ctx, "SELECT generation FROM plugin_database_watches WHERE "+databaseWatchPredicate,
+		watchArguments(binding, command.Ticket, now)...).Scan(&generation); err != nil {
+		return databaseWatchResponse{}, err
+	}
+	return databaseWatchResponse{Ticket: command.Ticket, Revision: generation, ExpiresAt: expires}, nil
+}
+
 func (s *SQLiteStorage) closeDatabaseWatch(ctx context.Context, binding databaseWatchBinding, command databaseWatchCommand, now time.Time) (databaseWatchResponse, error) {
 	return closeDatabaseWatch(ctx, s.db, binding, command, now)
 }
@@ -221,8 +248,10 @@ ORDER BY ticket_digest LIMIT ?`, project, version, table, now.UnixMilli(), maxPr
 			&watch.Binding.Scope.Fingerprint, &watch.Binding.Scope.Mode, &watch.Generation, &watch.ExpiresAt); err != nil {
 			return nil, err
 		}
+		validSession := durableObservationID.MatchString(watch.Binding.SessionDigest) ||
+			(watch.Binding.Principal == "public" && watch.Binding.Scope.Mode == "public" && watch.Binding.SessionDigest == "")
 		if len(result) == maxProjectDatabaseWatches || !durableObservationID.MatchString(watch.Digest) ||
-			!durableObservationID.MatchString(watch.Binding.SessionDigest) || !watchTokenPattern.MatchString(watch.Generation) {
+			!validSession || !watchTokenPattern.MatchString(watch.Generation) {
 			return nil, ErrModelSchema
 		}
 		result = append(result, watch)

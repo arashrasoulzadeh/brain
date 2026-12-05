@@ -19,9 +19,11 @@ const socketProtocol = "brain.v1"
 const socketReadLimit = 64 << 10
 
 type webSocketGateway struct {
-	registry *Registry
-	tickets  *WebSocketTicketStore
-	slots    chan struct{}
+	registry   *Registry
+	tickets    *WebSocketTicketStore
+	slots      chan struct{}
+	watchSlots chan struct{}
+	watchTick  time.Duration
 }
 
 // NewWebSocketGateway is constructed once, before the HTTP server begins
@@ -38,7 +40,9 @@ func NewWebSocketGateway(registry *Registry) http.Handler {
 		tickets: NewWebSocketTicketStore(4096, func(call HostCall, _ time.Time) error {
 			return registry.authorizeActorAccess(call)
 		}),
-		slots: make(chan struct{}, 256),
+		slots:      make(chan struct{}, 256),
+		watchSlots: make(chan struct{}, 256),
+		watchTick:  500 * time.Millisecond,
 	}
 }
 
@@ -103,19 +107,30 @@ func socketBearer(r *http.Request) string {
 }
 
 func (g *webSocketGateway) issue(w http.ResponseWriter, r *http.Request, projectID, origin string) {
-	token := socketBearer(r)
-	if token == "" {
-		http.Error(w, "user session required", http.StatusUnauthorized)
-		return
-	}
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
 	decoder.DisallowUnknownFields()
 	var input struct {
-		Path string `json:"path"`
+		Path   string `json:"path"`
+		Table  string `json:"table,omitempty"`
+		Ticket string `json:"ticket,omitempty"`
+		After  string `json:"after,omitempty"`
 	}
 	if decoder.Decode(&input) != nil || decoder.Decode(new(any)) != io.EOF ||
 		!strings.HasPrefix(input.Path, "/") || strings.ContainsAny(input.Path, "%\\?#") {
 		http.Error(w, "invalid socket route", http.StatusBadRequest)
+		return
+	}
+	if isDatabaseWatchSocketPath(input.Path) {
+		g.issueDatabaseWatch(w, r, projectID, origin, input.Path, input.Table, input.Ticket, input.After)
+		return
+	}
+	if input.Table != "" || input.Ticket != "" || input.After != "" {
+		http.Error(w, "invalid socket route", http.StatusBadRequest)
+		return
+	}
+	token := socketBearer(r)
+	if token == "" {
+		http.Error(w, "user session required", http.StatusUnauthorized)
 		return
 	}
 	actor, err := g.registry.ResolveUserSessionContext(r.Context(), projectID, token)
@@ -206,19 +221,29 @@ func (g *webSocketGateway) connect(w http.ResponseWriter, r *http.Request, proje
 		http.Error(w, "connection ticket required", http.StatusUnauthorized)
 		return
 	}
-	select {
-	case g.slots <- struct{}{}:
-		defer func() { <-g.slots }()
-	default:
-		http.Error(w, "socket capacity exhausted", http.StatusServiceUnavailable)
-		return
-	}
 	binding, err := g.tickets.consume(projectID, token, time.Now())
 	if err != nil || binding.origin != origin {
 		http.Error(w, "connection denied", http.StatusUnauthorized)
 		return
 	}
-	if _, err := g.admit(r.Context(), binding); err != nil {
+	isDBWatch := isDatabaseWatchSocketPath(binding.path)
+	pool := g.slots
+	if isDBWatch {
+		pool = g.watchSlots
+	}
+	select {
+	case pool <- struct{}{}:
+		defer func() { <-pool }()
+	default:
+		http.Error(w, "socket capacity exhausted", http.StatusServiceUnavailable)
+		return
+	}
+	if isDBWatch {
+		if _, err := g.admitDatabaseWatch(r.Context(), binding); err != nil {
+			http.Error(w, "connection denied", http.StatusForbidden)
+			return
+		}
+	} else if _, err := g.admit(r.Context(), binding); err != nil {
 		http.Error(w, "connection denied", http.StatusForbidden)
 		return
 	}
@@ -234,11 +259,20 @@ func (g *webSocketGateway) connect(w http.ResponseWriter, r *http.Request, proje
 		return
 	}
 	defer g.registry.webSockets.Unregister(id)
+	if binding.isPublic {
+		g.registry.webSockets.BindPrincipal(id, "public", "")
+	} else {
+		g.registry.webSockets.BindPrincipal(id, "user:"+binding.call.ActorID, authTokenDigest(binding.session))
+	}
 	conn.SetReadLimit(socketReadLimit)
 	// Close on expiry or inactivity; every message also rechecks session,
 	// project, version, resource and worker membership before invocation.
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
+	if isDBWatch {
+		g.watchDatabase(ctx, conn, id, binding)
+		return
+	}
 	if binding.call.PluginID == "games" && binding.call.Operation == "games.player.watch" {
 		g.watchGame(ctx, conn, id, binding)
 		return

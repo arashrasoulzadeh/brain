@@ -13,6 +13,14 @@ func publishedDatabaseKind(operation string) (kind, auth string, ok bool) {
 		return "records.get", "public", true
 	case "database.published.public.list":
 		return "records.list", "public", true
+	case "database.published.public.watch.open":
+		return "watch.open", "public", true
+	case "database.published.public.watch.poll":
+		return "watch.poll", "public", true
+	case "database.published.public.watch.renew":
+		return "watch.renew", "public", true
+	case "database.published.public.watch.close":
+		return "watch.close", "public", true
 	case "database.published.user.get":
 		return "records.get", "user", true
 	case "database.published.user.list":
@@ -21,6 +29,8 @@ func publishedDatabaseKind(operation string) (kind, auth string, ok bool) {
 		return "watch.open", "user", true
 	case "database.published.user.watch.poll":
 		return "watch.poll", "user", true
+	case "database.published.user.watch.renew":
+		return "watch.renew", "user", true
 	case "database.published.user.watch.close":
 		return "watch.close", "user", true
 	case "database.published.user.insert":
@@ -60,6 +70,9 @@ func (r *Registry) authorizePublishedDatabaseLocked(request WorkerRequest, route
 	if auth == "public" {
 		if request.accessPrincipal != "public" || request.userSessionDigest != "" || request.nativeSession != nil {
 			return ErrActorDenied
+		}
+		if watch {
+			return r.authorizeDatabaseWatchReadLocked(request, resource)
 		}
 		return nil
 	}

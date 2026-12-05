@@ -34,18 +34,25 @@ func NewWebSocketTicketStore(capacity int, authorize func(HostCall, time.Time) e
 }
 
 func validWebSocketTicketCall(call HostCall) bool {
-	return isValidProjectID(call.ProjectID) && validAccessIdentity(call.ActorID) &&
-		strings.HasPrefix(call.ActorID, call.ProjectID+":") && call.ActorID != call.ProjectID+":" &&
-		validAccessIdentity(call.PluginID) && validAccessIdentity(call.Version) &&
-		validAccessIdentity(call.Operation) && validAccessIdentity(call.Capability) &&
-		validAccessIdentity(call.Resource) && call.Resource != "*"
+	if !isValidProjectID(call.ProjectID) || !validAccessIdentity(call.PluginID) || !validAccessIdentity(call.Version) ||
+		!validAccessIdentity(call.Operation) || !validAccessIdentity(call.Capability) ||
+		!validAccessIdentity(call.Resource) || call.Resource == "*" {
+		return false
+	}
+	if call.ActorID == "public" && call.PluginID == "database" && call.Operation == "database.published.public.watch.open" {
+		return true
+	}
+	return validAccessIdentity(call.ActorID) && strings.HasPrefix(call.ActorID, call.ProjectID+":") && call.ActorID != call.ProjectID+":"
 }
 
 type webSocketTicketBinding struct {
-	call    HostCall
-	session string
-	path    string
-	origin  string
+	call        HostCall
+	session     string
+	path        string
+	origin      string
+	watchTicket string
+	watchAfter  string
+	isPublic    bool
 }
 
 func (s *WebSocketTicketStore) Issue(call HostCall, now time.Time, lifetime time.Duration) (string, error) {

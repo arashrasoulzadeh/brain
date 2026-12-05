@@ -130,7 +130,13 @@ func (r *Registry) handoffDatabaseObservationLocked(ctx context.Context, store *
 		if err := handoffCtx.Err(); err != nil {
 			return err
 		}
-		return tx.Commit()
+		if err := tx.Commit(); err != nil {
+			return err
+		}
+		if r.webSockets != nil && watches != nil && len(watches.Watches) > 0 {
+			r.webSockets.notify(socketWatchKey{projectID, "database", version, event.Lease.Table})
+		}
+		return nil
 	})
 }
 

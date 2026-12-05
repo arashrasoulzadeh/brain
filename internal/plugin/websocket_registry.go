@@ -18,10 +18,12 @@ type WebSocketRegistry struct {
 }
 
 type webSocketConnectionEntry struct {
-	projectID  string
-	connection WebSocketConnection
-	watchKey   socketWatchKey
-	wake       chan struct{}
+	projectID     string
+	principal     string
+	sessionDigest string
+	connection    WebSocketConnection
+	watchKey      socketWatchKey
+	wake          chan struct{}
 }
 
 // Only a trusted, admitted socket can register a watch. Notifications carry
@@ -81,6 +83,67 @@ func (r *WebSocketRegistry) Unregister(id string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	delete(r.connections, id)
+}
+
+// BindPrincipal associates a verified principal and optional session digest
+// with a tracked connection so session revocation or account suspension can
+// close active sockets immediately without closing unrelated users.
+func (r *WebSocketRegistry) BindPrincipal(id, principal, sessionDigest string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	entry, ok := r.connections[id]
+	if !ok {
+		return
+	}
+	entry.principal = principal
+	entry.sessionDigest = sessionDigest
+	r.connections[id] = entry
+}
+
+// CloseSession terminates all active WebSockets in projectID bound to sessionDigest.
+func (r *WebSocketRegistry) CloseSession(projectID, sessionDigest string) error {
+	if !isValidProjectID(projectID) || sessionDigest == "" {
+		return ErrWebSocketProjectRequired
+	}
+	r.mu.Lock()
+	var connections []WebSocketConnection
+	for id, entry := range r.connections {
+		if entry.projectID == projectID && entry.sessionDigest == sessionDigest {
+			connections = append(connections, entry.connection)
+			delete(r.connections, id)
+		}
+	}
+	r.mu.Unlock()
+	var closeError error
+	for _, conn := range connections {
+		if err := conn.Close(); err != nil && closeError == nil {
+			closeError = err
+		}
+	}
+	return closeError
+}
+
+// ClosePrincipal terminates all active WebSockets in projectID bound to principal.
+func (r *WebSocketRegistry) ClosePrincipal(projectID, principal string) error {
+	if !isValidProjectID(projectID) || principal == "" {
+		return ErrWebSocketProjectRequired
+	}
+	r.mu.Lock()
+	var connections []WebSocketConnection
+	for id, entry := range r.connections {
+		if entry.projectID == projectID && entry.principal == principal {
+			connections = append(connections, entry.connection)
+			delete(r.connections, id)
+		}
+	}
+	r.mu.Unlock()
+	var closeError error
+	for _, conn := range connections {
+		if err := conn.Close(); err != nil && closeError == nil {
+			closeError = err
+		}
+	}
+	return closeError
 }
 
 func (r *WebSocketRegistry) CloseAll() error {

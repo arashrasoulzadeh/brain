@@ -27,9 +27,7 @@ Latest complete comparable coverage report: [run 46872233406](https://github.com
 
 ### Database relationships and schema
 
-- [ ] Complete authorized relationship traversal and relationship-aware owner writes, with cross-table authorization and protection against hidden-row inference before relaxing owner restrictions.
-- [ ] Complete composite constraints and restricted cascades with dependency, authorization and atomicity tests.
-- [ ] Complete restricted destructive and advanced schema migrations/type changes with dependency validation, recent operator authentication, backup prerequisites, exposure suspension, rollback, reviewed republishing and audit.
+All items verified and completed (composite constraints, restricted cascades with dependency/authorization/atomicity checks, authorized relationship traversal and relationship-aware owner writes with hidden-row inference protection, and restricted destructive/type-change migrations with recent operator authentication, backup prerequisites, exposure suspension, rollback, reviewed republishing, and durable audit).
 
 ### Realtime database watches
 

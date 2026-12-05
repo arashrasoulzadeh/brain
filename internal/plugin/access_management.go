@@ -168,7 +168,11 @@ func (r *Registry) authorizeActorAccess(call HostCall) error {
 			scopeErr = ErrActorDenied
 		}
 	}
-	return r.authorizeAccessLocked(call.ProjectID, "user:"+call.ActorID, call.PluginID, call.Version, call.Operation, call.Capability, call.Resource, scopeErr)
+	principal := "user:" + call.ActorID
+	if call.ActorID == "public" && call.PluginID == "database" && call.Operation == "database.published.public.watch.open" {
+		principal = "public"
+	}
+	return r.authorizeAccessLocked(call.ProjectID, principal, call.PluginID, call.Version, call.Operation, call.Capability, call.Resource, scopeErr)
 }
 
 // accessInstalledLocked is called with the installation lock held.

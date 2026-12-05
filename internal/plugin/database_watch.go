@@ -13,19 +13,30 @@ import (
 
 func databaseWatchOperation(operation string) bool {
 	switch operation {
-	case "database.published.user.watch.open", "database.published.user.watch.poll", "database.published.user.watch.close":
+	case "database.published.user.watch.open", "database.published.user.watch.poll", "database.published.user.watch.renew", "database.published.user.watch.close",
+		"database.published.public.watch.open", "database.published.public.watch.poll", "database.published.public.watch.renew", "database.published.public.watch.close":
 		return true
 	default:
 		return false
 	}
 }
 
-// A watch does not grant read permission. Every open, poll, close and
-// delivery requires the ordinary published list route and live session.
+// A watch does not grant read permission. Every open, poll, renew, close and
+// delivery requires the ordinary published list route and live session (for user).
 func (r *Registry) authorizeDatabaseWatchReadLocked(request WorkerRequest, table string) error {
-	match, ok := r.matchHTTPRouteLocked(request.ProjectID, "POST", "/database/published/user/list")
+	_, auth, ok := publishedDatabaseKind(request.Operation)
+	if !ok {
+		return ErrGrantDenied
+	}
+	listPath := "/database/published/user/list"
+	listOp := "database.published.user.list"
+	if auth == "public" {
+		listPath = "/database/published/public/list"
+		listOp = "database.published.public.list"
+	}
+	match, ok := r.matchHTTPRouteLocked(request.ProjectID, "POST", listPath)
 	if !ok || match.PluginID != "database" || match.Version != request.Version ||
-		match.Operation != "database.published.user.list" || match.Auth != "user" {
+		match.Operation != listOp || match.Auth != auth {
 		return ErrGrantDenied
 	}
 	read := request
@@ -82,11 +93,13 @@ func (p relationalStoragePlanner) prepareDatabaseWatch(request WorkerRequest) (W
 			var err error
 			now := time.Now()
 			switch request.Operation {
-			case "database.published.user.watch.open":
+			case "database.published.user.watch.open", "database.published.public.watch.open":
 				result, err = openDatabaseWatchTx(ctx, policyTx, binding, now)
-			case "database.published.user.watch.poll":
+			case "database.published.user.watch.poll", "database.published.public.watch.poll":
 				result, err = pollDatabaseWatch(ctx, policyTx, binding, command, now)
-			case "database.published.user.watch.close":
+			case "database.published.user.watch.renew", "database.published.public.watch.renew":
+				result, err = renewDatabaseWatch(ctx, policyTx, binding, command, now)
+			case "database.published.user.watch.close", "database.published.public.watch.close":
 				result, err = closeDatabaseWatch(ctx, policyTx, binding, command, now)
 			default:
 				return ErrInvalidWorkerRequest
@@ -130,22 +143,33 @@ func (r *Registry) planDatabaseWatchesLocked(ctx context.Context, store *SQLiteS
 	if err != nil {
 		return nil, err
 	}
-	match, ok := r.matchHTTPRouteLocked(projectID, "POST", "/database/published/user/watch/poll")
-	if !ok || match.PluginID != "database" || match.Version != version || match.Operation != "database.published.user.watch.poll" || match.Auth != "user" {
+	userMatch, userOK := r.matchHTTPRouteLocked(projectID, "POST", "/database/published/user/watch/poll")
+	if !userOK || userMatch.PluginID != "database" || userMatch.Version != version || userMatch.Operation != "database.published.user.watch.poll" || userMatch.Auth != "user" {
 		return nil, ErrGrantDenied
 	}
+	pubMatch, pubOK := r.matchHTTPRouteLocked(projectID, "POST", "/database/published/public/watch/poll")
 	payload, _ := json.Marshal(map[string]string{"table": event.Table})
 	for _, watch := range watches {
 		if ctx.Err() != nil {
 			return nil, ctx.Err()
 		}
 		binding := watch.Binding
-		if !strings.HasPrefix(binding.Principal, "user:"+projectID+":") ||
-			!database.WatchMatchesChange(projectID, binding.Principal, binding.Scope, event) {
+		if !database.WatchMatchesChange(projectID, binding.Principal, binding.Scope, event) {
+			continue
+		}
+		var reqMatch HTTPRouteMatch
+		if binding.Principal == "public" && binding.Scope.Mode == "public" {
+			if !pubOK || pubMatch.PluginID != "database" || pubMatch.Version != version || pubMatch.Operation != "database.published.public.watch.poll" || pubMatch.Auth != "public" {
+				continue
+			}
+			reqMatch = pubMatch
+		} else if strings.HasPrefix(binding.Principal, "user:"+projectID+":") {
+			reqMatch = userMatch
+		} else {
 			continue
 		}
 		request := WorkerRequest{Protocol: r.HostAPI, ProjectID: projectID, PluginID: "database", Version: version,
-			Operation: match.Operation, Payload: payload, httpRoute: &match, accessPrincipal: binding.Principal,
+			Operation: reqMatch.Operation, Payload: payload, httpRoute: &reqMatch, accessPrincipal: binding.Principal,
 			userSessionDigest: binding.SessionDigest, requireAccessPolicy: true}
 		if r.authorizeInvocationLocked(request, false) != nil {
 			continue

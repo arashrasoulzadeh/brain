@@ -788,6 +788,7 @@ func TestPostgresNativeRecords(t *testing.T) {
 	verifyCompositeCascades(t, ctx, admin, store, alpha, run)
 	verifyRelationshipsAndOwnerWrites(t, ctx, admin, store, alpha)
 	verifyDestructiveMigrations(t, ctx, admin, store, alpha)
+	verifyPostgresWatchStore(t, ctx, admin, *runtimeURL, config, store, alpha)
 	var current string
 	if err := runtimePool.QueryRowContext(ctx, "SELECT current_user").Scan(&current); err != nil || current != login {
 		t.Fatalf("transaction role leaked into pool: %q %v", current, err)

@@ -259,7 +259,7 @@ func PluginHTTPHandler(service *admin.LifecycleService, sessions *operator.Store
 			http.Error(w, "invalid payload", http.StatusBadRequest)
 			return
 		}
-		if route.PluginID == "database" && strings.HasPrefix(route.Operation, "database.published.user.watch.") {
+		if route.PluginID == "database" && (strings.HasPrefix(route.Operation, "database.published.user.watch.") || strings.HasPrefix(route.Operation, "database.published.public.watch.")) {
 			w.Header().Set("Cache-Control", "no-store")
 		}
 		response, err := service.InvokeHTTPRouteContext(r.Context(), p.ID, route, payload, credential)

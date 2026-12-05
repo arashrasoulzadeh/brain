@@ -172,6 +172,38 @@ routes:
     helper: sdk.context
     capability: database.published.read
     resource_field: table
+  - operation: database.published.public.watch.open
+    method: POST
+    path: /published/public/watch/open
+    auth: public
+    function: preparePublishedRead
+    helper: sdk.context
+    capability: database.published.read
+    resource_field: table
+  - operation: database.published.public.watch.poll
+    method: POST
+    path: /published/public/watch/poll
+    auth: public
+    function: preparePublishedRead
+    helper: sdk.context
+    capability: database.published.read
+    resource_field: table
+  - operation: database.published.public.watch.renew
+    method: POST
+    path: /published/public/watch/renew
+    auth: public
+    function: preparePublishedRead
+    helper: sdk.context
+    capability: database.published.read
+    resource_field: table
+  - operation: database.published.public.watch.close
+    method: POST
+    path: /published/public/watch/close
+    auth: public
+    function: preparePublishedRead
+    helper: sdk.context
+    capability: database.published.read
+    resource_field: table
   - operation: database.published.user.get
     method: POST
     path: /published/user/get
@@ -199,6 +231,14 @@ routes:
   - operation: database.published.user.watch.poll
     method: POST
     path: /published/user/watch/poll
+    auth: user
+    function: preparePublishedRead
+    helper: sdk.context
+    capability: database.published.read
+    resource_field: table
+  - operation: database.published.user.watch.renew
+    method: POST
+    path: /published/user/watch/renew
     auth: user
     function: preparePublishedRead
     helper: sdk.context
