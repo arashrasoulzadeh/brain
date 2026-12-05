@@ -232,6 +232,7 @@ func testDatabasePublishedFunction(t *testing.T, native bool) {
 		verifyPostgresDeclaredModels(t, ctx, admin, store, projectID, m)
 		verifyDatabaseCascadeAuthorization(t, ctx, admin, store, projectID, m)
 		verifyDatabaseRelationshipsBroker(t, ctx, admin, store, projectID, m)
+		verifyPostgresMultiHostObservationDispatcher(t, ctx, admin, store, projectID, m, auth, functions)
 		verifyPostgresCredentialPolicy(t, ctx, admin, store, projectID, m)
 		verifyServerCredentialBrokerPostgres(t, ctx, r, store, projectID, m)
 		verifyReviewedServerRead(t, ctx, admin, r, store, projectID, m)

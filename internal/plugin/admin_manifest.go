@@ -8,8 +8,9 @@ import (
 
 // AdminSpec is declarative UI metadata, not an authorization grant.
 type AdminSpec struct {
-	Version int         `yaml:"version" json:"version"`
-	Pages   []AdminPage `yaml:"pages" json:"pages"`
+	Version     int               `yaml:"version" json:"version"`
+	Pages       []AdminPage       `yaml:"pages" json:"pages"`
+	CustomViews []AdminCustomView `yaml:"custom_views,omitempty" json:"custom_views,omitempty"`
 }
 
 type AdminPage struct {
@@ -107,6 +108,16 @@ func validateAdminSpec(m Manifest) error {
 			}
 			actions[action.Operation] = true
 		}
+	}
+	if len(m.Admin.CustomViews) > 16 {
+		return ErrInvalidManifest
+	}
+	views := map[string]bool{}
+	for _, view := range m.Admin.CustomViews {
+		if views[view.ID] || ValidateAdminCustomView(m, view) != nil {
+			return ErrInvalidManifest
+		}
+		views[view.ID] = true
 	}
 	return nil
 }

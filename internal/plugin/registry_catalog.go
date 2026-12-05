@@ -253,8 +253,12 @@ func (r *Registry) Install(projectID, id, version string) error {
 		return ErrProjectInvalid
 	}
 	key := id + "@" + version
-	if _, ok := r.registered[key]; !ok {
+	registered, ok := r.registered[key]
+	if !ok {
 		return ErrNotRegistered
+	}
+	if registered.Manifest.Scope == "deployment" {
+		return ErrGrantDenied // Deployment-scoped plugins cannot be installed into a project.
 	}
 	installKey := projectID + ":" + key
 	if _, exists := r.installations[installKey]; exists {

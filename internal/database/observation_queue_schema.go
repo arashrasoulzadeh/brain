@@ -68,6 +68,7 @@ PRIMARY KEY (target_plugin,target_version,observation_id))`,
 	}
 	plan = append(plan,
 		"GRANT UPDATE (delivery_state,attempts,due_at,lease_token,lease_until,finished_at,failure_code), DELETE ON "+queue+" TO "+runtime,
+		"GRANT DELETE ON "+handoffs+", "+receipts+" TO "+runtime,
 	)
 	return plan, nil
 }

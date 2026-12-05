@@ -80,20 +80,43 @@ func compileServerCredentialBatchStep(ns Namespace, table Table, cmd Command) (c
 		if err != nil {
 			return compiledBatchStep{}, ErrQuery
 		}
-		stmt, err := BuildUpsert(ns, rel, cmd.ID, version, fields)
+		if _, err := allowedIdentifier(rel.PrimaryKey, rel.InsertColumns); err != nil {
+			return compiledBatchStep{}, err
+		}
+		if !validScalar(cmd.ID) || cmd.ID == "" || version < 0 {
+			return compiledBatchStep{}, ErrQuery
+		}
+		var updStmt Statement
+		if version > 0 {
+			updStmt, err = BuildUpdate(ns, rel, cmd.ID, version, fields)
+			if err != nil {
+				return compiledBatchStep{}, err
+			}
+		}
+		insFields := make(map[string]interface{}, len(fields)+1)
+		for k, v := range fields {
+			insFields[k] = v
+		}
+		insFields[rel.PrimaryKey] = cmd.ID
+		insStmt, err := BuildInsert(ns, rel, insFields)
 		if err != nil {
 			return compiledBatchStep{}, err
 		}
+		tblSQL, keySQL, _, err := mutationTarget(ns, rel)
+		if err != nil {
+			return compiledBatchStep{}, err
+		}
+		existsStmt := Statement{SQL: "SELECT " + keySQL + " FROM " + tblSQL + " WHERE " + keySQL + " = $1", Args: []interface{}{cmd.ID}}
 		writeCols := make([]string, 0, len(fields))
 		for k := range fields {
 			writeCols = append(writeCols, k)
 		}
 		slices.Sort(writeCols)
 		step.operation = "upsert"
-		step.statements = []Statement{stmt}
+		step.statements = []Statement{updStmt, existsStmt, insStmt}
 		step.grants = []ServerCredentialGrant{
-			{Database: "database", Table: table.Name, Operation: "insert", WriteColumns: writeCols},
-			{Database: "database", Table: table.Name, Operation: "update", WriteColumns: writeCols},
+			{Database: "database", Table: table.Name, Operation: "insert", ReadColumns: []string{VersionColumn, rel.PrimaryKey}, WriteColumns: writeCols},
+			{Database: "database", Table: table.Name, Operation: "update", ReadColumns: []string{VersionColumn, rel.PrimaryKey}, WriteColumns: writeCols},
 		}
 		return step, nil
 	case "records.bulk_insert", "records.bulk_update", "records.bulk_delete":
@@ -234,7 +257,38 @@ pg_catalog.set_config('brain.server_write_operation',$4,true)`, step.table.Name,
 				switch step.command.Kind {
 				case "records.get", "records.list":
 					return step.command.executeCompiledRead(ctx, tx, step.statements[0], step.readQuery, step.readOrder, step.readScope)
-				case "records.insert", "records.update", "records.delete", "records.upsert":
+				case "records.upsert":
+					if _, err := tx.ExecContext(ctx, `SELECT pg_catalog.set_config('brain.server_write_operation','update',true)`); err != nil {
+						return nil, ErrUnavailable
+					}
+					if step.statements[0].SQL != "" {
+						rows, err := ExecuteRows(ctx, tx, step.statements[0], 1)
+						if err != nil {
+							return nil, err
+						}
+						if len(rows) == 1 {
+							return json.Marshal(map[string]interface{}{"table": step.table.Name, "record": rows[0]})
+						}
+					}
+					existing, err := ExecuteRows(ctx, tx, step.statements[1], 1)
+					if err != nil {
+						return nil, err
+					}
+					if len(existing) > 0 {
+						return nil, ErrConflict
+					}
+					if _, err := tx.ExecContext(ctx, `SELECT pg_catalog.set_config('brain.server_write_operation','insert',true)`); err != nil {
+						return nil, ErrUnavailable
+					}
+					rows, err := ExecuteRows(ctx, tx, step.statements[2], 1)
+					if err != nil {
+						return nil, err
+					}
+					if len(rows) != 1 {
+						return nil, ErrConflict
+					}
+					return json.Marshal(map[string]interface{}{"table": step.table.Name, "record": rows[0]})
+				case "records.insert", "records.update", "records.delete":
 					rows, err := ExecuteRows(ctx, tx, step.statements[0], 1)
 					if err != nil {
 						return nil, err

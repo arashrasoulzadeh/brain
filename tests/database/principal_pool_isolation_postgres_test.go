@@ -104,8 +104,8 @@ func verifyPrincipalMatrixAndPoolIsolation(t *testing.T, ctx context.Context, ad
 		credCtx := project.WithCaller(ctx, alpha, database.ServerCredentialPrincipal)
 		binding, _, err := singleStore.IssueServerCredential(credCtx, []database.ServerCredentialGrant{
 			{Database: "database", Table: batchTbl.Name, Operation: "read", ReadColumns: []string{"id", "label", "rank", "_brain_version"}},
-			{Database: "database", Table: batchTbl.Name, Operation: "insert", WriteColumns: []string{"label", "rank"}},
-			{Database: "database", Table: batchTbl.Name, Operation: "update", WriteColumns: []string{"label", "rank"}},
+			{Database: "database", Table: batchTbl.Name, Operation: "insert", ReadColumns: []string{"_brain_version", "id"}, WriteColumns: []string{"label", "rank"}},
+			{Database: "database", Table: batchTbl.Name, Operation: "update", ReadColumns: []string{"_brain_version", "id"}, WriteColumns: []string{"label", "rank"}},
 		}, time.Hour, allow)
 		if err != nil {
 			t.Fatal(err)
@@ -137,6 +137,16 @@ func verifyPrincipalMatrixAndPoolIsolation(t *testing.T, ctx context.Context, ad
 		var txOut struct{ Results []json.RawMessage }
 		if err := json.Unmarshal(txRes, &txOut); err != nil || len(txOut.Results) != 2 {
 			t.Fatalf("unexpected server credential tx response: %s %v", txRes, err)
+		}
+
+		// 2b. upsert (create version 0, then update version 1) under server credential
+		upsertCreate := []byte(`{"table":"sc_batch_items","id":"sc-upsert-id","version":"0","fields":{"label":"created","rank":5},"idempotency_key":"sc-upsert-1"}`)
+		if _, err := singleStore.WriteCompiledServerCredentialBatchCommand(credCtx, binding, "records.upsert", upsertCreate, allow); err != nil {
+			t.Fatalf("server credential upsert create failed: %v", err)
+		}
+		upsertUpdate := []byte(`{"table":"sc_batch_items","id":"sc-upsert-id","version":"1","fields":{"label":"updated","rank":6},"idempotency_key":"sc-upsert-2"}`)
+		if _, err := singleStore.WriteCompiledServerCredentialBatchCommand(credCtx, binding, "records.upsert", upsertUpdate, allow); err != nil {
+			t.Fatalf("server credential upsert update failed: %v", err)
 		}
 
 		// 3. Unauthorized operation in transaction (delete not granted) fails closed atomically!

@@ -40,6 +40,7 @@ type WorkerRequest struct {
 	userSessionDigest       string
 	nativeSession           *database.ProjectSessionBinding
 	callContext             context.Context
+	callDepth               int
 }
 
 // WithContext binds cancellation and deadlines from a trusted host caller.

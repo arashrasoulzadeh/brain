@@ -43,7 +43,7 @@ PRIMARY KEY(project_id,plugin_id,model_name,record_id))`,
 		"CREATE POLICY _brain_model_host ON " + table + " TO " + runtime + " USING (" + scope + ") WITH CHECK (" + scope + ")",
 		"REVOKE ALL ON " + table + " FROM PUBLIC, " + runtime + ", " + writer,
 		"GRANT SELECT, INSERT, DELETE ON " + table + " TO " + runtime,
-		"GRANT UPDATE (revision,state,fields_json) ON " + table + " TO " + runtime,
+		"GRANT UPDATE (schema_version,revision,state,fields_json) ON " + table + " TO " + runtime,
 	}, nil
 }
 

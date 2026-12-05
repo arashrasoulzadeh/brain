@@ -19,6 +19,8 @@ type Manifest struct {
 	Declarative          bool                 `yaml:"declarative,omitempty"`
 	Version              string               `yaml:"version"`
 	HostAPI              int                  `yaml:"host_api"`
+	Scope                string               `yaml:"scope,omitempty" json:",omitempty"`
+	DeploymentHooks      []string             `yaml:"deployment_hooks,omitempty" json:",omitempty"`
 	Dependencies         []string             `yaml:"dependencies"`
 	OptionalDependencies []string             `yaml:"optional_dependencies,omitempty"`
 	Capabilities         []string             `yaml:"capabilities"`
@@ -152,6 +154,9 @@ func ValidateManifestContract(manifest Manifest) error {
 			return ErrInvalidManifest
 		}
 		seenRoutes[route.Operation] = true
+	}
+	if err := ValidateDeploymentScope(manifest); err != nil {
+		return err
 	}
 	if err := validateAdminSpec(manifest); err != nil {
 		return err
