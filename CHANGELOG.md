@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `48ee4f14` — 2026-12-06 02:26:39 +0330 — fix(plugin): flush closed frame before WebSocket unsubscribe close and activate policy in dispatcher test
+  Files: internal/plugin/websocket_database_watch.go,tests/plugin/durable_functions_dispatcher_postgres_test.go
+- `80d55784` — 2026-12-05 22:51:40 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `1899f2c8` — 2026-12-06 02:21:23 +0330 — fix(plugin): strip sha256 prefix in legacy migration and enable outbox/observation config in PG16 tests
   Files: internal/admin/function_migration.go,tests/plugin/database_watch_websocket_postgres_test.go tests/plugin/postgres_observation_dispatcher_postgres_test.go
 - `6d011804` — 2026-12-05 22:45:58 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: docs/database-redesign.md,internal/plugin/project_policy_authorization.go internal/plugin/project_policy_rules.go,tests/plugin/database_postgres_credential_policy_test.go
 - `9801c6ab` — 2026-12-05 16:54:22 +0330 — Merge verified PostgreSQL policy revision audit
   Files: 
-- `0b83a9ca` — 2026-12-05 13:20:14 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `114ced1e` — 2026-12-05 16:49:52 +0330 — feat(database): audit policy revisions atomically and reject revision reuse
-  Files: cmd/brain/database_migration.go,cmd/brain/database_policy_audit.go docs/database-redesign.md,internal/database/project_policy_audit.go internal/database/provision.go,tests/cli/test_cli.py tests/database/project_policy_postgres_test.go
