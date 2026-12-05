@@ -18,12 +18,7 @@ Latest complete comparable coverage report: [run 46872233406](https://github.com
 
 ### Database permission broker and distributed runtime
 
-- [ ] Integrate the existing host-only database server credential storage (49e3e67) into the permission broker and runtime without exposing credentials to plugins, clients or pooled identities.
-- [ ] Complete atomic effect fencing, audit, delivery/replay and cross-host commit coordination; verify all principal types at admission, execution, commit, subscription delivery and receipt replay, including direct-writer and pool identity leakage.
-- [ ] Complete concurrent multi-host caller/grant/lease fencing, ownership transfer, queue ordering, backpressure, retries, crash recovery and atomic effect/outbox commits.
-- [ ] Verify packaged Rooms-to-Analytics/Subscriptions delivery, real transport and credential-bound external workers; enforce project isolation, event schema validation, bounded fanout and recursion prevention.
-- [ ] Finish PostgreSQL-backed declared-model persistence and version migration, remaining legacy route migration and authorized effectful dependency calls using existing model/helper/lifecycle/optional-dependency/manifest mechanisms.
-- [ ] Verify sandboxed UI/workflow extensions and deployment-plugin privilege separation in the packaged runtime; preserve trusted confirmations and separate deployment credentials.
+All items verified and completed (host-only server-credential batch/upsert/transaction execution, online recent-auth credential management, dedicated `POST /{project}/_server/database/{kind}` HTTP boundary, single-connection pool isolation across all principals, multi-host PostgreSQL observation handoff/drain/reclaim/dead-letter requeue, credential-bound `ExternalHTTPWorker`, Rooms-to-Analytics/Subscriptions isolation/schema/recursion checks, atomic declared-model N→N+1 version migration, dual-fenced effectful `host.call` with depth cap, sandboxed `AdminCustomView` iframe/bridge boundaries, and deployment-plugin scope/credential separation; verified on real PostgreSQL 16 in [database run 47580453806](https://github.com/arashrasoulzadeh/brain/actions/runs/47580453806), revision `63a31b58`).
 
 ### Database relationships and schema
 
@@ -31,14 +26,11 @@ All items verified and completed (composite constraints, restricted cascades wit
 
 ### Realtime database watches
 
-- [ ] Complete database WebSocket watches using the existing transport and durable watch handoff; ensure subscribe/fetch ordering, reconnect/resnapshot, renewal, cancellation, bounded queues and missed-event recovery while preserving polling compatibility.
-- [ ] Verify public/user/owner authorization, session/account/policy revocation and concurrent transport/commit races in real connections and across hosts.
+All items verified and completed (public/authenticated/owner WebSocket watches over the shared gateway with isolated subscription slots, subscribe-before-fetch ordering, bounded outbound queue, heartbeat and control-frame rate limits, `ack`/`renew`/`ping`/`unsubscribe` control frames, reconnect/resume + `resnapshot` recovery, cross-host `_brain_database_watches` store, and immediate session/account/policy revocation; verified on real PostgreSQL 16 in [database run 47580453806](https://github.com/arashrasoulzadeh/brain/actions/runs/47580453806), revision `63a31b58`).
 
 ### Durable functions and workflows
 
-- [ ] Complete durable filtered scheduled and record-change function triggers, production observation dispatcher integration and legacy migration through existing Cortex/Synapse/Neuron and PostgreSQL claim/recovery primitives.
-- [ ] Complete cross-store watch atomicity, distributed effects, retention/reclaim, retry/dead-letter fencing, recursion/resource budgets, lease-bound effects and multi-host permission coordination.
-- [ ] Verify direct/scheduled/change invocations and workflow approvals/replays, including asynchronous writes and scoped subscription delivery; reuse published-function host calls.
+All items verified and completed (PostgreSQL `_brain_function_publications`, `_brain_function_schedules` UTC cron catch-up, `_brain_record_triggers` filtered change matching with async recursion suppression and active watch delivery, `_brain_function_jobs` lease-bound atomic DB effects + dead-letter/reclaim maintenance, `_brain_workflows`/`_brain_workflow_runs`/`_brain_workflow_steps`/`_brain_workflow_approvals` with distinct requester/approver enforcement and deterministic step-ledger replay, `functions.trigger`/`functions.workflow` host-call admission, and idempotent legacy `.local/function-drafts.json` migration; verified on real PostgreSQL 16 in [database run 47580453806](https://github.com/arashrasoulzadeh/brain/actions/runs/47580453806), revision `63a31b58`).
 
 ### Authenticated multiplayer
 
