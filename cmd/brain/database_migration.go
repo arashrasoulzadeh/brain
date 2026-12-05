@@ -34,6 +34,10 @@ func migrationCommand(args []string) error {
 	var inventoryLimit int
 	var revokeGeneration int64
 	switch mode {
+	case "credential-issue", "credential-rotate":
+		if err := validateCredentialSecretCommand(mode, args); err != nil {
+			return err
+		}
 	case "credential-revoke":
 		if len(args) != 5 || args[4] != "--confirm" {
 			return errors.New("usage: brain database-migration-credential-revoke PROJECT CREDENTIAL_ID GENERATION --confirm")
@@ -112,6 +116,9 @@ func migrationCommand(args []string) error {
 	defer projects.Close()
 	if model, err := projects.Resolve(projectID); err != nil || !model.Active {
 		return errors.New("active project required")
+	}
+	if mode == "credential-issue" || mode == "credential-rotate" {
+		return credentialSecretCommand(mode, args, projects)
 	}
 	// Validate the local request before opening a privileged PostgreSQL pool.
 	var definition database.MigrationDefinition

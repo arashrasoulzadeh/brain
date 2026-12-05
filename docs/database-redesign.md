@@ -277,3 +277,21 @@ brain database-migration-credential-revoke PROJECT_ID CREDENTIAL_ID GENERATION -
 ```
 
 This command uses the existing separate migration connection and an active project. It rejects a stale generation without affecting a rotated replacement. Repeating a successful revocation of the same generation is idempotent. Revocation is permanent, serialized against platform transactions by the project maintenance lock, and recorded by the credential audit trigger. It does not require the bearer or change runtime grants. Reprovision the project before using the command. This is offline emergency administration, not the recent-authenticated online management UI.
+
+
+### Offline credential issuance and rotation
+
+With application traffic stopped, backups verified and the active project reprovisioned, use the existing host-only credential store with the secret-managed **runtime** connection `BRAIN_DATABASE_DSN` (not the migration DSN). A scope file is a JSON array of explicit grants, for example:
+
+```json
+[{"database":"database","table":"items","operation":"read","read_columns":["id","name"]}]
+```
+
+```sh
+export BRAIN_DATABASE_MIGRATION_OFFLINE=1
+# Choose a trusted private directory outside the checkout.
+brain database-migration-credential-issue PROJECT_ID scope.json 3600 /private/new-bearer --confirm
+brain database-migration-credential-rotate PROJECT_ID CREDENTIAL_ID GENERATION 3600 /private/rotated-bearer --confirm
+```
+
+TTL is 1–7,776,000 seconds. The command writes the one-time bearer only after commit to a new mode-0600 file; it refuses existing files, including final-component symlinks. Standard output contains only the project, credential ID and generation. Move the bearer into the authorized secret manager and protect/delete the local copy. Never put the output in a source tree, shared directory or logs. Rotation has no overlap and requires the current generation. Failed commands may leave an empty output file; inspect inventory before repeating a change. If the process crashes or file delivery fails after commit, review inventory and revoke the affected generation before issuing a replacement. No browser or worker receives credentials, and issuance does not enable any application publication or access policy. This is a trusted offline host operator workflow, not an online recent-authenticated UI.
