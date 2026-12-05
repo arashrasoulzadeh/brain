@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `f94de59f` — 2026-12-05 13:10:05 +0330 — fix(database): enforce irreversible credential lifecycle transitions
+  Files: docs/database-redesign.md,internal/database/provision.go internal/database/server_credential_transition.go,tests/database/server_credential_postgres_test.go
+- `079074a8` — 2026-12-05 09:19:44 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `6a23396d` — 2026-12-05 12:48:30 +0330 — feat(cli): issue and rotate server credentials into private files
   Files: cmd/brain/database_credential_secret.go,cmd/brain/database_migration.go docs/database-redesign.md,tests/cli/test_cli.py
 - `fb9ef4f4` — 2026-12-05 09:04:03 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: tests/database/server_credential_postgres_test.go
 - `83a51752` — 2026-12-02 17:04:08 +0330 — fix(database): fence server credential admission against cancellation
   Files: internal/database/server_credential.go,tests/database/server_credential_admission_test.go
-- `4cc1b8ea` — 2026-12-02 13:32:42 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `d002639f` — 2026-12-02 17:01:27 +0330 — fix(execution): reject malformed UTF-8 host-call payloads
-  Files: internal/execution/host_call.go,tests/execution/host_call_utf8_test.go
