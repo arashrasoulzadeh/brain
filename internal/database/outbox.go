@@ -3,6 +3,7 @@ package database
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -28,6 +29,8 @@ type ChangeLease struct {
 	Fingerprint   string
 	OldScope      *ChangeScope
 	NewScope      *ChangeScope
+	AsyncSource   bool
+	TriggerFields json.RawMessage
 }
 
 type DeliveryOutcome struct {
@@ -118,8 +121,8 @@ ORDER BY sequence LIMIT $1 FOR UPDATE SKIP LOCKED), claimed AS (
 UPDATE `+outbox+` AS event SET delivery_state='leased', attempts=event.attempts+1,
 lease_token=$2::uuid,lease_until=pg_catalog.statement_timestamp()+($3::bigint*interval '1 millisecond')
 FROM due WHERE event.sequence=due.sequence
-RETURNING event.sequence,event.table_name,event.operation,event.record_id,event.record_version,event.occurred_at,event.attempts,event.lease_token,event.lease_until,event.scope_revision,event.scope_fingerprint,event.scope_old,event.scope_new)
-SELECT sequence,table_name,operation,record_id,record_version,occurred_at,attempts,lease_token,lease_until,scope_revision,scope_fingerprint,scope_old,scope_new
+RETURNING event.sequence,event.table_name,event.operation,event.record_id,event.record_version,event.occurred_at,event.attempts,event.lease_token,event.lease_until,event.scope_revision,event.scope_fingerprint,event.scope_old,event.scope_new,event.async_source,event.trigger_fields)
+SELECT sequence,table_name,operation,record_id,record_version,occurred_at,attempts,lease_token,lease_until,scope_revision,scope_fingerprint,scope_old,scope_new,async_source,trigger_fields
 FROM claimed ORDER BY sequence`, limit, token, lease.Milliseconds())
 		if err != nil {
 			return err
@@ -129,9 +132,12 @@ FROM claimed ORDER BY sequence`, limit, token, lease.Milliseconds())
 			var event ChangeLease
 			var revision sql.NullInt64
 			var fingerprint sql.NullString
-			var oldScope, newScope []byte
-			if err := rows.Scan(&event.Sequence, &event.Table, &event.Operation, &event.RecordID, &event.RecordVersion, &event.OccurredAt, &event.Attempt, &event.Token, &event.LeaseUntil, &revision, &fingerprint, &oldScope, &newScope); err != nil {
+			var oldScope, newScope, triggerFields []byte
+			if err := rows.Scan(&event.Sequence, &event.Table, &event.Operation, &event.RecordID, &event.RecordVersion, &event.OccurredAt, &event.Attempt, &event.Token, &event.LeaseUntil, &revision, &fingerprint, &oldScope, &newScope, &event.AsyncSource, &triggerFields); err != nil {
 				return err
+			}
+			if len(triggerFields) > 0 && json.Valid(triggerFields) {
+				event.TriggerFields = append(json.RawMessage(nil), triggerFields...)
 			}
 			if revision.Valid || fingerprint.Valid || oldScope != nil || newScope != nil {
 				if !revision.Valid || revision.Int64 < 0 || !fingerprint.Valid || !validFingerprint(fingerprint.String) {

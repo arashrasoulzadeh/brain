@@ -95,7 +95,8 @@ pg_catalog.set_config('brain.server_read_generation', '', true),
 pg_catalog.set_config('brain.server_write_operation', '', true),
 pg_catalog.set_config('brain.credential_receipt_id', '', true),
 pg_catalog.set_config('brain.model_plugin', '', true),
-pg_catalog.set_config('brain.model_name', '', true)`, milliseconds, caller.ProjectID, caller.ActorID); err != nil {
+pg_catalog.set_config('brain.model_name', '', true),
+pg_catalog.set_config('brain.async_function_origin', '', true)`, milliseconds, caller.ProjectID, caller.ActorID); err != nil {
 		return err
 	}
 	if _, err := tx.ExecContext(ctx, `SELECT pg_catalog.pg_advisory_xact_lock_shared(pg_catalog.hashtextextended($1, 0))`, names.Schema); err != nil {

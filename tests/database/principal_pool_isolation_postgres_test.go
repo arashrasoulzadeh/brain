@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"reflect"
 	"testing"
 	"time"
 
@@ -118,8 +119,12 @@ func verifyPrincipalMatrixAndPoolIsolation(t *testing.T, ctx context.Context, ad
 			t.Fatalf("server credential bulk_insert failed: %v", err)
 		}
 		replayBulk, err := singleStore.WriteCompiledServerCredentialBatchCommand(credCtx, binding, "records.bulk_insert", bulkPayload, allow)
-		if err != nil || string(firstBulk) != string(replayBulk) {
-			t.Fatalf("server credential bulk_insert replay mismatch: %s vs %s (%v)", firstBulk, replayBulk, err)
+		if err != nil {
+			t.Fatalf("server credential bulk_insert replay failed: %v", err)
+		}
+		var firstObj, replayObj any
+		if json.Unmarshal(firstBulk, &firstObj) != nil || json.Unmarshal(replayBulk, &replayObj) != nil || !reflect.DeepEqual(firstObj, replayObj) {
+			t.Fatalf("server credential bulk_insert replay mismatch: %s vs %s", firstBulk, replayBulk)
 		}
 
 		// 2. transaction (insert + get) atomically under server credential

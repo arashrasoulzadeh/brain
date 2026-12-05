@@ -168,6 +168,16 @@ WHERE api.rolname=$1 AND member.rolname<>$2)`, names.Runtime, login).Scan(&safe)
 		return err
 	}
 	plan = append(plan, watchesPlan...)
+	triggersPlan, err := functionTriggerPlan(names)
+	if err != nil {
+		return err
+	}
+	plan = append(plan, triggersPlan...)
+	workflowsPlan, err := workflowPlan(names)
+	if err != nil {
+		return err
+	}
+	plan = append(plan, workflowsPlan...)
 	for _, statement := range plan {
 		if _, err := tx.ExecContext(ctx, statement); err != nil {
 			return err

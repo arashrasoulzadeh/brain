@@ -26,6 +26,8 @@ func scopedCaptureProvisionPlan(ns Namespace, projectID string) ([]string, error
 		"ALTER TABLE " + outbox + " ADD COLUMN IF NOT EXISTS scope_fingerprint TEXT CHECK (pg_catalog.length(scope_fingerprint)=64)",
 		"ALTER TABLE " + outbox + " ADD COLUMN IF NOT EXISTS scope_old JSONB CHECK (pg_catalog.octet_length(scope_old::text)<=512)",
 		"ALTER TABLE " + outbox + " ADD COLUMN IF NOT EXISTS scope_new JSONB CHECK (pg_catalog.octet_length(scope_new::text)<=512)",
+		"ALTER TABLE " + outbox + " ADD COLUMN IF NOT EXISTS async_source BOOLEAN NOT NULL DEFAULT false",
+		"ALTER TABLE " + outbox + " ADD COLUMN IF NOT EXISTS trigger_fields JSONB CHECK (trigger_fields IS NULL OR pg_catalog.octet_length(trigger_fields::text)<=4096)",
 		"CREATE OR REPLACE FUNCTION " + function + `() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $brain$
 DECLARE
  exposure jsonb;
@@ -37,6 +39,8 @@ DECLARE
  scope_value jsonb;
  old_scope jsonb;
  new_scope jsonb;
+ is_async boolean;
+ row_payload jsonb;
  side integer;
 BEGIN
  IF TG_TABLE_SCHEMA <> '` + ns.Schema + `' OR TG_WHEN <> 'AFTER' OR TG_LEVEL <> 'ROW' OR TG_OP NOT IN ('INSERT','UPDATE','DELETE') THEN
@@ -51,6 +55,7 @@ BEGIN
  IF scope_mode IS NULL OR scope_mode NOT IN ('private','public','authenticated','owner') THEN
    RAISE EXCEPTION 'invalid scoped capture policy';
  END IF;
+ is_async := (pg_catalog.current_setting('brain.async_function_origin', true) = '1');
  FOR side IN 1..2 LOOP
    IF (side=1 AND TG_OP='INSERT') OR (side=2 AND TG_OP='DELETE') THEN
      CONTINUE;
@@ -81,12 +86,24 @@ BEGIN
      new_scope := scope_value;
    END IF;
  END LOOP;
- IF TG_OP='DELETE' THEN
-   INSERT INTO ` + outbox + ` (table_name,operation,record_id,record_version,scope_revision,scope_fingerprint,scope_old,scope_new)
-   VALUES (TG_TABLE_NAME,TG_OP,OLD.id,OLD._brain_version,revision,fingerprint,old_scope,new_scope);
+ IF NOT is_async THEN
+   IF TG_OP='DELETE' THEN
+     row_payload := pg_catalog.to_jsonb(OLD);
+   ELSE
+     row_payload := pg_catalog.to_jsonb(NEW);
+   END IF;
+   IF row_payload IS NOT NULL AND pg_catalog.octet_length(row_payload::text) > 4096 THEN
+     row_payload := NULL;
+   END IF;
  ELSE
-   INSERT INTO ` + outbox + ` (table_name,operation,record_id,record_version,scope_revision,scope_fingerprint,scope_old,scope_new)
-   VALUES (TG_TABLE_NAME,TG_OP,NEW.id,NEW._brain_version,revision,fingerprint,old_scope,new_scope);
+   row_payload := NULL;
+ END IF;
+ IF TG_OP='DELETE' THEN
+   INSERT INTO ` + outbox + ` (table_name,operation,record_id,record_version,scope_revision,scope_fingerprint,scope_old,scope_new,async_source,trigger_fields)
+   VALUES (TG_TABLE_NAME,TG_OP,OLD.id,OLD._brain_version,revision,fingerprint,old_scope,new_scope,is_async,row_payload);
+ ELSE
+   INSERT INTO ` + outbox + ` (table_name,operation,record_id,record_version,scope_revision,scope_fingerprint,scope_old,scope_new,async_source,trigger_fields)
+   VALUES (TG_TABLE_NAME,TG_OP,NEW.id,NEW._brain_version,revision,fingerprint,old_scope,new_scope,is_async,row_payload);
  END IF;
  RETURN NULL;
 END;

@@ -112,6 +112,18 @@ func (r *Registry) HandoffPostgresDatabaseChanges(ctx context.Context, store *da
 				continue
 			}
 		}
+		// Match and enqueue durable filtered record-change function triggers atomically
+		// (automatically suppressed when ev.AsyncSource is true to prevent recursion,
+		// while watches and realtime subscriptions above still fire).
+		if !ev.AsyncSource {
+			if err := store.WithinProject(delivCtx, false, func(ctx context.Context, tx *sql.Tx, ns database.Namespace) error {
+				_, err := database.MatchAndEnqueueRecordTriggers(ctx, tx, ns, ev)
+				return err
+			}, tableGuard); err != nil {
+				_ = store.FinishChange(delivCtx, ev.Sequence, ev.Token, database.DeliveryOutcome{Status: "retry", Code: "unavailable"}, guard)
+				continue
+			}
+		}
 		if err := store.FinishChange(delivCtx, ev.Sequence, ev.Token, database.DeliveryOutcome{Status: "delivered"}, tableGuard); err != nil {
 			continue
 		}

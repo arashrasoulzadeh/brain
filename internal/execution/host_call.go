@@ -98,6 +98,21 @@ func FunctionHostCallAllowed(req Request, operation string) bool {
 	if req.Artifact.Entrypoint == "functions.invoke" {
 		return strings.HasPrefix(req.Auth.Caller, "operator:") && len(req.Auth.Caller) > len("operator:")
 	}
+	triggerPrefix := "trigger:" + req.ProjectID + ":"
+	workflowPrefix := "workflow:" + req.ProjectID + ":"
+	if req.Artifact.Entrypoint == "functions.trigger" || req.Artifact.Entrypoint == "functions.workflow" {
+		validTrigger := req.Artifact.Entrypoint == "functions.trigger" && strings.HasPrefix(req.Auth.Caller, triggerPrefix) && len(req.Auth.Caller) > len(triggerPrefix)
+		validWorkflow := req.Artifact.Entrypoint == "functions.workflow" && strings.HasPrefix(req.Auth.Caller, workflowPrefix) && len(req.Auth.Caller) > len(workflowPrefix)
+		if !validTrigger && !validWorkflow {
+			return false
+		}
+		switch operation {
+		case "database.records.get", "database.records.list", "database.records.insert", "database.records.update", "database.records.delete":
+			return true
+		default:
+			return false
+		}
+	}
 	prefix := "user:" + req.ProjectID + ":"
 	user := strings.HasPrefix(req.Auth.Caller, prefix) && len(req.Auth.Caller) > len(prefix)
 	if req.Artifact.Entrypoint != "functions.call" || (req.Auth.Caller != "public" && !user) {
