@@ -48,6 +48,10 @@ func schemaRegistryPlan(ns Namespace) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
+	audit, err := qualifiedRelation(ns, "_brain_schema_audit")
+	if err != nil {
+		return nil, err
+	}
 	runtime, err := QuoteIdentifier(ns.Runtime)
 	if err != nil {
 		return nil, err
@@ -55,8 +59,11 @@ func schemaRegistryPlan(ns Namespace) ([]string, error) {
 	return []string{
 		"CREATE TABLE IF NOT EXISTS " + registry + ` (table_name TEXT PRIMARY KEY, version BIGINT NOT NULL CHECK (version>=0), fingerprint TEXT NOT NULL CHECK (length(fingerprint)=64))`,
 		"ALTER TABLE " + registry + ` ADD COLUMN IF NOT EXISTS read_exposure JSONB NOT NULL DEFAULT '{"mode":"private"}'::jsonb`,
+		"ALTER TABLE " + registry + ` ADD COLUMN IF NOT EXISTS exposure_suspended BOOLEAN NOT NULL DEFAULT FALSE`,
+		"ALTER TABLE " + registry + ` ADD COLUMN IF NOT EXISTS suspended_exposure JSONB`,
 		"CREATE TABLE IF NOT EXISTS " + history + ` (table_name TEXT NOT NULL, version BIGINT NOT NULL CHECK (version>0), migration_id TEXT NOT NULL UNIQUE, digest TEXT NOT NULL, before_fingerprint TEXT NOT NULL, after_fingerprint TEXT NOT NULL, definition JSONB NOT NULL, applied_by TEXT NOT NULL DEFAULT session_user, applied_at TIMESTAMPTZ NOT NULL DEFAULT pg_catalog.clock_timestamp(), PRIMARY KEY(table_name,version))`,
-		"REVOKE ALL ON " + registry + ", " + history + " FROM PUBLIC, " + runtime,
+		"CREATE TABLE IF NOT EXISTS " + audit + ` (seq BIGSERIAL PRIMARY KEY, table_name TEXT NOT NULL, migration_id TEXT NOT NULL, action TEXT NOT NULL, destructive BOOLEAN NOT NULL, operator_id TEXT NOT NULL, auth_at TIMESTAMPTZ, backup_id TEXT NOT NULL DEFAULT '', backup_digest TEXT NOT NULL DEFAULT '', dependencies JSONB NOT NULL DEFAULT '[]'::jsonb, outcome TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '', recorded_at TIMESTAMPTZ NOT NULL DEFAULT pg_catalog.clock_timestamp())`,
+		"REVOKE ALL ON " + registry + ", " + history + ", " + audit + " FROM PUBLIC, " + runtime,
 		"GRANT SELECT ON " + registry + " TO " + runtime,
 		"ALTER TABLE " + history + " ENABLE ROW LEVEL SECURITY",
 		"DROP POLICY IF EXISTS _brain_history_operator ON " + history,

@@ -122,11 +122,12 @@ func verifyDatabaseRelationshipsBroker(t *testing.T, ctx context.Context, admin 
 					"principal": "public", "plugin": manifest.ID, "version": manifest.Version, "operation": pubRoute.Operation, "capability": pubRoute.Capability, "resource": parent.Name, "allowed": true,
 				}})
 			}
-			grants, _ := inst["Grants"].(map[string]any)
-			if grants == nil {
-				grants = map[string]any{}
+			inst["Enabled"] = true
+			inst["Draining"] = false
+			grants := map[string]any{}
+			for _, capName := range manifest.Capabilities {
+				grants[capName] = true
 			}
-			grants[pubRoute.Capability] = true
 			inst["Grants"] = grants
 			inst["Resources"] = map[string]any{pubRoute.Capability: tables}
 			doc["access_rules"] = rules

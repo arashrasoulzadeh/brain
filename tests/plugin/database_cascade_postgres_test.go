@@ -107,12 +107,12 @@ func verifyDatabaseCascadeAuthorization(t *testing.T, ctx context.Context, admin
 			if grantChildDelete {
 				delTables[child.Name] = true
 			}
-			grants, _ := inst["Grants"].(map[string]any)
-			if grants == nil {
-				grants = map[string]any{}
+			inst["Enabled"] = true
+			inst["Draining"] = false
+			grants := map[string]any{}
+			for _, capName := range manifest.Capabilities {
+				grants[capName] = true
 			}
-			grants[delRoute.Capability] = true
-			grants[getRoute.Capability] = true
 			inst["Grants"] = grants
 			inst["Resources"] = map[string]any{
 				delRoute.Capability: delTables,

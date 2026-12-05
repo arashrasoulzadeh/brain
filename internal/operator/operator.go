@@ -15,6 +15,9 @@ var ErrInvalidBootstrap = errors.New("operator bootstrap requires username and s
 var ErrInvalidCredentials = errors.New("invalid operator credentials")
 var ErrOperatorRequired = errors.New("operator access required")
 var ErrInvalidOperatorAction = errors.New("invalid operator action")
+var ErrRecentAuthRequired = errors.New("recent operator authentication required")
+
+const DefaultRecentAuthWindow = 15 * time.Minute
 
 type ActorKind string
 
@@ -85,6 +88,7 @@ type Store struct {
 	account               *Account
 	audit                 []AuditEvent
 	authenticatedOperator string
+	authenticatedAt       time.Time
 	sessions              map[string]operatorSession
 	clock                 func() time.Time
 }
@@ -167,9 +171,11 @@ func (s *Store) Authenticate(username, secret string, digest func(string) string
 	defer s.mu.Unlock()
 	if err := s.authenticateLocked(username, secret, digest); err != nil {
 		s.authenticatedOperator = ""
+		s.authenticatedAt = time.Time{}
 		return err
 	}
 	s.authenticatedOperator = username
+	s.authenticatedAt = s.now()
 	return nil
 }
 

@@ -17,7 +17,8 @@ func readRawStoredExposure(ctx context.Context, tx *sql.Tx, ns Namespace, table 
 		return ReadExposure{}, err
 	}
 	var encoded []byte
-	if err := tx.QueryRowContext(ctx, "SELECT read_exposure FROM "+registry+" WHERE table_name=$1", table.Name).Scan(&encoded); err != nil || len(encoded) > 128*1024 {
+	var suspended bool
+	if err := tx.QueryRowContext(ctx, "SELECT read_exposure, exposure_suspended FROM "+registry+" WHERE table_name=$1", table.Name).Scan(&encoded, &suspended); err != nil || suspended || len(encoded) > 128*1024 {
 		return ReadExposure{}, ErrSchemaDrift
 	}
 	var policy ReadExposure

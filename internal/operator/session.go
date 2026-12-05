@@ -2,6 +2,7 @@ package operator
 
 import (
 	"crypto/sha256"
+	"crypto/subtle"
 	"encoding/hex"
 	"errors"
 	"time"
@@ -13,8 +14,9 @@ var ErrInvalidSession = errors.New("invalid operator session")
 const DefaultSessionLifetime = 8 * time.Hour
 
 type operatorSession struct {
-	operatorID string
-	expiresAt  time.Time
+	operatorID      string
+	authenticatedAt time.Time
+	expiresAt       time.Time
 }
 
 // NewStoreWithClock constructs an operator store with a controlled clock.
@@ -72,7 +74,7 @@ func (s *Store) issueSessionLocked(username string, tokenSource func() string) (
 	if s.sessions == nil {
 		s.sessions = make(map[string]operatorSession)
 	}
-	s.sessions[key] = operatorSession{operatorID: username, expiresAt: now.Add(DefaultSessionLifetime)}
+	s.sessions[key] = operatorSession{operatorID: username, authenticatedAt: now, expiresAt: now.Add(DefaultSessionLifetime)}
 	return token, nil
 }
 
@@ -106,6 +108,57 @@ func (s *Store) RevokeSession(token string) error {
 	}
 	delete(s.sessions, key)
 	return nil
+}
+
+// ReauthenticateSession verifies the operator's secret and refreshes the
+// recent-authentication timestamp on an active session without rotating other sessions.
+func (s *Store) ReauthenticateSession(token, secret string, digest func(string) string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if token == "" || s.account == nil || digest == nil {
+		return ErrInvalidCredentials
+	}
+	key := sessionKey(token)
+	session, ok := s.sessions[key]
+	if !ok || session.operatorID != s.account.Username || !session.expiresAt.After(s.now()) {
+		return ErrInvalidSession
+	}
+	valid := subtle.ConstantTimeCompare([]byte(digest(secret)), []byte(s.account.SecretDigest)) == 1
+	s.recordLocked("operator.reauthenticate", s.account.Username, valid, "")
+	if !valid {
+		return ErrInvalidCredentials
+	}
+	session.authenticatedAt = s.now()
+	s.sessions[key] = session
+	return nil
+}
+
+// RequireRecentAuth verifies the operator actor is currently authorized and
+// authenticated within maxAge according to the store's clock.
+func (s *Store) RequireRecentAuth(actor Actor, maxAge time.Duration) (time.Time, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if maxAge <= 0 || actor.ID == "" || actor.Kind != ActorOperator || s.account == nil || actor.ID != s.account.Username {
+		return time.Time{}, ErrOperatorRequired
+	}
+	now := s.now()
+	var authAt time.Time
+	if actor.sessionKey != "" {
+		session, ok := s.sessions[actor.sessionKey]
+		if !ok || session.operatorID != actor.ID || !session.expiresAt.After(now) {
+			return time.Time{}, ErrOperatorRequired
+		}
+		authAt = session.authenticatedAt
+	} else {
+		if actor.ID != s.authenticatedOperator {
+			return time.Time{}, ErrOperatorRequired
+		}
+		authAt = s.authenticatedAt
+	}
+	if authAt.IsZero() || now.Before(authAt) || now.Sub(authAt) > maxAge {
+		return time.Time{}, ErrRecentAuthRequired
+	}
+	return authAt.UTC(), nil
 }
 
 func sessionKey(token string) string {

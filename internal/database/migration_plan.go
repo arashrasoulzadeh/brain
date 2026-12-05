@@ -21,6 +21,7 @@ type MigrationStep struct {
 	Kind       string                `json:"kind"`
 	Name       string                `json:"name,omitempty"`
 	NewName    string                `json:"new_name,omitempty"`
+	TargetType string                `json:"target_type,omitempty"`
 	Column     *ColumnDefinition     `json:"column,omitempty"`
 	Index      *IndexDefinition      `json:"index,omitempty"`
 	Unique     *UniqueDefinition     `json:"unique,omitempty"`
@@ -60,7 +61,7 @@ func BuildMigrationPlan(namespace Namespace, table Table, definition MigrationDe
 	names := map[string]bool{definition.Table: true}
 	plan := make([]string, 0, len(definition.Steps))
 	for _, step := range definition.Steps {
-		if (step.Default != nil && step.Kind != "set_default") || (step.Check != nil && step.Kind != "add_check") || (step.ForeignKey != nil && step.Kind != "add_foreign_key") {
+		if step.TargetType != "" || (step.Default != nil && step.Kind != "set_default") || (step.Check != nil && step.Kind != "add_check") || (step.ForeignKey != nil && step.Kind != "add_foreign_key") {
 			return nil, ErrQuery
 		}
 		switch step.Kind {
