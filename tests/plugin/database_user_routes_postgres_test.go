@@ -34,8 +34,12 @@ func verifyPostgresUserDatabaseRoutes(t *testing.T, ctx context.Context, store *
 		installations := document["installations"].(map[string]any)
 		readiness := document["readiness"].(map[string]any)
 		identity, _ := auth.Route("auth.identity")
+		authGrants := make(map[string]bool, len(auth.Capabilities))
+		for _, capability := range auth.Capabilities {
+			authGrants[capability] = true
+		}
 		installations[projectID+":"+auth.ID+"@"+auth.Version] = plugin.Installation{
-			ProjectID: projectID, PluginID: auth.ID, Version: auth.Version, Enabled: true, Grants: map[string]bool{identity.Capability: true},
+			ProjectID: projectID, PluginID: auth.ID, Version: auth.Version, Enabled: true, Grants: authGrants,
 		}
 		readiness[auth.ID+"@"+auth.Version] = true
 		installation := installations[projectID+":"+manifest.ID+"@"+manifest.Version].(map[string]any)
