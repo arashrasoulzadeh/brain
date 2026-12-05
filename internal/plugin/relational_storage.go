@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -18,8 +19,10 @@ import (
 // methods are preserved through the embedded planner.
 type relationalStoragePlanner struct {
 	legacyStoragePlanner
-	relational *database.Store
-	registry   *Registry
+	relational  *database.Store
+	registry    *Registry
+	policy      *database.ProjectPolicySnapshot
+	policyGuard func() error
 }
 
 // BindRelationalStorage must follow BindSQLiteStorage during host setup.
@@ -71,6 +74,9 @@ func (p relationalStoragePlanner) prepareResponseWithObservations(request Worker
 		return request, nil, ErrActorDenied
 	}
 	if published && databaseWatchOperation(request.Operation) {
+		if p.policy != nil {
+			return request, nil, ErrActorDenied
+		}
 		return p.prepareDatabaseWatch(request)
 	}
 	command, err := database.DecodeCommand(kind, request.Payload)
@@ -103,23 +109,43 @@ func (p relationalStoragePlanner) prepareResponseWithObservations(request Worker
 		if err := p.authorizeChildrenLocked(request, command); err != nil {
 			return err
 		}
-		// The caller holds local registry locks, but another host can
-		// change the shared durable policy or session state. Reserve the
-		// SQLite writer through PostgreSQL commit, and recheck admission
-		// after taking the reservation. Watch mutations use their separate
-		// cross-store handoff path above and must not nest this reservation.
-		release, err := p.registry.fenceRelationalPolicyLocked(request.executionContext(), request.ProjectID, false)
-		if err != nil {
-			return err
+		ctx := project.WithCaller(request.executionContext(), request.ProjectID, actor)
+		var err error
+		if p.policy == nil {
+			// Legacy compatibility keeps its shared SQLite reservation.
+			release, err := p.registry.fenceRelationalPolicyLocked(request.executionContext(), request.ProjectID, false)
+			if err != nil {
+				return err
+			}
+			defer release()
+		} else {
+			// The native path pins authoritative policy before any SQL effect
+			// and repeats authorization while the row lock is held at commit.
+			if p.policyGuard == nil {
+				return ErrActorDenied
+			}
+			ctx, err = database.WithPinnedProjectPolicy(ctx, *p.policy, func(current database.ProjectPolicySnapshot) error {
+				if current.Revision != p.policy.Revision || !bytes.Equal(current.Document, p.policy.Document) {
+					return ErrActorDenied
+				}
+				if err := p.policyGuard(); err != nil {
+					return err
+				}
+				if err := p.registry.authorizeInvocationLocked(request, false); err != nil {
+					return err
+				}
+				return p.authorizeChildrenLocked(request, command)
+			})
+			if err != nil {
+				return relationalError(err)
+			}
 		}
-		defer release()
 		if err := p.registry.authorizeInvocationLocked(request, false); err != nil {
 			return err
 		}
 		if err := p.authorizeChildrenLocked(request, command); err != nil {
 			return err
 		}
-		ctx := project.WithCaller(request.executionContext(), request.ProjectID, actor)
 		var result json.RawMessage
 		if published {
 			authorize := func() error {
