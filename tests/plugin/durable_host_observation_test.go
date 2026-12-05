@@ -166,3 +166,100 @@ func TestDurableHostObservationHandoff(t *testing.T) {
 		t.Fatal("revoked source could publish")
 	}
 }
+
+// Independent SQLite handles model two hosts sharing the existing durable
+// policy authority. A stale host may not consume an observation attempt.
+func TestDurableHostObservationSharedPolicy(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "shared-observation.sqlite")
+	publisher := plugin.Manifest{ID: "source", Version: "1", HostAPI: 1, Capabilities: []string{"source.read"}, Routes: []plugin.Route{{Operation: "source.read", Function: "read", Capability: "source.read"}}, Events: []plugin.EventSpec{{Name: "changed", Source: "host", Fields: map[string]string{"table": "string"}}}}
+	subscriber := plugin.Manifest{ID: "sink", Version: "1", HostAPI: 1, Capabilities: []string{"observe.source.changed"}, Observers: []plugin.ObserverSpec{{Plugin: "source", Event: "changed", Function: "record", Capability: "observe.source.changed", Persist: true}}}
+	r, storage := accessRegistryAtPath(t, path, publisher, subscriber)
+	installAccessTestPlugin(t, r, "alpha", publisher, &contractWorker{ready: true})
+	other := plugin.NewRegistry(1)
+	calls := 0
+	revokeDuringDelivery := false
+	installAccessTestPlugin(t, r, "alpha", subscriber, &storageCommitWorker{handle: func(plugin.WorkerRequest) plugin.WorkerResponse {
+		calls++
+		if revokeDuringDelivery {
+			if err := other.Revoke("alpha", publisher.ID, publisher.Version, publisher.Capabilities[0]); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return plugin.WorkerResponse{Protocol: 1, Success: true}
+	}})
+	for _, manifest := range r.RegisteredManifests() {
+		if err := other.Register(manifest); err != nil {
+			t.Fatal(err)
+		}
+	}
+	second, err := plugin.OpenSQLiteStorage(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer second.Close()
+	if err := other.BindSQLiteStorage(second); err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	id := strings.Repeat("d", 64)
+	payload := json.RawMessage(`{"table":"items"}`)
+	publish := func(id string) error {
+		return r.PublishDurableHostObservation("alpha", publisher.ID, publisher.Version, "changed", id, payload)
+	}
+	assertQueue := func(want int) {
+		t.Helper()
+		var count, attempts int
+		if err := db.QueryRow("SELECT count(*),COALESCE(sum(attempts),0) FROM plugin_observation_queue").Scan(&count, &attempts); err != nil || count != want || attempts != 0 {
+			t.Fatalf("unexpected durable queue: %d attempts=%d err=%v", count, attempts, err)
+		}
+	}
+	assertReceipts := func(want int) {
+		t.Helper()
+		receipts, err := storage.ObservationReceipts("alpha", subscriber.ID, 10)
+		if err != nil || len(receipts) != want {
+			t.Fatalf("unexpected observer receipts: %d %v", len(receipts), err)
+		}
+	}
+	if err := publish(id); err != nil {
+		t.Fatal(err)
+	}
+	if err := other.Revoke("alpha", publisher.ID, publisher.Version, publisher.Capabilities[0]); err != nil {
+		t.Fatal(err)
+	}
+	if err := publish(strings.Repeat("e", 64)); !errors.Is(err, plugin.ErrActorDenied) {
+		t.Fatalf("stale publisher admitted: %v", err)
+	}
+	now := time.Now().Add(time.Second)
+	if n, err := r.DrainObservations(now, 10); n != 0 || !errors.Is(err, plugin.ErrLifecycleStorage) || calls != 0 {
+		t.Fatalf("stale host dispatched: %d %d %v", n, calls, err)
+	}
+	assertQueue(1)
+	assertReceipts(0)
+	if err := other.Grant("alpha", publisher.ID, publisher.Version, publisher.Capabilities[0]); err != nil {
+		t.Fatal(err)
+	}
+	revokeDuringDelivery = true
+	if n, err := r.DrainObservations(now, 10); n != 0 || !errors.Is(err, plugin.ErrLifecycleStorage) || calls != 1 {
+		t.Fatalf("revocation during execution was not fenced: %d %d %v", n, calls, err)
+	}
+	assertQueue(1)
+	assertReceipts(0)
+	if err := other.Grant("alpha", publisher.ID, publisher.Version, publisher.Capabilities[0]); err != nil {
+		t.Fatal(err)
+	}
+	revokeDuringDelivery = false
+	if n, err := r.DrainObservations(now, 10); n != 1 || err != nil || calls != 2 {
+		t.Fatalf("recovered delivery: %d %d %v", n, calls, err)
+	}
+	assertQueue(0)
+	assertReceipts(1)
+	if err := publish(id); err != nil {
+		t.Fatal(err)
+	}
+	assertQueue(0)
+	assertReceipts(1)
+}

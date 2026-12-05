@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"database/sql"
 	"encoding/json"
 	"time"
 )
@@ -113,12 +114,19 @@ func (s *SQLiteStorage) retryObservation(delivery observationDelivery, now time.
 }
 
 func (s *SQLiteStorage) finishObservation(delivery observationDelivery, persist bool, now time.Time) error {
-	target := delivery.Target
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
+	if err := finishObservationTx(tx, delivery, persist, now); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func finishObservationTx(tx *sql.Tx, delivery observationDelivery, persist bool, now time.Time) error {
+	target := delivery.Target
 	if persist {
 		if _, err := tx.Exec(`INSERT OR IGNORE INTO plugin_observation_receipts(project_id,plugin_id,observation_id,delivered_at,payload_json) VALUES(?,?,?,?,?)`,
 			target.ProjectID, target.PluginID, delivery.ID, now.UnixMilli(), string(target.Payload)); err != nil {
@@ -139,7 +147,7 @@ ORDER BY delivered_at DESC,observation_id DESC LIMIT -1 OFFSET 1000)`, target.Pr
 		target.ProjectID, target.PluginID, target.Version, delivery.ID); err != nil {
 		return err
 	}
-	return tx.Commit()
+	return nil
 }
 
 // ObservationReceipts returns only the named project's retained, explicitly

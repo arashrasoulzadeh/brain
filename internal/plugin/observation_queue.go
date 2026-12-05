@@ -123,6 +123,11 @@ func (r *Registry) DrainObservations(now time.Time, limit int) (int, error) {
 			r.recordObservation("observation_delivered", delivery.Target, detail)
 			continue
 		}
+		// A stale host or unavailable policy authority cannot decide whether
+		// this is a permanent denial. Do not spend or delete a queued attempt.
+		if delivery.DurableHost && errors.Is(err, ErrLifecycleStorage) {
+			return i, err
+		}
 		permanent := errors.Is(err, ErrGrantDenied) || errors.Is(err, ErrDisabled) ||
 			errors.Is(err, ErrNotInstalled) || errors.Is(err, ErrNotRegistered) ||
 			errors.Is(err, ErrInvalidWorkerRequest) || errors.Is(err, ErrProjectInvalid) || errors.Is(err, ErrActorDenied)
@@ -165,8 +170,15 @@ func (r *Registry) validateQueuedObservation(delivery observationDelivery) (Obse
 	if _, err := r.resolveProject(target.ProjectID); err != nil {
 		return event, false, ErrProjectInvalid
 	}
-	if delivery.DurableHost && (delivery.Source != "host" || delivery.Principal != "host") {
-		return event, false, ErrInvalidWorkerRequest
+	if delivery.DurableHost {
+		if delivery.Source != "host" || delivery.Principal != "host" {
+			return event, false, ErrInvalidWorkerRequest
+		}
+		// Check the durable snapshot before local version/manifest checks
+		// can misclassify an event as a permanent failure.
+		if err := r.authorizeInvocation(target, true); err != nil {
+			return event, false, err
+		}
 	}
 	if delivery.Source == "" {
 		if err := r.authorizeInvocation(publisher, false); err != nil {
@@ -208,8 +220,24 @@ func (r *Registry) finishAuthorizedDurableObservation(store *SQLiteStorage, deli
 	defer r.readinessMu.RUnlock()
 	r.installationMu.RLock()
 	defer r.installationMu.RUnlock()
+	if r.storage != store {
+		return nil, ErrLifecycleStorage
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	tx, err := r.reserveRelationalPolicyLocked(ctx, delivery.Target.ProjectID, false)
+	if err != nil {
+		return nil, ErrLifecycleStorage
+	}
+	defer tx.Rollback()
 	if err := r.authorizeInvocationLocked(delivery.Target, true); err != nil {
 		return err, nil
 	}
-	return nil, store.finishObservation(delivery, persist, now)
+	if err := finishObservationTx(tx, delivery, persist, now); err != nil {
+		return nil, err
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return nil, tx.Commit()
 }

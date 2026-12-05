@@ -36,7 +36,23 @@ func (r *Registry) PublishDurableHostObservation(projectID, pluginID, version, e
 	defer r.readinessMu.RUnlock()
 	r.installationMu.RLock()
 	defer r.installationMu.RUnlock()
-	return r.publishDurableHostObservationLocked(context.Background(), store, projectID, pluginID, version, event, id, 0, payload, nil)
+	if r.storage != store {
+		return ErrLifecycleStorage
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	tx, err := r.reserveRelationalPolicyLocked(ctx, projectID, false)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := r.publishDurableHostObservationLocked(ctx, reservedObservationHandoff{tx: tx}, projectID, pluginID, version, event, id, 0, payload, nil); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 type observationHandoffEnqueuer interface {
@@ -153,6 +169,12 @@ func (r *Registry) authorizeDurableHostObservationLocked(request WorkerRequest, 
 		request.originalPrincipal() != "host" || request.accessPrincipal != pluginAccessPrincipal(source.PluginID, source.Version) {
 		return ErrGrantDenied
 	}
+	// A stale host must not dispatch a durable event or treat its local
+	// policy as authoritative. This is a read, not a reservation across
+	// worker execution. The success receipt takes the writer reservation.
+	if err := r.checkDurableObservationPolicyLocked(request.executionContext(), request.ProjectID); err != nil {
+		return err
+	}
 	manifest, err := r.durableObservationManifestLocked(source.ProjectID, source.PluginID, source.Version)
 	if err != nil {
 		return err
@@ -174,6 +196,26 @@ func (r *Registry) authorizeDurableHostObservationLocked(request WorkerRequest, 
 			return ErrInvalidWorkerRequest
 		}
 		return r.authorizeDatabaseObservationLocked(source.ProjectID, source.Version, invalidation.Table)
+	}
+	return nil
+}
+
+// A stale local snapshot is an availability failure, not proof that the
+// event is permanently unauthorized. Leave the queue entry for a current host.
+func (r *Registry) checkDurableObservationPolicyLocked(ctx context.Context, projectID string) error {
+	store, ok := r.storage.(*SQLiteStorage)
+	if !ok || store == nil {
+		return ErrLifecycleStorage
+	}
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	var encoded []byte
+	if err := store.db.QueryRowContext(ctx, `SELECT value_json FROM plugin_state
+WHERE project_id='' AND namespace='registry' AND state_key='lifecycle'`).Scan(&encoded); err != nil {
+		return ErrLifecycleStorage
+	}
+	if err := r.verifyPolicySnapshotLocked(encoded, projectID, false); err != nil {
+		return ErrLifecycleStorage
 	}
 	return nil
 }

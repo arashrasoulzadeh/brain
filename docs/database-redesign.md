@@ -325,3 +325,7 @@ The host relay now reserves shared durable policy before PostgreSQL claims, rene
 ### Fenced terminal receipt reclamation
 
 Terminal receipt reclamation now follows the policy-reservation-before-PostgreSQL order. Candidates are rechecked under the writer reservation, and deletion or retry deferral commits only after native terminal identity validation and current authorization. A failed receipt deletion rolls back without undoing an already-acknowledged native event; later maintenance retries reclamation without rotating watch revisions or replaying effects. Historical receipts without source identity remain retained. This completes the lock-order change for the SQLite relay bridge, not the PostgreSQL authority migration.
+
+### Durable host observer policy checks
+
+Generic durable host publication now selects and enqueues recipients under the shared policy reservation. Durable queued observer admission and post-worker authorization compare the local and persisted project policy snapshots. A stale host leaves the queue entry and attempt count intact for a current host rather than treating stale policy as a permanent denial. Successful observer receipts and queue removal commit under the shared SQLite policy writer, rechecking source and recipient authorization inside that reservation. This does not hold a writer during worker execution, provide an atomic fence for arbitrary observer-specific effects, or implement cross-host queue leases. Those remain separate release requirements.

@@ -69,9 +69,19 @@ WHERE project_id='' AND namespace='registry' AND state_key='lifecycle'`)
 WHERE project_id='' AND namespace='registry' AND state_key='lifecycle'`).Scan(&encoded); err != nil {
 		return nil, ErrLifecycleStorage
 	}
+	if err := r.verifyPolicySnapshotLocked(encoded, projectID, credentialOnly); err != nil {
+		return nil, err
+	}
+	failed = false
+	return tx, nil
+}
+
+// verifyPolicySnapshotLocked compares the relevant installations and their
+// readiness. The caller holds the local readiness and installation locks.
+func (r *Registry) verifyPolicySnapshotLocked(encoded []byte, projectID string, credentialOnly bool) error {
 	var persisted persistedRegistryState
 	if err := json.Unmarshal(encoded, &persisted); err != nil {
-		return nil, ErrLifecycleStorage
+		return ErrLifecycleStorage
 	}
 	// A stale local registry must not retain an old capability, resource,
 	// configuration, promotion or provider readiness after another host
@@ -90,12 +100,11 @@ WHERE project_id='' AND namespace='registry' AND state_key='lifecycle'`).Scan(&e
 	}
 	durable, err := snapshot(persisted.Installations, persisted.Readiness)
 	if err != nil {
-		return nil, ErrLifecycleStorage
+		return ErrLifecycleStorage
 	}
 	local, err := snapshot(r.installations, r.readiness)
 	if err != nil || !bytes.Equal(local, durable) {
-		return nil, ErrActorDenied
+		return ErrActorDenied
 	}
-	failed = false
-	return tx, nil
+	return nil
 }
