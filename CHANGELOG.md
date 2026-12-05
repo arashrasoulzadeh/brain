@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `52896ece` — 2026-12-05 14:15:22 +0330 — fix(database): fence terminal receipt reclamation and recover failed cleanup
+  Files: docs/database-redesign.md,internal/plugin/database_observation_reclaim.go internal/plugin/database_observations.go,tests/plugin/database_watch_postgres_test.go
+- `eee987b3` — 2026-12-05 10:44:26 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `ab2a64cd` — 2026-12-05 14:09:27 +0330 — fix(database): fence native observation leases and atomic handoff
   Files: docs/database-redesign.md,internal/plugin/database_delivery_policy.go internal/plugin/database_observations.go,internal/plugin/database_watch.go internal/plugin/observation_handoff.go,internal/plugin/server_credential_policy_fence.go tests/plugin/database_watch_postgres_test.go
 - `91b24219` — 2026-12-05 10:38:18 +0000 — docs: update changelog [skip ci]
@@ -98,8 +102,4 @@ Automatically generated from commits on main.
 - `a6cf6ff4` — 2026-12-02 20:47:23 +0330 — fix(database): pin credential transactions to read committed isolation
   Files: internal/database/server_credential.go,internal/database/transaction.go tests/database/postgres_test.go,tests/database/server_credential_isolation_postgres_test.go
 - `9c0b6dca` — 2026-12-02 15:17:49 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `ccdc3efa` — 2026-12-02 18:44:12 +0330 — feat(database): fence complete multi-operation credential scopes
-  Files: internal/database/server_credential.go,internal/database/server_credential_fence.go internal/database/server_credential_scope.go,tests/database/server_credential_fence_postgres_test.go
-- `5bc31b80` — 2026-12-02 15:12:11 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
