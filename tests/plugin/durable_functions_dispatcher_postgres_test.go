@@ -22,6 +22,28 @@ func verifyDurableFunctionsDispatcherAndWorkflows(t *testing.T, ctx context.Cont
 	t.Run("durable_functions_dispatcher_workflows_and_legacy_migration", func(t *testing.T) {
 		allow := func() error { return nil }
 		trigCtx := project.WithCaller(ctx, projectID, database.FunctionTriggerPrincipal)
+		policyCtx := project.WithCaller(ctx, projectID, database.ProjectPolicyPrincipal)
+		originalPolicy, err := store.LoadProjectPolicy(policyCtx, allow)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() {
+			if cur, err := store.LoadProjectPolicy(policyCtx, allow); err == nil {
+				_, _ = store.ReplaceProjectPolicy(policyCtx, cur.Revision, originalPolicy.Document, allow)
+			}
+		}()
+		var polDoc map[string]any
+		if err := json.Unmarshal(originalPolicy.Document, &polDoc); err != nil {
+			t.Fatal(err)
+		}
+		polDoc["active"] = true
+		polBytes, err := json.Marshal(polDoc)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.ReplaceProjectPolicy(policyCtx, originalPolicy.Revision, polBytes, allow); err != nil {
+			t.Fatal(err)
+		}
 
 		// 1. Legacy migration from .local/function-drafts.json -> PostgreSQL _brain_function_publications.
 		srcPrepare := "export function POST() { return { prepared: true }; }"

@@ -240,10 +240,16 @@ func (g *webSocketGateway) watchDatabase(ctx context.Context, conn *websocket.Co
 			}
 		}
 	}()
-	defer func() {
+	writerStopped := false
+	stopWriter := func() {
+		if writerStopped {
+			return
+		}
+		writerStopped = true
 		cancel()
 		<-writerDone
-	}()
+	}
+	defer stopWriter()
 
 	// Open or resume durable watch.
 	var activeTicket, activeRevision string
@@ -472,7 +478,12 @@ func (g *webSocketGateway) watchDatabase(ctx context.Context, conn *websocket.Co
 				}
 			case "close", "unsubscribe":
 				closeDurableWatch()
-				_ = enqueue(databaseWatchWireFrame{Type: "closed", Table: call.Resource, Closed: true})
+				stopWriter()
+				if raw, err := json.Marshal(databaseWatchWireFrame{Type: "closed", Table: call.Resource, Closed: true}); err == nil {
+					wCtx, done := context.WithTimeout(context.Background(), time.Second)
+					_ = conn.Write(wCtx, websocket.MessageText, raw)
+					done()
+				}
 				_ = conn.Close(websocket.StatusNormalClosure, "unsubscribed")
 				return
 			default:
