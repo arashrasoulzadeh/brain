@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `1dcbb619` — 2026-12-05 11:50:43 +0330 — feat(database): audit credential lifecycle and support offline inventory and revocation
+  Files: cmd/brain/database_migration.go,docs/database-redesign.md internal/database/provision.go,internal/database/server_credential.go internal/database/server_credential_audit.go,internal/database/server_credential_inventory.go internal/database/server_credential_offline.go,tests/database/server_credential_receipt_postgres_test.go
+- `9d6a44c5` — 2026-12-04 21:53:57 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `cdfd7e8e` — 2026-12-05 01:23:40 +0330 — fix(runtime): fence stale lifecycle snapshots with durable compare-and-swap
   Files: internal/plugin/plugin.go,internal/plugin/registry_storage.go internal/plugin/sqlite_storage.go,tests/plugin/server_credential_database_test.go
 - `dc87ed5f` — 2026-12-04 19:10:09 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: internal/admin/function_database_intent.go,internal/admin/function_draft_lookup.go internal/admin/function_plugin_bridge.go,internal/admin/function_publication.go tests/plugin/function_read_bridge_test.go
 - `a2adade2` — 2026-12-02 13:12:13 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
-- `5e5aeb68` — 2026-12-02 16:40:00 +0330 — fix(execution): enforce project binding in function host call guard
-  Files: internal/execution/host_call.go,tests/execution/function_host_scope_test.go
-- `d1220fb7` — 2026-12-02 16:37:52 +0330 — fix(execution): fence host call responses after cancellation
-  Files: internal/execution/host_call.go,tests/execution/host_call_boundary_test.go
