@@ -28,6 +28,9 @@ func migrationCommand(args []string) error {
 		return errors.New("invalid project ID")
 	}
 	mode := strings.TrimPrefix(args[0], "database-migration-")
+	if mode == "policy-seed" {
+		return seedDatabasePolicyCommand(args)
+	}
 	var reclaimLimit int
 	var auditAfter int64
 	var auditLimit int

@@ -259,6 +259,8 @@ class CLITest(unittest.TestCase):
                 (("database-migration-review", "alpha", "widgets", "extra"), "usage: brain database-migration-review"),
                 (("database-migration-register", "alpha", "widgets"), "usage: brain database-migration-register"),
                 (("database-migration-unknown", "alpha", "widgets"), "unknown database migration command"),
+                (("database-migration-policy-seed", "alpha"), "usage: brain database-migration-policy-seed"),
+                (("database-migration-policy-seed", "alpha", "--confirm"), "legacy policy missing"),
             ):
                 self.cli(*args, expected=1, contains=message, **env)
             definition = Path(directory) / "migration.json"

@@ -333,3 +333,14 @@ Generic durable host publication now selects and enqueues recipients under the s
 ### PostgreSQL project policy authority foundation
 
 Offline project reprovisioning installs a host-only singleton policy document in each project schema. Its opaque revision is replaced with compare-and-swap; initialization is explicit, never a fallback from missing state. The restricted runtime role can access it only under the reserved system policy principal. A host transaction can pin the expected project revision, read and lock the current policy with FOR SHARE, restore the original application actor, and authorize both before work and before commit. Concurrent policy updates serialize against that row without blocking unrelated projects. The broker remains responsible for semantic lifecycle, grant and session validation. This is a dormant storage and transaction primitive: existing SQLite registry, access-rule and session state are not yet imported or switched to PostgreSQL. Do not enable release gates until the complete migration, runtime integration and recovery acceptance are verified.
+
+### Offline project policy seed
+
+After stopping every legacy writer, verifying backups and reprovisioning the project, initialize the PostgreSQL policy snapshot from the original SQLite file:
+
+```sh
+export BRAIN_DATABASE_MIGRATION_OFFLINE=1
+brain database-migration-policy-seed PROJECT_ID --confirm
+```
+
+Use the existing explicit `PROJECTS_FILE` and secret-managed restricted `BRAIN_DATABASE_DSN`. The source is opened read-only; a single SQLite transaction captures the named project's active status, lifecycle, readiness, installation/resource grants and all access rules (including denies and revoked records). A fresh source comparison at PostgreSQL admission and commit rejects changed input. The output contains only project identity, policy revision, canonical SHA-256, active status, counts and whether an identical existing revision was reused. No configuration or rule document is printed. A conflicting destination is never overwritten. Inactive projects remain inactive. Retain the source and freeze writers until verified cutover; the seed does not switch the runtime, migrate sessions, or enable any production gate.

@@ -226,6 +226,7 @@ func testDatabasePublishedFunction(t *testing.T, native bool) {
 	}
 
 	if !native {
+		verifyLegacyProjectPolicySeed(t, ctx, store, projectID, m)
 		verifyServerCredentialBrokerPostgres(t, ctx, r, store, projectID, m)
 		verifyReviewedServerRead(t, ctx, admin, r, store, projectID, m)
 		verifyReviewedServerWrites(t, ctx, admin, r, store, projectID, m)
