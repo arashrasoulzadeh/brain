@@ -3,8 +3,14 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `2a62035b` — 2026-12-05 20:07:15 +0330 — Merge verified PostgreSQL declared-model seed and migration fence
+  Files: 
+- `80a638e0` — 2026-12-05 16:35:23 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `222b87c2` — 2026-12-05 19:56:36 +0330 — Merge verified PostgreSQL declared-model persistence
   Files: 
+- `406ee440` — 2026-12-05 19:55:06 +0330 — feat(database): import declared model snapshots with atomic seed markers
+  Files: cmd/brain/database_migration.go,cmd/brain/database_model_seed.go docs/database-redesign.md,internal/database/declared_model_seed.go internal/database/provision.go,internal/plugin/project_policy_model_seed.go internal/plugin/project_policy_models.go,tests/cli/test_cli.py tests/plugin/database_declared_model_postgres_test.go
 - `832ce178` — 2026-12-05 16:21:34 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
 - `01358bd0` — 2026-12-05 19:49:52 +0330 — Merge verified PostgreSQL lifecycle restriction and operator adapters
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: internal/database/journal.go,internal/database/server_credential_fence.go internal/database/transaction.go,tests/database/server_credential_batch_test.go tests/database/server_credential_cross_host_postgres_test.go
 - `b2fa5276` — 2026-12-05 08:20:55 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
-- `1dcbb619` — 2026-12-05 11:50:43 +0330 — feat(database): audit credential lifecycle and support offline inventory and revocation
-  Files: cmd/brain/database_migration.go,docs/database-redesign.md internal/database/provision.go,internal/database/server_credential.go internal/database/server_credential_audit.go,internal/database/server_credential_inventory.go internal/database/server_credential_offline.go,tests/database/server_credential_receipt_postgres_test.go
-- `9d6a44c5` — 2026-12-04 21:53:57 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `cdfd7e8e` — 2026-12-05 01:23:40 +0330 — fix(runtime): fence stale lifecycle snapshots with durable compare-and-swap
-  Files: internal/plugin/plugin.go,internal/plugin/registry_storage.go internal/plugin/sqlite_storage.go,tests/plugin/server_credential_database_test.go
