@@ -2,10 +2,12 @@ package project_test
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"brain/internal/project"
 )
@@ -100,5 +102,85 @@ func TestProjectStorageFailureBoundaries(t *testing.T) {
 	}
 	if err := store.Create("a"); !errors.Is(err, project.ErrDuplicate) {
 		t.Fatalf("duplicate: %v", err)
+	}
+}
+
+// A policy transaction can hold the SQLite writer reservation while resolving
+// the project's committed state. A pending project write must not hold a
+// process lock needed by that authorization read.
+func TestSQLiteProjectReadDuringReservedWriter(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "projects.sqlite")
+	store, err := project.NewSQLiteStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	if err := store.Create("alpha"); err != nil {
+		t.Fatal(err)
+	}
+	policy, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer policy.Close()
+	tx, err := policy.Begin()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec("UPDATE projects SET active=active WHERE id='alpha'"); err != nil {
+		t.Fatal(err)
+	}
+	started := make(chan struct{})
+	written := make(chan error, 1)
+	go func() {
+		close(started)
+		written <- store.SetActive("alpha", false)
+	}()
+	<-started
+	select {
+	case err := <-written:
+		t.Fatalf("project write bypassed the reserved writer: %v", err)
+	case <-time.After(100 * time.Millisecond):
+	}
+	read := make(chan error, 1)
+	go func() {
+		model, err := store.Resolve("alpha")
+		if err != nil {
+			read <- err
+			return
+		}
+		if !model.Active {
+			read <- errors.New("uncommitted project deactivation became visible")
+			return
+		}
+		models := store.List()
+		if len(models) != 1 || models[0].ID != "alpha" || !models[0].Active {
+			read <- errors.New("committed project inventory unavailable")
+			return
+		}
+		read <- nil
+	}()
+	select {
+	case err := <-read:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("project reads waited for a writer blocked by the shared policy reservation")
+	}
+	if err := tx.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case err := <-written:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("project deactivation did not finish after releasing the policy reservation")
+	}
+	if _, err := store.Resolve("alpha"); !errors.Is(err, project.ErrInactive) {
+		t.Fatalf("deactivation not visible after commit: %v", err)
 	}
 }
