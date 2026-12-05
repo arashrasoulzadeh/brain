@@ -105,7 +105,7 @@ func (r *Registry) InvokePostgresDeclaredModel(ctx context.Context, store *datab
 		return WorkerResponse{}, err
 	}
 	var encoded []byte
-	err = store.WithinProjectModel(ctx, snapshot, request.PluginID, route.Model.Name, guard, func(ctx context.Context, tx *sql.Tx, table string) error {
+	err = store.WithinSeededProjectModel(ctx, snapshot, request.PluginID, route.Model.Name, spec.Version, guard, func(ctx context.Context, tx *sql.Tx, table string) error {
 		result, err := executeDeclaredModel(postgresModelExecutor{ctx: ctx, tx: tx, table: table}, request, spec, *route.Model)
 		if err != nil {
 			return err
@@ -114,6 +114,9 @@ func (r *Registry) InvokePostgresDeclaredModel(ctx context.Context, store *datab
 		return err
 	})
 	if err != nil {
+		if errors.Is(err, database.ErrSnapshotConflict) {
+			return WorkerResponse{}, ErrModelSchema
+		}
 		if errors.Is(err, ErrModelConflict) || errors.Is(err, ErrModelSchema) || errors.Is(err, ErrInvalidWorkerRequest) {
 			return WorkerResponse{}, err
 		}
