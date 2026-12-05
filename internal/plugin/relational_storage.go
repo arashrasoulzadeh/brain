@@ -353,6 +353,9 @@ func (p relationalStoragePlanner) authorizePublishedRelatedLocked(request Worker
 }
 
 func relationalError(err error) error {
+	if err == nil {
+		return nil
+	}
 	switch {
 	case errors.Is(err, database.ErrQuery), errors.Is(err, database.ErrIdentifier):
 		return ErrInvalidWorkerRequest

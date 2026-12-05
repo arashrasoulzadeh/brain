@@ -45,6 +45,18 @@ func verifyDurableFunctionsDispatcherAndWorkflows(t *testing.T, ctx context.Cont
 			t.Fatal(err)
 		}
 
+		// Dedicated table so shared fixture tables (public_items) keep their exact row counts.
+		wfTbl := database.TableDefinition{
+			Name: "wf_dispatch_items",
+			Columns: []database.ColumnDefinition{
+				{Name: "owner", Type: "string"},
+				{Name: "name", Type: "string"},
+			},
+		}
+		if err := database.ApplyTableDefinition(ctx, adminDB, projectID, wfTbl); err != nil {
+			t.Fatal(err)
+		}
+
 		// 1. Legacy migration from .local/function-drafts.json -> PostgreSQL _brain_function_publications.
 		srcPrepare := "export function POST() { return { prepared: true }; }"
 		srcFinalize := "export function POST() { return { finalized: true }; }"
@@ -118,7 +130,7 @@ func verifyDurableFunctionsDispatcherAndWorkflows(t *testing.T, ctx context.Cont
 		schedExecuted := 0
 		dispatched, err := hostB.DispatchPostgresFunctionJobs(ctx, store, projectID, 10, 30*time.Second, time.Now().UTC(), func(ctx context.Context, proj string, pub database.DurableFunctionPublication, job database.FunctionJob) (plugin.FunctionJobExecutionResult, error) {
 			schedExecuted++
-			cmd, err := database.DecodeCommand("records.insert", []byte(`{"table":"public_items","fields":{"owner":"`+proj+`:alice","name":"from_schedule"},"idempotency_key":"sched-write-`+job.JobID+`"}`))
+			cmd, err := database.DecodeCommand("records.insert", []byte(`{"table":"wf_dispatch_items","fields":{"owner":"`+proj+`:alice","name":"from_schedule"},"idempotency_key":"sched-write-`+job.JobID+`"}`))
 			if err != nil {
 				return plugin.FunctionJobExecutionResult{}, err
 			}
@@ -155,7 +167,7 @@ func verifyDurableFunctionsDispatcherAndWorkflows(t *testing.T, ctx context.Cont
 			if pub.FunctionName == "mig_finalize" && failFinalize {
 				return plugin.FunctionJobExecutionResult{}, errors.New("transient finalize error")
 			}
-			cmd, err := database.DecodeCommand("records.insert", []byte(`{"table":"public_items","fields":{"owner":"`+proj+`:alice","name":"wf_`+pub.FunctionName+`"},"idempotency_key":"wf-`+run.RunID+`-`+pub.FunctionName+`"}`))
+			cmd, err := database.DecodeCommand("records.insert", []byte(`{"table":"wf_dispatch_items","fields":{"owner":"`+proj+`:alice","name":"wf_`+pub.FunctionName+`"},"idempotency_key":"wf-`+run.RunID+`-`+pub.FunctionName+`"}`))
 			if err != nil {
 				return plugin.FunctionJobExecutionResult{}, err
 			}

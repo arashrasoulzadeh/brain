@@ -194,6 +194,7 @@ func (g *webSocketGateway) watchDatabase(ctx context.Context, conn *websocket.Co
 
 	watchCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	writerCtx, cancelWriter := context.WithCancel(watchCtx)
 
 	queue := NewWebSocketSendQueue(databaseWatchSendQueueCapacity)
 	sendSignal := make(chan struct{}, 1)
@@ -225,7 +226,7 @@ func (g *webSocketGateway) watchDatabase(ctx context.Context, conn *websocket.Co
 				if frame == nil {
 					break
 				}
-				writeCtx, done := context.WithTimeout(watchCtx, 5*time.Second)
+				writeCtx, done := context.WithTimeout(writerCtx, 5*time.Second)
 				err := conn.Write(writeCtx, websocket.MessageText, frame)
 				done()
 				if err != nil {
@@ -234,7 +235,7 @@ func (g *webSocketGateway) watchDatabase(ctx context.Context, conn *websocket.Co
 				}
 			}
 			select {
-			case <-watchCtx.Done():
+			case <-writerCtx.Done():
 				return
 			case <-sendSignal:
 			}
@@ -246,10 +247,13 @@ func (g *webSocketGateway) watchDatabase(ctx context.Context, conn *websocket.Co
 			return
 		}
 		writerStopped = true
-		cancel()
+		cancelWriter()
 		<-writerDone
 	}
-	defer stopWriter()
+	defer func() {
+		stopWriter()
+		cancel()
+	}()
 
 	// Open or resume durable watch.
 	var activeTicket, activeRevision string
