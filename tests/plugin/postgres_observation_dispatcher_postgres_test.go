@@ -66,12 +66,12 @@ func verifyPostgresMultiHostObservationDispatcher(t *testing.T, ctx context.Cont
 			HostAPI:      1,
 			Entry:        "index.ts",
 			SourceFiles:  []string{"index.ts"},
-			Capabilities: []string{"observe.database.table.changed"},
+			Capabilities: []string{"observe.database.tableChanged"},
 			Routes: []plugin.Route{
-				{Operation: "pg_obs_sink.ping", Function: "ping", Capability: "observe.database.table.changed"},
+				{Operation: "pg_obs_sink.ping", Function: "ping", Capability: "observe.database.tableChanged"},
 			},
 			Observers: []plugin.ObserverSpec{
-				{Plugin: "database", Event: "table.changed", Function: "onTableChanged", Capability: "observe.database.table.changed"},
+				{Plugin: "database", Event: "tableChanged", Function: "onTableChanged", Capability: "observe.database.tableChanged"},
 			},
 		}
 
@@ -114,6 +114,9 @@ func verifyPostgresMultiHostObservationDispatcher(t *testing.T, ctx context.Cont
 				dbInst["Resources"] = map[string]any{
 					"database.changes.read": map[string]bool{tbl.Name: true},
 				}
+				dbInst["Config"] = map[string]any{
+					"observationDelivery": true,
+				}
 			}
 			obsKey := projectID + ":" + obsManifest.ID + "@" + obsManifest.Version
 			installations[obsKey] = map[string]any{
@@ -123,7 +126,7 @@ func verifyPostgresMultiHostObservationDispatcher(t *testing.T, ctx context.Cont
 				"Enabled":   obsEnabled,
 				"Draining":  false,
 				"Promoted":  true,
-				"Grants":    map[string]bool{"observe.database.table.changed": true},
+				"Grants":    map[string]bool{"observe.database.tableChanged": true},
 				"Resources": map[string]any{},
 				"Config":    map[string]any{},
 			}
@@ -176,7 +179,7 @@ func verifyPostgresMultiHostObservationDispatcher(t *testing.T, ctx context.Cont
 				hostBReceived++
 				resp := plugin.WorkerResponse{Protocol: req.Protocol, Success: true, Payload: json.RawMessage(`{"ok":true}`)}
 				if emitRecursive {
-					resp.Observations = []plugin.ObservationIntent{{Event: "table.changed", Payload: json.RawMessage(`{"table":"mh_obs_items"}`)}}
+					resp.Observations = []plugin.ObservationIntent{{Event: "tableChanged", Payload: json.RawMessage(`{"table":"mh_obs_items"}`)}}
 				}
 				return resp
 			},

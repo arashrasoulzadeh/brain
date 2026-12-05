@@ -62,6 +62,9 @@ func TestDatabaseWatchWebSocketPostgres(t *testing.T) {
 	if err := database.Provision(ctx, admin, projectID, login); err != nil {
 		t.Fatal(err)
 	}
+	if _, err := admin.ExecContext(ctx, "UPDATE "+schema+`."_brain_outbox_budget" SET enabled=true WHERE singleton`); err != nil {
+		t.Fatal(err)
+	}
 
 	// Provision three tables: public, authenticated, and owner.
 	for _, spec := range []struct {

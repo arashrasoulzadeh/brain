@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"strings"
 
 	"brain/internal/database"
 	"brain/internal/execution"
@@ -59,7 +60,7 @@ func MigrateLegacyFunctionsToPostgres(
 				Version:        pub.Version,
 				SourceCode:     pub.Source,
 				Method:         method,
-				Digest:         pub.Digest,
+				Digest:         strings.TrimPrefix(pub.Digest, "sha256:"),
 				DatabaseGrants: pub.DatabaseGrants,
 				Active:         draft.Public && draft.ActivePublication == pub.Version,
 			}, guard); err != nil {
