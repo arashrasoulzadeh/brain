@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `8545af89` — 2026-12-05 16:29:06 +0330 — Merge verified PostgreSQL project policy authority foundation
+  Files: 
+- `12e9f7bd` — 2026-12-05 12:56:21 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
+- `704b8087` — 2026-12-05 16:25:41 +0330 — feat(database): add project-scoped PostgreSQL policy authority and transaction fence
+  Files: docs/database-redesign.md,internal/database/project_policy.go internal/database/provision.go,tests/database/postgres_test.go tests/database/project_policy_postgres_test.go
 - `86f94eb1` — 2026-12-05 16:22:19 +0330 — Merge verified project policy lock-order fix
   Files: 
 - `84ab26d7` — 2026-12-05 12:40:30 +0000 — docs: update changelog [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: tests/database/postgres_test.go,tests/database/server_credential_cross_host_postgres_test.go
 - `0ff6a7bb` — 2026-12-02 19:33:13 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
-- `c4883442` — 2026-12-02 23:01:05 +0330 — feat(database): isolate fenced write receipts by server credential generation
-  Files: internal/database/server_credential_receipt.go,tests/database/server_credential_fence_postgres_test.go tests/database/server_credential_receipt_postgres_test.go
-- `ee1de824` — 2026-12-02 18:27:27 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `b5bb4a1c` — 2026-12-02 21:57:11 +0330 — feat(database): derive credential aggregate read footprints
-  Files: internal/database/aggregate.go,tests/database/server_credential_aggregate_test.go
