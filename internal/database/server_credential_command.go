@@ -15,7 +15,7 @@ import (
 // in the transaction that executes the statement. This function neither
 // authenticates credentials nor authorizes rows or executes SQL.
 func CompileServerCredentialCommand(ns Namespace, databaseName string, table Table, command Command) (Statement, ServerCredentialGrant, error) {
-	if command.digest == "" || command.Table != table.Name {
+	if command.digest == "" || command.Table != table.Name || command.RelatedTo != nil {
 		return Statement{}, ServerCredentialGrant{}, ErrServerCredential
 	}
 	relation := table.Relation()
@@ -83,6 +83,9 @@ func decodeServerCredentialCommand(kind string, payload []byte) (Command, error)
 	command, err := DecodeCommand(kind, payload)
 	if err != nil {
 		return Command{}, err
+	}
+	if command.RelatedTo != nil {
+		return Command{}, ErrServerCredential
 	}
 	// Unlike the registry's decoder callers, this boundary does not have
 	// a prevalidated payload identity. Only the host context selects it.

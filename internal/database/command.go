@@ -29,6 +29,7 @@ type Command struct {
 	Fields         map[string]interface{} `json:"fields,omitempty"`
 	IdempotencyKey string                 `json:"idempotency_key,omitempty"`
 	Operations     []TransactionInput     `json:"operations,omitempty"`
+	RelatedTo      *RelationshipFilter    `json:"related_to,omitempty"`
 	children       []Command
 	digest         string
 }
@@ -38,7 +39,7 @@ var commandFields = map[string][]string{
 	"tables.describe":     {"table"},
 	"tables.history":      {"table", "after", "limit"},
 	"records.get":         {"table", "id", "columns"},
-	"records.list":        {"table", "columns", "filters", "limit", "after", "descending", "order_by"},
+	"records.list":        {"table", "columns", "filters", "limit", "after", "descending", "order_by", "related_to"},
 	"records.aggregate":   {"table", "filters", "metrics", "max_rows"},
 	"records.bulk_insert": {"table", "rows", "idempotency_key"},
 	"records.bulk_update": {"table", "rows", "idempotency_key"},
@@ -91,6 +92,9 @@ func DecodeCommand(kind string, payload []byte) (Command, error) {
 		return Command{}, ErrQuery
 	}
 	if _, present := raw["order_by"]; present && (len(command.OrderBy) == 0 || len(command.OrderBy) > 4 || command.Descending) {
+		return Command{}, ErrQuery
+	}
+	if _, present := raw["related_to"]; present && (command.RelatedTo == nil || !command.RelatedTo.valid(command.Table) || len(command.OrderBy) != 0) {
 		return Command{}, ErrQuery
 	}
 	if kind == "records.aggregate" {
@@ -316,6 +320,9 @@ func (command Command) executeCompiledRead(ctx context.Context, tx *sql.Tx, stat
 }
 
 func (command Command) readQuery(table Table, relation Relation) (Select, []Sort, string, error) {
+	if command.RelatedTo != nil {
+		return Select{}, nil, "", ErrQuery // Only the two-table authority path may compile this filter.
+	}
 	limit := command.pageLimit()
 	columns := command.Columns
 	if len(columns) == 0 {

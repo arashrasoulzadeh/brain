@@ -83,6 +83,9 @@ func (p relationalStoragePlanner) prepareResponseWithObservations(request Worker
 	if err != nil {
 		return request, nil, relationalError(err)
 	}
+	if command.RelatedTo != nil && (p.policy == nil || request.httpRoute == nil || request.functionRead || request.functionTransaction != nil || request.publishedFunction != "") {
+		return request, nil, ErrGrantDenied
+	}
 	if request.functionRead && command.IsWrite() {
 		return request, nil, ErrGrantDenied
 	}
@@ -156,6 +159,22 @@ func (p relationalStoragePlanner) prepareResponseWithObservations(request Worker
 			return err
 		}
 		var result json.RawMessage
+		if command.RelatedTo != nil {
+			result, err := p.relational.ReadRelated(ctx, command, func() error {
+				if err := request.executionContext().Err(); err != nil {
+					return err
+				}
+				if err := p.registry.authorizeInvocationLocked(request, false); err != nil {
+					return err
+				}
+				return p.authorizeChildrenLocked(request, command)
+			})
+			if err != nil {
+				return relationalError(err)
+			}
+			response.Payload = result
+			return nil
+		}
 		if published {
 			authorize := func() error {
 				if err := request.executionContext().Err(); err != nil {
@@ -203,6 +222,33 @@ func (p relationalStoragePlanner) prepareResponseWithObservations(request Worker
 // caller-supplied scope. Registry readiness/installation locks must be held.
 func (p relationalStoragePlanner) authorizeChildrenLocked(request WorkerRequest, command database.Command) error {
 	manifest := p.registry.registered[request.PluginID+"@"+request.Version].Manifest
+	if related := command.RelatedTo; related != nil {
+		if p.policy == nil || request.httpRoute == nil || request.functionRead || request.functionTransaction != nil || request.publishedFunction != "" {
+			return ErrGrantDenied
+		}
+		operation := "database.records.get"
+		if _, auth, published := publishedDatabaseKind(request.Operation); published {
+			operation = "database.published." + auth + ".get"
+		}
+		route, exists := manifest.Route(operation)
+		if !exists || route.Method != "POST" || route.Auth != request.httpRoute.Auth || route.ResourceField != "table" || route.Helper != "sdk.context" {
+			return ErrGrantDenied
+		}
+		match, ok := p.registry.matchHTTPRouteLocked(request.ProjectID, route.Method, mountedHTTPPath(manifest.Mount, route.Path))
+		if !ok || match.PluginID != request.PluginID || match.Version != request.Version || match.Operation != operation {
+			return ErrGrantDenied
+		}
+		child := request
+		child.Operation, child.httpRoute = operation, &match
+		payload, err := json.Marshal(map[string]string{"table": related.SourceTable, "id": related.SourceID})
+		if err != nil {
+			return ErrInvalidWorkerRequest
+		}
+		child.Payload = payload
+		if err := p.registry.authorizeInvocationLocked(child, false); err != nil {
+			return err
+		}
+	}
 	for _, required := range command.RequiredAuthorizations() {
 		child := request
 		child.Operation = "database." + required.Kind

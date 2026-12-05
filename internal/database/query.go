@@ -34,6 +34,7 @@ type Select struct {
 	Limit      int
 	OrderBy    []Sort
 	SortAfter  []interface{}
+	related    *relatedSelect
 }
 
 type Statement struct {
@@ -106,6 +107,16 @@ func buildSelect(namespace Namespace, relation Relation, query Select, footprint
 	conditions, err := compileFiltersWithFootprint(&statement, relation, query.Filters, footprint)
 	if err != nil {
 		return Statement{}, err
+	}
+	if query.related != nil {
+		if footprint != nil {
+			return Statement{}, ErrQuery
+		}
+		condition, err := query.related.condition(namespace, relation, &statement)
+		if err != nil {
+			return Statement{}, err
+		}
+		conditions = append(conditions, condition)
 	}
 	var orderSQL string
 	if len(query.OrderBy) != 0 {

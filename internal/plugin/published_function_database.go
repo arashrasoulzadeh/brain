@@ -46,6 +46,9 @@ func (r *Registry) publishedFunctionDatabaseRequest(ctx context.Context, project
 	if err != nil {
 		return WorkerRequest{}, relationalError(err)
 	}
+	if command.RelatedTo != nil {
+		return WorkerRequest{}, ErrGrantDenied
+	}
 	match, ok := r.MatchHTTPRoute(projectID, "POST", "/database/published/"+auth+"/"+kind)
 	if !ok || match.PluginID != "database" || match.Operation != "database.published."+auth+"."+kind || match.Auth != auth || !allow(match.Capability, command.Table) {
 		return WorkerRequest{}, ErrGrantDenied

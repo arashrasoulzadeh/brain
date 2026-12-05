@@ -53,7 +53,7 @@ func decodeTransaction(inputs []TransactionInput) ([]Command, error) {
 		if err != nil {
 			return nil, err
 		}
-		if strings.HasPrefix(child.Table, "_brain_") {
+		if strings.HasPrefix(child.Table, "_brain_") || child.RelatedTo != nil {
 			return nil, ErrQuery
 		}
 		switch {
