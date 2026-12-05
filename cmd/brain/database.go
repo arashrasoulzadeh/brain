@@ -16,6 +16,9 @@ import (
 )
 
 func databaseCommand(args []string) error {
+	if len(args) > 0 && args[0] == "database-credential-execute" {
+		return executeHostCredentialCommand(args)
+	}
 	if len(args) > 0 && (args[0] == "database-import-resumable" || args[0] == "database-import-inventory") {
 		return resumableImportCommand(args)
 	}

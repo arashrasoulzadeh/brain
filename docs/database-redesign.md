@@ -228,7 +228,7 @@ The scheduled function host now maps explicitly pinned `database.published.<capa
 
 ## Host-only server credential storage foundation
 
-Offline project reprovisioning installs the internal credential table with forced RLS restricted to the exact host storage principal. The host generates a 128-bit identifier and a 256-bit bearer secret; only the SHA-256 digest is persisted. Scopes are immutable explicit database/table/operation and read/write column allowlists, with a mandatory lifetime of 1 second to 90 days evaluated against PostgreSQL time. Rotation uses a generation compare-and-swap and immediately invalidates the previous bearer; revocation disables the logical credential. The initial storage primitive has no grace period or public routes. Point-in-time scope checks are not transaction fences. Broker integration, audit events, management UI, complete column-footprint extraction and atomic commit/delivery/replay revocation checks remain release blockers. Existing publication gates remain unchanged.
+Offline project reprovisioning installs the internal credential table with forced RLS restricted to the exact host storage principal. The host generates a 128-bit identifier and a 256-bit bearer secret; only the SHA-256 digest is persisted. Scopes are immutable explicit database/table/operation and read/write column allowlists, with a mandatory lifetime of 1 second to 90 days evaluated against PostgreSQL time. Rotation uses a generation compare-and-swap and immediately invalidates the previous bearer; revocation disables the logical credential. There is no grace period or public credential route. The host broker now compiles supported single-record operations, checks the complete column footprint, independently checks current host grants and access rules, and holds the PostgreSQL credential row lock and shared SQLite policy fence through execution and commit. Credential lifecycle auditing and receipt isolation are installed during provisioning. Reviewed private server-only publication and existing production gates remain mandatory for effects. Online management UI, fully distributed permission authority and production release verification remain incomplete.
 
 
 ### Offline revoked credential receipt maintenance
@@ -298,3 +298,15 @@ TTL is 1–7,776,000 seconds. The command writes the one-time bearer only after 
 
 
 Credential provisioning installs an independent lifecycle transition trigger for runtime and migration-owner writes. It enforces immutable identity/scope, initial generation 1, bounded lifetimes, atomic one-generation secret replacement and irreversible revocation. Malformed direct runtime writes roll back before the audit trigger runs. The schema owner retains DDL authority, and privileged superuser diagnostics are outside the runtime security boundary. Existing schemas need reprovisioning.
+
+
+### Trusted local host credential execution
+
+From the trusted Brain installation directory, a host operator or host service can execute the six supported structured record commands using a private bearer file and a bounded JSON request file. Use the same durable `PROJECTS_FILE` and secret-managed restricted `BRAIN_DATABASE_DSN` as the application host. Do not mount these secrets or files inside a worker or browser environment.
+
+```sh
+export BRAIN_DATABASE_HOST_COMMAND=1
+brain database-credential-execute PROJECT_ID records.list /private/bearer request.json
+```
+
+The bearer file must be a regular, non-symlink file without group/other permissions, in a trusted directory. A request may be at most 256 KiB and must not contain project identity. The project is selected independently by the host. Supported operations are `records.get`, `records.list`, `records.aggregate`, `records.insert`, `records.update`, and `records.delete`. The current installed database route, readiness, table resource grant, explicit host access rule, feature gate, durable credential scope and reviewed server-only row policy are independently checked. The broker executes the fixed SQL compiler; no plugin worker is started and there is no public HTTP endpoint. Output is authorized application data and must be protected accordingly. A write must supply an idempotency key; retry uncertain delivery only with the original request/key and generation. This adapter shares the existing SQLite policy authority and is not a remote credential service or a replacement for distributed PostgreSQL-backed policy.
