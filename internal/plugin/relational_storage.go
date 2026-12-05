@@ -103,6 +103,22 @@ func (p relationalStoragePlanner) prepareResponseWithObservations(request Worker
 		if err := p.authorizeChildrenLocked(request, command); err != nil {
 			return err
 		}
+		// The caller holds local registry locks, but another host can
+		// change the shared durable policy or session state. Reserve the
+		// SQLite writer through PostgreSQL commit, and recheck admission
+		// after taking the reservation. Watch mutations use their separate
+		// cross-store handoff path above and must not nest this reservation.
+		release, err := p.registry.fenceRelationalPolicyLocked(request.executionContext(), request.ProjectID, false)
+		if err != nil {
+			return err
+		}
+		defer release()
+		if err := p.registry.authorizeInvocationLocked(request, false); err != nil {
+			return err
+		}
+		if err := p.authorizeChildrenLocked(request, command); err != nil {
+			return err
+		}
 		ctx := project.WithCaller(request.executionContext(), request.ProjectID, actor)
 		var result json.RawMessage
 		if published {
@@ -124,7 +140,7 @@ func (p relationalStoragePlanner) prepareResponseWithObservations(request Worker
 			response.Payload = result
 			return nil
 		}
-		err := p.relational.WithinProject(ctx, !command.IsWrite(), func(ctx context.Context, tx *sql.Tx, namespace database.Namespace) error {
+		err = p.relational.WithinProject(ctx, !command.IsWrite(), func(ctx context.Context, tx *sql.Tx, namespace database.Namespace) error {
 			var err error
 			result, err = command.Execute(ctx, tx, namespace, actor)
 			return err

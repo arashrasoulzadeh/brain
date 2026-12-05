@@ -298,3 +298,6 @@ TTL is 1–7,776,000 seconds. The command writes the one-time bearer only after 
 
 
 Credential provisioning installs an independent lifecycle transition trigger for runtime and migration-owner writes. It enforces immutable identity/scope, initial generation 1, bounded lifetimes, atomic one-generation secret replacement and irreversible revocation. Malformed direct runtime writes roll back before the audit trigger runs. The schema owner retains DDL authority, and privileged superuser diagnostics are outside the runtime security boundary. Existing schemas need reprovisioning.
+
+
+Ordinary PostgreSQL record commands now also reserve the shared SQLite policy writer during their SQL transaction. They compare the local and durable project installation/readiness snapshots and recheck current admission after acquiring the reservation, preventing a second host sharing the same SQLite file from superseding a grant, publication gate or session during the database commit. This conservative bridge serializes SQLite writers while native record operations commit. It does not cover cross-store watch mutations, independent SQLite files, or provide a fully distributed PostgreSQL permission authority.

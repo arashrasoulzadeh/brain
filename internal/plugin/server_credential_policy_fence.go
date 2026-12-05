@@ -13,6 +13,15 @@ import (
 // conservative bridge until the policy authority moves into PostgreSQL.
 // It is not a distributed fence across independent SQLite databases.
 func (r *Registry) fenceServerCredentialPolicyLocked(ctx context.Context, projectID string) (func(), error) {
+	return r.fenceRelationalPolicyLocked(ctx, projectID, true)
+}
+
+// fenceRelationalPolicyLocked keeps durable project lifecycle, access rules
+// and session/account state stable until the PostgreSQL transaction finishes.
+// Readiness and installation read locks must already be held. For ordinary
+// database routes include all project installations, since function calls
+// and authenticated routes can depend on additional plugin policy.
+func (r *Registry) fenceRelationalPolicyLocked(ctx context.Context, projectID string, credentialOnly bool) (func(), error) {
 	storage, ok := r.storage.(*SQLiteStorage)
 	if !ok || storage == nil || storage.db == nil {
 		return nil, ErrActorDenied
@@ -58,7 +67,7 @@ WHERE project_id='' AND namespace='registry' AND state_key='lifecycle'`).Scan(&e
 	snapshot := func(installations map[string]Installation, readiness map[string]bool) ([]byte, error) {
 		state := persistedRegistryState{Installations: map[string]Installation{}, Readiness: map[string]bool{}}
 		for key, installation := range installations {
-			if installation.ProjectID != projectID || (installation.PluginID != "database" && installation.PluginID != accessPluginID) {
+			if installation.ProjectID != projectID || (credentialOnly && installation.PluginID != "database" && installation.PluginID != accessPluginID) {
 				continue
 			}
 			state.Installations[key] = installation

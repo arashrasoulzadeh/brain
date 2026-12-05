@@ -312,6 +312,31 @@ func testDatabasePublishedFunction(t *testing.T, native bool) {
 		t.Fatal(err)
 	}
 	assertRows(1)
+	// A second host can change durable policy without updating the first
+	// host's registry. The original host must not return rows using its
+	// stale publication gate, even though its local worker is still ready.
+	other := plugin.NewRegistry(1)
+	for _, manifest := range r.RegisteredManifests() {
+		if err := other.Register(manifest); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := other.BindRegistryStorage(storage); err != nil {
+		t.Fatal(err)
+	}
+	if err := other.Configure(projectID, m.ID, m.Version, map[string]any{"publishedReads": false}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := public(); err == nil {
+		t.Fatal("stale host returned rows after durable publication revocation")
+	}
+	if err := other.Configure(projectID, m.ID, m.Version, map[string]any{"publishedReads": true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := public(); err != nil {
+		t.Fatal(err)
+	}
+	assertRows(1)
 	if err := r.Configure(projectID, m.ID, m.Version, map[string]any{"publishedReads": false}); err != nil {
 		t.Fatal(err)
 	}
