@@ -3,8 +3,14 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `ab40c568` — 2026-12-05 13:57:08 +0330 — Merge verified trusted host credential execution
+  Files: 
+- `b84a511e` — 2026-12-05 09:56:25 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `78f28e91` — 2026-12-05 13:24:05 +0330 — fix(runtime): restore authoritative lifecycle and validate stored project identity
   Files: internal/plugin/lifecycle_failure_coverage_test.go,internal/plugin/registry_storage.go tests/plugin/lifecycle_persistence_test.go
+- `9803e160` — 2026-12-05 13:14:32 +0330 — feat(runtime): connect trusted local host commands to credential broker
+  Files: cmd/brain/database.go,cmd/brain/database_credential_execute.go docs/database-redesign.md,tests/cli/test_cli.py
 - `bafddcc1` — 2026-12-05 09:40:29 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
 - `f94de59f` — 2026-12-05 13:10:05 +0330 — fix(database): enforce irreversible credential lifecycle transitions
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: internal/database/query.go,internal/database/server_credential_query.go tests/database/server_credential_query_test.go
 - `91032aa7` — 2026-12-02 17:20:34 +0330 — feat(database): add host-only credential transaction fencing
   Files: internal/database/server_credential.go,internal/database/server_credential_fence.go tests/database/server_credential_fence_postgres_test.go,tests/database/server_credential_fence_test.go tests/database/server_credential_postgres_test.go
-- `4150571c` — 2026-12-02 13:46:31 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `39b13256` — 2026-12-02 17:10:27 +0330 — fix(database): recheck durable credential reads after commit authorization
-  Files: internal/database/server_credential.go,tests/database/server_credential_postgres_test.go
-- `68066709` — 2026-12-02 17:08:35 +0330 — fix(database): reject unknown and case-aliased durable credential grant fields
-  Files: internal/database/server_credential.go,tests/database/server_credential_postgres_test.go
