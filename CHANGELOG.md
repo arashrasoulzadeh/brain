@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `01358bd0` — 2026-12-05 19:49:52 +0330 — Merge verified PostgreSQL lifecycle restriction and operator adapters
+  Files: 
+- `691ce9ee` — 2026-12-05 19:43:22 +0330 — feat(database): add revision-checked PostgreSQL lifecycle restrictions
+  Files: docs/database-redesign.md,internal/admin/postgres_policy.go internal/plugin/project_policy_lifecycle.go,tests/plugin/database_postgres_credential_policy_test.go
+- `37d4f5b1` — 2026-12-05 16:12:11 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `d078dfcd` — 2026-12-05 19:41:33 +0330 — Merge verified PostgreSQL Access Management rule operations
   Files: 
 - `e740455d` — 2026-12-05 13:28:27 +0000 — docs: update changelog [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: cmd/brain/database_migration.go,docs/database-redesign.md internal/plugin/server_credential_database.go,internal/plugin/server_credential_policy_fence.go tests/cli/test_cli.py,tests/plugin/server_credential_database_test.go
 - `5980ebd5` — 2026-12-03 22:37:22 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
-- `4219a966` — 2026-12-04 02:06:50 +0330 — feat(database): publish server credential writes and reclaim retired receipts
-  Files: internal/database/exposure.go,internal/database/exposure_store.go internal/database/provision.go,internal/database/server_credential.go internal/database/server_credential_command.go,internal/database/server_credential_receipt.go internal/database/server_credential_reclaim.go,internal/database/server_write_exposure.go internal/database/transaction.go,tests/database/server_credential_receipt_postgres_test.go tests/plugin/database_published_function_postgres_test.go,tests/plugin/server_credential_writes_postgres_test.go
-- `7c007c26` — 2026-12-03 11:34:23 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `f97fea08` — 2026-12-03 15:04:10 +0330 — feat(broker): integrate reviewed server-only database reads
-  Files: internal/database/exposure.go,internal/database/exposure_store.go internal/database/server_credential_command.go,internal/database/transaction.go internal/plugin/relational_storage.go,internal/plugin/server_credential_database.go tests/plugin/database_published_function_postgres_test.go,tests/plugin/server_credential_database_postgres_test.go tests/plugin/server_credential_database_test.go
