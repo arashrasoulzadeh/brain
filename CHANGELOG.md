@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `63a31b58` — 2026-12-06 02:34:49 +0330 — test(plugin): return userId from auth.identity worker in WebSocket watch Postgres test
+  Files: tests/plugin/database_watch_websocket_postgres_test.go
+- `d2850153` — 2026-12-05 23:00:44 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `40e55736` — 2026-12-06 02:30:29 +0330 — fix(plugin): handle nil in relationalError, isolate writerCtx on WS unsubscribe, and isolate workflow test table
   Files: internal/plugin/relational_storage.go,internal/plugin/websocket_database_watch.go tests/plugin/durable_functions_dispatcher_postgres_test.go
 - `c2f045e3` — 2026-12-05 22:56:55 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `d078dfcd` — 2026-12-05 19:41:33 +0330 — Merge verified PostgreSQL Access Management rule operations
   Files: 
-- `e740455d` — 2026-12-05 13:28:27 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `4b608d4c` — 2026-12-05 16:58:12 +0330 — test(database): assert sanitized denial and stable record identity
-  Files: internal/plugin/project_policy_rules.go,tests/plugin/database_postgres_credential_policy_test.go
