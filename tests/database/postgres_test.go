@@ -85,6 +85,7 @@ func TestPostgresNativeRecords(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	verifyProjectPolicy(t, ctx, admin, *runtimeURL, config, store, alpha, beta)
 	verifyServerCredentials(t, ctx, admin, store, alpha, beta)
 	verifyServerCredentialIsolation(t, ctx, admin, *runtimeURL, config, alpha)
 	verifyServerCredentialCrossHostReplay(t, ctx, *runtimeURL, config, store, alpha)

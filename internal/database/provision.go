@@ -103,6 +103,11 @@ WHERE api.rolname=$1 AND member.rolname<>$2)`, names.Runtime, login).Scan(&safe)
 		return err
 	}
 	plan = append(plan, observationPlan...)
+	policyPlan, err := projectPolicyPlan(names)
+	if err != nil {
+		return err
+	}
+	plan = append(plan, policyPlan...)
 	scopedPlan, err := scopedCaptureProvisionPlan(names, projectID)
 	if err != nil {
 		return err
