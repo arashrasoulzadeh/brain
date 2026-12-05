@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `86f94eb1` — 2026-12-05 16:22:19 +0330 — Merge verified project policy lock-order fix
+  Files: 
+- `84ab26d7` — 2026-12-05 12:40:30 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
+- `be4e07ee` — 2026-12-05 16:09:26 +0330 — fix(project): prevent policy-reservation deadlock on SQLite reads
+  Files: internal/project/project.go,tests/project/storage_boundaries_test.go
 - `a95791b8` — 2026-12-05 16:05:31 +0330 — fix(matchmaking): preserve tickets on stale assignment and exercise auth failure guards
   Files: plugins/auth/service.ts,plugins/matchmaking/queue.ts tests/auth/durable-dispatch.test.ts,tests/matchmaking/matchmaking.test.ts
 - `386e41a1` — 2026-12-05 12:34:09 +0000 — docs: update changelog [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `b5bb4a1c` — 2026-12-02 21:57:11 +0330 — feat(database): derive credential aggregate read footprints
   Files: internal/database/aggregate.go,tests/database/server_credential_aggregate_test.go
-- `af3b2956` — 2026-12-02 21:53:40 +0330 — feat(database): admit merged credential batches within a single durable fence
-  Files: internal/database/server_credential_fence.go,tests/database/server_credential_batch_test.go tests/database/server_credential_fence_postgres_test.go
-- `8b40b20b` — 2026-12-02 21:50:22 +0330 — feat(database): merge complete credential footprints for batch admission
-  Files: internal/database/server_credential_scope.go,tests/database/server_credential_scope_merge_test.go
-- `6c771f91` — 2026-12-02 17:54:14 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
