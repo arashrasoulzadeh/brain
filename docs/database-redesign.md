@@ -417,3 +417,7 @@ brain database-migration-session-audit PROJECT_ID AFTER LIMIT
 ```
 
 No tokens, digests, hashes or refresh credentials enter audit output. These restrictions apply only to the initialized PostgreSQL access-session authority; legacy issuance and refresh must remain frozen. No Auth observation or public management transport is switched to the staged adapter until durable delivery and full auth cutover are verified.
+
+### Scoped relationship reads
+
+The native PostgreSQL route adapter accepts a single `related_to` object on the existing record-list request: `source_table`, `source_id` (UUID), `constraint` (named foreign key), and `direction` (`forward` from child to parent, or `reverse` from parent to children). The existing destination list and source get routes must both be authorized before worker approval and through commit. The host resolves only validated, same-project, non-deferrable NO ACTION foreign keys. Both tables are inspected and queried under the same identity and transaction; published join columns must be explicitly filterable, and hidden or missing source rows return an empty page. Projection, filters and primary-key pagination retain the ordinary list semantics. Custom sorting, nested transactions, function calls, legacy routes and server-credential compilation reject this query shape until their cross-table authority is implemented. No owner-write or production gate is relaxed.
