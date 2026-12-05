@@ -243,6 +243,38 @@ func verifyServerCredentials(t *testing.T, ctx context.Context, admin *sql.DB, s
 	if err := store.RevokeServerCredential(caller, second.ID, allow); err != nil {
 		t.Fatal("revocation failed", err)
 	}
+	// Even a raw statement under the host's runtime role cannot resurrect a
+	// tombstone or bypass the generation transition. Superuser corruption
+	// fixtures above remain deliberately outside the runtime trust boundary.
+	for _, attempt := range []struct {
+		id     string
+		change string
+	}{
+		{second.ID, "revoked=false"},
+		{second.ID, "generation=generation+1,digest=repeat('a',64),revoked=false"},
+		{writer.ID, "generation=generation+2,digest=repeat('a',64)"},
+		{writer.ID, "digest=repeat('b',64)"},
+		{writer.ID, "expires_at=pg_catalog.clock_timestamp()+interval '1 year'"},
+		{writer.ID, "generation=generation+1,digest=repeat('c',64),revoked=true"},
+	} {
+		err := store.WithinProject(caller, false, func(ctx context.Context, tx *sql.Tx, _ database.Namespace) error {
+			_, err := tx.ExecContext(ctx, "UPDATE "+table+" SET "+attempt.change+" WHERE id=$1", attempt.id)
+			return err
+		}, allow)
+		var state interface{ SQLState() string }
+		if !errors.As(err, &state) || state.SQLState() != "23514" {
+			t.Fatalf("invalid runtime credential transition: %v", err)
+		}
+	}
+	if err := store.WithinProject(caller, false, func(ctx context.Context, tx *sql.Tx, _ database.Namespace) error {
+		_, err := tx.ExecContext(ctx, "INSERT INTO "+table+" (id,digest,generation,scope,expires_at) VALUES (repeat('f',32),repeat('a',64),2,'[]'::jsonb,pg_catalog.clock_timestamp()+interval '1 hour')")
+		return err
+	}, allow); err == nil {
+		t.Fatal("runtime inserted a noninitial credential generation")
+	}
+	if err := store.CheckServerCredential(caller, writer, database.ServerCredentialGrant{Database: "database", Table: "items", Operation: "update", ReadColumns: []string{"id"}, WriteColumns: []string{"name"}}, allow); err != nil {
+		t.Fatalf("invalid transition altered live credential: %v", err)
+	}
 	if _, err := store.AuthenticateServerCredential(caller, next, allow); !errors.Is(err, database.ErrServerCredential) {
 		t.Fatal("revoked token accepted", err)
 	}
