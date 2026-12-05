@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `837333ee` — 2026-12-06 01:04:38 +0330 — feat(database): add authorized relationship traversal and relationship-aware owner writes
+  Files: docs/database-redesign.md,internal/database/command.go internal/database/cursor.go,internal/database/exposure.go internal/database/exposure_store.go,internal/database/owner_write.go internal/database/owner_write_safety.go,internal/database/owner_write_store.go internal/database/relationships.go,internal/plugin/relational_storage.go plugins/database/index.ts,tests/database/plugin.test.ts tests/database/postgres_test.go,tests/database/relationships_postgres_test.go tests/database/relationships_test.go,tests/plugin/database_cascade_postgres_test.go tests/plugin/database_published_function_postgres_test.go,tests/plugin/database_relationships_postgres_test.go
+- `d8590518` — 2026-12-05 21:23:22 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `53d7de90` — 2026-12-06 00:52:39 +0330 — feat(database): add composite constraints, restricted cascades, and cascade authorization
   Files: docs/database-redesign.md,internal/database/cascade.go internal/database/command.go,internal/database/migration.go internal/database/migration_plan.go,internal/database/provision.go internal/database/schema.go,internal/database/schema_inspection.go internal/database/schema_objects.go,internal/database/schema_values.go internal/database/server_credential_command.go,internal/plugin/relational_storage.go tests/database/composite_cascades_postgres_test.go,tests/database/composite_cascades_test.go tests/database/postgres_test.go,tests/plugin/database_cascade_postgres_test.go tests/plugin/database_published_function_postgres_test.go
 - `92581c40` — 2026-12-05 17:16:38 +0000 — docs: update changelog [skip ci]
@@ -98,8 +102,4 @@ Automatically generated from commits on main.
 - `aa56c615` — 2026-12-05 16:00:52 +0330 — fix(observations): fence durable publication and success receipts across hosts
   Files: docs/database-redesign.md,internal/plugin/observation_handoff.go internal/plugin/observation_queue.go,internal/plugin/observation_storage.go internal/plugin/server_credential_policy_fence.go,tests/plugin/durable_host_observation_test.go
 - `90fe8d17` — 2026-12-05 12:28:01 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `52896ece` — 2026-12-05 14:15:22 +0330 — fix(database): fence terminal receipt reclamation and recover failed cleanup
-  Files: docs/database-redesign.md,internal/plugin/database_observation_reclaim.go internal/plugin/database_observations.go,tests/plugin/database_watch_postgres_test.go
-- `eee987b3` — 2026-12-05 10:44:26 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
