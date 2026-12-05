@@ -133,6 +133,31 @@ func TestDatabaseWatchWebSocketPostgres(t *testing.T) {
 			return plugin.ProjectSnapshot{ID: id, Active: id == projectID}, nil
 		})
 		r.BindWebSocketRegistry(plugin.NewWebSocketRegistry())
+		authWorker := &storageCommitWorker{handle: func(req plugin.WorkerRequest) plugin.WorkerResponse {
+			var in struct{ Token string }
+			if json.Unmarshal(req.Payload, &in) != nil {
+				return plugin.WorkerResponse{Protocol: req.Protocol, Success: false, ErrorCode: "invalid"}
+			}
+			var username string
+			switch in.Token {
+			case "alice-ws-token":
+				username = "alice"
+			case "bob-ws-token":
+				username = "bob"
+			default:
+				return plugin.WorkerResponse{Protocol: req.Protocol, Success: false, ErrorCode: "unauthorized"}
+			}
+			acc, err := storage.State(projectID, "auth.accounts", username)
+			if err != nil || acc["suspended"] == true {
+				return plugin.WorkerResponse{Protocol: req.Protocol, Success: false, ErrorCode: "unauthorized"}
+			}
+			userID, _ := acc["userId"].(string)
+			if userID == "" {
+				return plugin.WorkerResponse{Protocol: req.Protocol, Success: false, ErrorCode: "unauthorized"}
+			}
+			p, _ := json.Marshal(map[string]string{"userId": userID})
+			return plugin.WorkerResponse{Protocol: req.Protocol, Success: true, Payload: p}
+		}}
 		if initRules {
 			installAccessTestPlugin(t, r, projectID, accessManifest(t), &contractWorker{ready: true})
 			installAccessTestPlugin(t, r, projectID, m, &storageCommitWorker{handle: func(req plugin.WorkerRequest) plugin.WorkerResponse {
@@ -141,7 +166,7 @@ func TestDatabaseWatchWebSocketPostgres(t *testing.T) {
 				p, _ := json.Marshal(map[string]any{"approved": true, "operation": req.Operation, "table": in.Table})
 				return plugin.WorkerResponse{Protocol: req.Protocol, Success: true, Payload: p}
 			}})
-			installAccessTestPlugin(t, r, projectID, auth, &contractWorker{ready: true})
+			installAccessTestPlugin(t, r, projectID, auth, authWorker)
 			identityRoute, _ := auth.Route("auth.identity")
 			createAccessRule(t, r, projectID, "auth-host-id", "host", auth, identityRoute, "", true)
 			if err := r.Configure(projectID, m.ID, m.Version, map[string]any{
@@ -183,7 +208,7 @@ func TestDatabaseWatchWebSocketPostgres(t *testing.T) {
 				p, _ := json.Marshal(map[string]any{"approved": true, "operation": req.Operation, "table": in.Table})
 				return plugin.WorkerResponse{Protocol: req.Protocol, Success: true, Payload: p}
 			}})
-			_ = r.BindWorker(projectID, auth.ID, auth.Version, &contractWorker{ready: true})
+			_ = r.BindWorker(projectID, auth.ID, auth.Version, authWorker)
 		}
 		return r, storage
 	}
