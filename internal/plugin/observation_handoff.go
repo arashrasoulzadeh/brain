@@ -3,6 +3,7 @@ package plugin
 import (
 	"context"
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"regexp"
@@ -38,7 +39,19 @@ func (r *Registry) PublishDurableHostObservation(projectID, pluginID, version, e
 	return r.publishDurableHostObservationLocked(context.Background(), store, projectID, pluginID, version, event, id, 0, payload, nil)
 }
 
-func (r *Registry) publishDurableHostObservationLocked(ctx context.Context, store *SQLiteStorage, projectID, pluginID, version, event, id string, sourceSequence int64, payload json.RawMessage, watches *databaseWatchPlan) error {
+type observationHandoffEnqueuer interface {
+	enqueueObservationHandoff(context.Context, string, string, string, string, int64, []observationDelivery, *databaseWatchPlan, time.Time) error
+}
+
+type reservedObservationHandoff struct {
+	tx *sql.Tx
+}
+
+func (s reservedObservationHandoff) enqueueObservationHandoff(ctx context.Context, projectID, publisher, id, digest string, sourceSequence int64, deliveries []observationDelivery, watches *databaseWatchPlan, now time.Time) error {
+	return enqueueObservationHandoffTx(ctx, s.tx, projectID, publisher, id, digest, sourceSequence, deliveries, watches, now)
+}
+
+func (r *Registry) publishDurableHostObservationLocked(ctx context.Context, store observationHandoffEnqueuer, projectID, pluginID, version, event, id string, sourceSequence int64, payload json.RawMessage, watches *databaseWatchPlan) error {
 	if (pluginID == "database" && event == databaseObservationEvent) != (sourceSequence > 0) || sourceSequence < 0 {
 		return ErrInvalidWorkerRequest
 	}
@@ -174,6 +187,13 @@ func (s *SQLiteStorage) enqueueObservationHandoff(ctx context.Context, projectID
 		return err
 	}
 	defer tx.Rollback()
+	if err := enqueueObservationHandoffTx(ctx, tx, projectID, publisher, id, digest, sourceSequence, deliveries, watches, now); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
+func enqueueObservationHandoffTx(ctx context.Context, tx *sql.Tx, projectID, publisher, id, digest string, sourceSequence int64, deliveries []observationDelivery, watches *databaseWatchPlan, now time.Time) error {
 	result, err := tx.ExecContext(ctx, `INSERT INTO plugin_observation_handoffs(project_id,publisher,observation_id,digest,created_at,source_sequence)
 VALUES(?,?,?,?,?,?) ON CONFLICT(project_id,publisher,observation_id) DO NOTHING`, projectID, publisher, id, digest, now.UnixMilli(), sourceSequence)
 	if err != nil {
@@ -197,7 +217,7 @@ VALUES(?,?,?,?,?,?) ON CONFLICT(project_id,publisher,observation_id) DO NOTHING`
 				return err
 			}
 		}
-		return tx.Commit()
+		return nil
 	}
 	if len(deliveries) == 0 && watches == nil {
 		return ErrGrantDenied
@@ -220,5 +240,5 @@ VALUES(?,?,?,?,?,?) ON CONFLICT(project_id,publisher,observation_id) DO NOTHING`
 	if err := applyDatabaseWatchPlan(ctx, tx, watches, now); err != nil {
 		return err
 	}
-	return tx.Commit()
+	return nil
 }

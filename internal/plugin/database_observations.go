@@ -47,9 +47,9 @@ func (r *Registry) authorizeDatabaseObservationLocked(projectID, version, table 
 }
 
 // DrainDatabaseObservations uses the existing durable observation worker loop.
-// Registry read locks are held for the short bounded handoff to preserve the
-// registry -> PostgreSQL -> SQLite lock order. No worker executes under these
-// locks: observer execution is a later turn of the shared observation queue.
+// Registry locks and the shared policy reservation precede the PostgreSQL
+// lease transaction. No worker executes under these locks: observer execution
+// is a later turn of the shared observation queue.
 func (r *Registry) DrainDatabaseObservations(ctx context.Context, projectID, version string) (int, error) {
 	if _, err := database.Names(projectID); err != nil {
 		return 0, ErrProjectInvalid
@@ -77,20 +77,14 @@ func (r *Registry) DrainDatabaseObservations(ctx context.Context, projectID, ver
 	guard := func() error {
 		return r.authorizeDatabaseObservationSourceLocked(projectID, version)
 	}
-	finished, err := database.DrainChangeBatch(ctx, planner.relational, databaseObservationBatch, time.Minute, guard, func(eventCtx context.Context, event database.DeliveryEvent) database.DeliveryOutcome {
+	delivery := fencedDatabaseDeliveryStore{registry: r, store: planner.relational, projectID: projectID}
+	finished, err := database.DrainChangeBatch(ctx, delivery, databaseObservationBatch, time.Minute, guard, func(eventCtx context.Context, event database.DeliveryEvent) database.DeliveryOutcome {
 		if !event.Lease.Scoped {
 			return database.DeliveryOutcome{Status: "dead", Code: "invalid"}
 		}
 		table := event.Lease.Table
 		authorize := func() error { return r.authorizeDatabaseObservationLocked(projectID, version, table) }
-		err := planner.relational.WithLeasedChange(eventCtx, event.Lease, authorize, func(handoffCtx context.Context) error {
-			watches, err := r.planDatabaseWatchesLocked(handoffCtx, queue, projectID, version, event.Lease)
-			if err != nil {
-				return err
-			}
-			payload, _ := json.Marshal(database.TableInvalidation{Table: table})
-			return r.publishDurableHostObservationLocked(handoffCtx, queue, projectID, "database", version, databaseObservationEvent, event.ID, event.Lease.Sequence, payload, watches)
-		})
+		err := r.handoffDatabaseObservationLocked(eventCtx, planner.relational, queue, projectID, version, event, authorize)
 		switch {
 		case err == nil:
 			return database.DeliveryOutcome{Status: "delivered"}
@@ -108,6 +102,36 @@ func (r *Registry) DrainDatabaseObservations(ctx context.Context, projectID, ver
 		return finished, err
 	}
 	return finished, reclaimDatabaseHandoffs(ctx, planner.relational, queue, projectID, guard)
+}
+
+// handoffDatabaseObservationLocked holds the shared policy writer from
+// before the native lease transaction through the durable SQLite commit.
+// Recipient selection and insertion therefore cannot straddle a policy or
+// session change. The native lease is acknowledged only in a later, separately
+// fenced transaction; the receipt makes a failed acknowledgment recoverable.
+func (r *Registry) handoffDatabaseObservationLocked(ctx context.Context, store *database.Store, queue *SQLiteStorage, projectID, version string, event database.DeliveryEvent, authorize func() error) error {
+	tx, err := r.reserveRelationalPolicyLocked(ctx, projectID, false)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	return store.WithLeasedChange(ctx, event.Lease, authorize, func(handoffCtx context.Context) error {
+		watches, err := r.planDatabaseWatchesLocked(handoffCtx, queue, projectID, version, event.Lease)
+		if err != nil {
+			return err
+		}
+		payload, _ := json.Marshal(database.TableInvalidation{Table: event.Lease.Table})
+		if err := r.publishDurableHostObservationLocked(handoffCtx, reservedObservationHandoff{tx: tx}, projectID, "database", version, databaseObservationEvent, event.ID, event.Lease.Sequence, payload, watches); err != nil {
+			return err
+		}
+		if err := authorize(); err != nil {
+			return err
+		}
+		if err := handoffCtx.Err(); err != nil {
+			return err
+		}
+		return tx.Commit()
+	})
 }
 
 // Fair, single-project batches reuse the existing observation scheduler rather

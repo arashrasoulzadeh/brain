@@ -343,6 +343,23 @@ func TestDatabaseWatchPostgresHandoff(t *testing.T) {
 	poll(open.Revision, false)
 	list(0)
 	id := insert(projectID+":alice", "visible")
+	// Revoke delivery on another host. The stale host must not even
+	// acquire a lease or consume an attempt, much less rotate a watch.
+	if err := other.Configure(projectID, m.ID, m.Version, map[string]any{"observationDelivery": false}); err != nil {
+		t.Fatal(err)
+	}
+	if count, err := r.DrainDatabaseObservations(ctx, projectID, m.Version); count != 0 || !errors.Is(err, plugin.ErrActorDenied) {
+		t.Fatalf("stale delivery gate admitted a claim: %d %v", count, err)
+	}
+	var revokedState string
+	var revokedAttempts int
+	if err := admin.QueryRowContext(ctx, "SELECT delivery_state,attempts FROM "+schema+`."_brain_outbox"`+" WHERE record_id=$1", id).Scan(&revokedState, &revokedAttempts); err != nil || revokedState != "pending" || revokedAttempts != 0 {
+		t.Fatalf("revoked delivery changed event state: %s %d %v", revokedState, revokedAttempts, err)
+	}
+	if err := other.Configure(projectID, m.ID, m.Version, map[string]any{"observationDelivery": true}); err != nil {
+		t.Fatal(err)
+	}
+	poll(open.Revision, false)
 	// Fail the PostgreSQL acknowledgment after the SQLite handoff has
 	// committed. This models host loss in that exact cross-store window
 	// without sleeping or terminating a worker in the middle of a test.

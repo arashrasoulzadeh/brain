@@ -67,26 +67,19 @@ func (p relationalStoragePlanner) prepareDatabaseWatch(request WorkerRequest) (W
 		}
 		ctx := project.WithCaller(request.executionContext(), request.ProjectID, request.accessPrincipal)
 		var result databaseWatchResponse
-		var policyTx *sql.Tx
-		defer func() {
-			if policyTx != nil {
-				_ = policyTx.Rollback()
-			}
-		}()
-		err := p.relational.WithPublishedWatch(ctx, command.Table, authorize, func(ctx context.Context, scope database.WatchScope) error {
+		// Take the shared policy reservation before entering PostgreSQL,
+		// matching the ordinary relational command and delivery lock order.
+		policyTx, err := p.registry.reserveRelationalPolicyLocked(ctx, request.ProjectID, false)
+		if err != nil {
+			return err
+		}
+		defer policyTx.Rollback()
+		err = p.relational.WithPublishedWatch(ctx, command.Table, authorize, func(ctx context.Context, scope database.WatchScope) error {
 			binding := databaseWatchBinding{ProjectID: request.ProjectID, Version: request.Version, Table: command.Table,
 				Principal: request.accessPrincipal, SessionDigest: request.userSessionDigest, Scope: scope}
-			// Reserve the same durable policy writer used by relational
-			// commands. Use this transaction for the watch mutation itself
-			// so no second SQLite writer is opened under the reservation.
+			// Use the reserved transaction rather than nesting a second
+			// SQLite writer under the policy reservation.
 			var err error
-			policyTx, err = p.registry.reserveRelationalPolicyLocked(ctx, request.ProjectID, false)
-			if err != nil {
-				return err
-			}
-			if err := authorize(); err != nil {
-				return err
-			}
 			now := time.Now()
 			switch request.Operation {
 			case "database.published.user.watch.open":
@@ -113,9 +106,6 @@ func (p relationalStoragePlanner) prepareDatabaseWatch(request WorkerRequest) (W
 		}
 		// Native publication validation is read-only. Commit the SQLite
 		// mutation only after that transaction and its final guard succeed.
-		if policyTx == nil {
-			return ErrLifecycleStorage
-		}
 		if err := policyTx.Commit(); err != nil {
 			return ErrLifecycleStorage
 		}

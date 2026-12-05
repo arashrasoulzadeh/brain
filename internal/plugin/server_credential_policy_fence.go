@@ -30,8 +30,8 @@ func (r *Registry) fenceRelationalPolicyLocked(ctx context.Context, projectID st
 	return func() { _ = tx.Rollback() }, nil
 }
 
-// reserveRelationalPolicyLocked also lets watch operations commit their own
-// SQLite state in the reserved transaction rather than nesting a second writer.
+// reserveRelationalPolicyLocked also lets watch and observation operations
+// commit their SQLite effects in the reservation instead of nesting a writer.
 func (r *Registry) reserveRelationalPolicyLocked(ctx context.Context, projectID string, credentialOnly bool) (*sql.Tx, error) {
 	storage, ok := r.storage.(*SQLiteStorage)
 	if !ok || storage == nil || storage.db == nil {
@@ -54,8 +54,8 @@ func (r *Registry) reserveRelationalPolicyLocked(ctx context.Context, projectID 
 	}()
 	// An UPDATE acquires the writer reservation without publishing any
 	// change. SQLite allows committed reads while it is held. Ordinary
-	// relational commands roll it back; watch commands may commit their
-	// own watch changes together with this unchanged policy snapshot.
+	// relational commands roll it back; watch and observation commands may
+	// commit their own effects with this unchanged policy snapshot.
 	result, err := tx.ExecContext(ctx, `UPDATE plugin_state SET value_json=value_json
 WHERE project_id='' AND namespace='registry' AND state_key='lifecycle'`)
 	if err != nil {
