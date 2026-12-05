@@ -396,3 +396,14 @@ Offline reprovisioning installs host-only project-local account status and acces
 ### PostgreSQL-authenticated published record routes
 
 The staged session entry point derives the user from the PostgreSQL access-session digest, verifies the current Auth identity grant and resolves the existing user database route. The session binding never enters serialized worker input; the existing TypeScript approval and owner-aware compiler are reused. The application transaction pins the same policy revision and account/session rows, rechecking expiration before commit. Revocation between worker approval and commit denies reads, writes and receipt replay. Watches and legacy session issuance/refresh remain outside this staged adapter; no public route switch or production gate is enabled.
+
+### Offline access-session authority migration
+
+Freeze legacy writers, retain the original SQLite file and verify backups. After project policy seeding and reprovisioning, import the existing access-session authority with:
+
+```sh
+export BRAIN_DATABASE_MIGRATION_OFFLINE=1
+brain database-migration-session-seed PROJECT_ID POLICY_REVISION --confirm
+```
+
+The read-only source projection validates exact project identity, account suspension, registered and guest usernames, access-session digest keys and expiry. Foreign project records are excluded; malformed records and orphaned registered sessions are rejected. The import compares its deterministic projection at admission and commit, and atomically initializes native session metadata. Repeat imports compare the actual destination and cannot restore a revoked session. Only counts, checksum and reuse status are reported. This bounded migration supports 4,096 accounts and 4,096 access sessions per project; password hashes and refresh credentials are not migrated here. Session issuance/refresh, large-scale imports and production cutover remain separate acceptance requirements.

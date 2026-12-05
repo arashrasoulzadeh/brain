@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"path/filepath"
 	"testing"
 	"time"
 
@@ -73,13 +74,74 @@ func verifyPostgresUserDatabaseRoutes(t *testing.T, ctx context.Context, store *
 		const token = "native-fixture-session-token"
 		digest := sha256.Sum256([]byte(token))
 		digestText := hex.EncodeToString(digest[:])
-		seed := database.ProjectSessionSeed{
-			Accounts: []database.ProjectSessionAccount{{Username: "alice"}},
-			Sessions: []database.ProjectAccessSession{{Digest: digestText, Username: "alice", ExpiresAtMS: time.Now().Add(time.Hour).UnixMilli()}},
-		}
-		policyAllow := func(database.ProjectPolicySnapshot) error { return nil }
-		if _, err := store.SeedProjectSessionAuthority(operator, snapshot, seed, policyAllow); err != nil {
+		path := filepath.Join(t.TempDir(), "sessions.sqlite")
+		projects, err := project.NewSQLiteStore(path)
+		if err != nil {
 			t.Fatal(err)
+		}
+		defer projects.Close()
+		for _, id := range []string{projectID, "foreign"} {
+			if err := projects.Create(id); err != nil {
+				t.Fatal(err)
+			}
+		}
+		legacy, err := plugin.OpenSQLiteStorage(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer legacy.Close()
+		if err := legacy.PutState(projectID, "auth.accounts", "alice", map[string]any{"username": "alice", "userId": projectID + ":alice", "passwordHash": "$argon2id$fixture"}); err != nil {
+			t.Fatal(err)
+		}
+		expires := time.Now().Add(time.Hour).UnixMilli()
+		if err := legacy.PutState(projectID, "auth.sessions", digestText, map[string]any{"projectId": projectID, "username": "alice", "expiresAt": expires}); err != nil {
+			t.Fatal(err)
+		}
+		guestDigest := sha256.Sum256([]byte("guest-token"))
+		if err := legacy.PutState(projectID, "auth.sessions", hex.EncodeToString(guestDigest[:]), map[string]any{"projectId": projectID, "username": "guest-visitor", "expiresAt": expires}); err != nil {
+			t.Fatal(err)
+		}
+		seedVerifiedSession(t, legacy, "foreign")
+		source, err := sql.Open("sqlite", path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer source.Close()
+		policyAllow := func(database.ProjectPolicySnapshot) error { return nil }
+		seed := func(guard func() error) (database.ProjectSessionSeedResult, error) {
+			return plugin.SeedLegacyProjectSessions(operator, source, store, snapshot.Revision, guard)
+		}
+		// Reject an otherwise valid digest with a mismatched project in the
+		// stored session, without initializing the target.
+		if err := legacy.PutState(projectID, "auth.sessions", digestText, map[string]any{"projectId": "foreign", "username": "alice", "expiresAt": expires}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := seed(allow); !errors.Is(err, plugin.ErrModelSchema) {
+			t.Fatalf("cross-project session source admitted: %v", err)
+		}
+		if err := legacy.PutState(projectID, "auth.sessions", digestText, map[string]any{"projectId": projectID, "username": "alice", "expiresAt": expires}); err != nil {
+			t.Fatal(err)
+		}
+		checks := 0
+		if _, err := seed(func() error {
+			checks++
+			if checks == 4 {
+				return legacy.PutState(projectID, "auth.accounts", "alice", map[string]any{"username": "alice", "userId": projectID + ":alice", "passwordHash": "$argon2id$fixture", "suspended": true})
+			}
+			return nil
+		}); !errors.Is(err, database.ErrSnapshotConflict) {
+			t.Fatalf("changed source committed: %v", err)
+		}
+		if err := legacy.PutState(projectID, "auth.accounts", "alice", map[string]any{"username": "alice", "userId": projectID + ":alice", "passwordHash": "$argon2id$fixture"}); err != nil {
+			t.Fatal(err)
+		}
+		imported, err := seed(allow)
+		if err != nil || imported.Reused || imported.Accounts != 2 || imported.Sessions != 2 || len(imported.SHA256) != 64 {
+			t.Fatalf("legacy session seed: %+v %v", imported, err)
+		}
+		repeatedSeed, err := seed(allow)
+		if err != nil || !repeatedSeed.Reused || repeatedSeed.SHA256 != imported.SHA256 {
+			t.Fatalf("legacy session retry: %+v %v", repeatedSeed, err)
 		}
 		revokeDuringWorker := false
 		workerCalls := 0
@@ -146,6 +208,9 @@ func verifyPostgresUserDatabaseRoutes(t *testing.T, ctx context.Context, store *
 			t.Fatalf("revoked session released rows: %v", err)
 		}
 		revokeDuringWorker = false
+		if _, err := seed(allow); !errors.Is(err, database.ErrSnapshotConflict) {
+			t.Fatalf("legacy seed restored revoked authority: %v", err)
+		}
 		if response, err := first.InvokePostgresDatabaseRouteWithSession(ctx, store, projectID, token, insertPath, insert); !errors.Is(err, plugin.ErrActorDenied) || response.Payload != nil {
 			t.Fatalf("revoked session replay admitted: %v", err)
 		}

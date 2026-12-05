@@ -37,6 +37,9 @@ func migrationCommand(args []string) error {
 	if mode == "model-seed" {
 		return seedDatabaseModelCommand(args)
 	}
+	if mode == "session-seed" {
+		return seedDatabaseSessionCommand(args)
+	}
 	var reclaimLimit int
 	var auditAfter int64
 	var auditLimit int
