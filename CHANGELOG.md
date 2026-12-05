@@ -3,6 +3,18 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `ed42f58d` — 2026-12-05 20:31:04 +0330 — Merge verified PostgreSQL-authenticated published record routes
+  Files: 
+- `1a756b84` — 2026-12-05 20:29:40 +0330 — Merge verified PostgreSQL access-session authority and transaction fencing
+  Files: 
+- `86018dc3` — 2026-12-05 20:28:19 +0330 — test(database): grant complete Auth manifest to native user fixture
+  Files: tests/plugin/database_user_routes_postgres_test.go
+- `384ed69f` — 2026-12-05 16:53:54 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
+- `5b0de646` — 2026-12-05 20:22:47 +0330 — feat(database): bind published user record routes to PostgreSQL session authority
+  Files: docs/database-redesign.md,internal/plugin/project_policy_database.go internal/plugin/published_database_read.go,internal/plugin/relational_storage.go internal/plugin/worker.go,tests/plugin/database_published_function_postgres_test.go tests/plugin/database_user_routes_postgres_test.go
+- `bee82b3b` — 2026-12-05 20:20:46 +0330 — fix(database): format session seed declaration
+  Files: internal/database/project_session_seed.go
 - `2ac12da4` — 2026-12-05 20:20:27 +0330 — Merge verified PostgreSQL operator and public database routes
   Files: 
 - `d3b086e5` — 2026-12-05 16:37:50 +0000 — docs: update changelog [skip ci]
@@ -11,6 +23,8 @@ Automatically generated from commits on main.
   Files: 
 - `80a638e0` — 2026-12-05 16:35:23 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
+- `dc7aa1e5` — 2026-12-05 20:05:14 +0330 — feat(database): add PostgreSQL account and access-session transaction fencing
+  Files: docs/database-redesign.md,internal/database/project_session.go internal/database/project_session_seed.go,internal/database/provision.go internal/database/transaction.go,tests/database/project_policy_postgres_test.go tests/database/project_session_postgres_test.go
 - `c597c2e2` — 2026-12-05 19:59:19 +0330 — feat(database): fence native operator and public database routes with PostgreSQL policy
   Files: docs/database-redesign.md,internal/plugin/project_policy_database.go internal/plugin/relational_storage.go,tests/plugin/database_policy_routes_postgres_test.go tests/plugin/database_published_function_postgres_test.go
 - `222b87c2` — 2026-12-05 19:56:36 +0330 — Merge verified PostgreSQL declared-model persistence
@@ -89,17 +103,3 @@ Automatically generated from commits on main.
   Files: 
 - `b84a511e` — 2026-12-05 09:56:25 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
-- `78f28e91` — 2026-12-05 13:24:05 +0330 — fix(runtime): restore authoritative lifecycle and validate stored project identity
-  Files: internal/plugin/lifecycle_failure_coverage_test.go,internal/plugin/registry_storage.go tests/plugin/lifecycle_persistence_test.go
-- `5741132e` — 2026-12-05 13:23:38 +0330 — fix(broker): fence relational record commits against shared policy changes
-  Files: docs/database-redesign.md,internal/plugin/relational_storage.go internal/plugin/server_credential_policy_fence.go,tests/plugin/database_published_function_postgres_test.go
-- `9803e160` — 2026-12-05 13:14:32 +0330 — feat(runtime): connect trusted local host commands to credential broker
-  Files: cmd/brain/database.go,cmd/brain/database_credential_execute.go docs/database-redesign.md,tests/cli/test_cli.py
-- `bafddcc1` — 2026-12-05 09:40:29 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `f94de59f` — 2026-12-05 13:10:05 +0330 — fix(database): enforce irreversible credential lifecycle transitions
-  Files: docs/database-redesign.md,internal/database/provision.go internal/database/server_credential_transition.go,tests/database/server_credential_postgres_test.go
-- `079074a8` — 2026-12-05 09:19:44 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `6a23396d` — 2026-12-05 12:48:30 +0330 — feat(cli): issue and rotate server credentials into private files
-  Files: cmd/brain/database_credential_secret.go,cmd/brain/database_migration.go docs/database-redesign.md,tests/cli/test_cli.py
