@@ -83,8 +83,9 @@ func (s *Store) Resolve(id string) (Project, error) {
 	if err := ValidateID(id); err != nil {
 		return Project{}, err
 	}
-	s.mu.RLock()
-	defer s.mu.RUnlock()
+	// The SQLite handle is immutable after construction. A reader must
+	// not wait on the process mutex held by a writer that is itself
+	// waiting for the shared database policy reservation.
 	if s.db != nil {
 		var p Project
 		var settings string
@@ -103,6 +104,8 @@ func (s *Store) Resolve(id string) (Project, error) {
 		}
 		return p, nil
 	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	p, ok := s.projects[id]
 	if !ok {
 		return Project{}, ErrNotFound
@@ -114,8 +117,6 @@ func (s *Store) Resolve(id string) (Project, error) {
 }
 
 func (s *Store) List() []Project {
-	s.mu.RLock()
-	defer s.mu.RUnlock()
 	if s.db != nil {
 		rows, err := s.db.Query(`SELECT id, active, name, slug, settings FROM projects ORDER BY id`)
 		if err != nil {
@@ -134,6 +135,8 @@ func (s *Store) List() []Project {
 		}
 		return projects
 	}
+	s.mu.RLock()
+	defer s.mu.RUnlock()
 	projects := make([]Project, 0, len(s.projects))
 	for _, project := range s.projects {
 		projects = append(projects, project)
