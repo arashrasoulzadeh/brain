@@ -28,10 +28,23 @@ func (r *Registry) executeServerCredentialCommand(ctx context.Context, projectID
 		return nil, ErrActorDenied
 	}
 	capability := "database.records.read"
+	isBatch := false
 	switch kind {
 	case "records.get", "records.list", "records.aggregate":
 	case "records.insert", "records.update", "records.delete":
 		capability = "database." + kind
+	case "records.upsert", "records.transaction":
+		capability = "database." + kind
+		isBatch = true
+	case "records.bulk_insert":
+		capability = "database.records.insert"
+		isBatch = true
+	case "records.bulk_update":
+		capability = "database.records.update"
+		isBatch = true
+	case "records.bulk_delete":
+		capability = "database.records.delete"
+		isBatch = true
 	default:
 		return nil, ErrGrantDenied
 	}
@@ -48,7 +61,7 @@ func (r *Registry) executeServerCredentialCommand(ctx context.Context, projectID
 		return nil, ErrInvalidWorkerRequest
 	}
 	operation := "database." + kind
-	path := "/database/records/" + strings.TrimPrefix(kind, "records.")
+	path := "/database/records/" + strings.ReplaceAll(strings.TrimPrefix(kind, "records."), "_", "-")
 	// Keep local lifecycle and grant state stable through the SQL commit.
 	// Durable credential revocation is independently fenced in PostgreSQL.
 	r.lifecycleMu.RLock()
@@ -58,8 +71,12 @@ func (r *Registry) executeServerCredentialCommand(ctx context.Context, projectID
 	r.installationMu.RLock()
 	defer r.installationMu.RUnlock()
 	match, ok := r.matchHTTPRouteLocked(projectID, "POST", path)
+	expectedResourceField := "table"
+	if kind == "records.transaction" {
+		expectedResourceField = ""
+	}
 	if !ok || match.PluginID != "database" || match.Operation != operation ||
-		match.Capability != capability || match.Auth != "operator" || match.ResourceField != "table" {
+		match.Capability != capability || match.Auth != "operator" || match.ResourceField != expectedResourceField {
 		return nil, ErrGrantDenied
 	}
 	request := WorkerRequest{Protocol: r.HostAPI, ProjectID: projectID, PluginID: "database", Version: match.Version,
@@ -72,7 +89,7 @@ func (r *Registry) executeServerCredentialCommand(ctx context.Context, projectID
 		route, exists := manifest.Route(operation)
 		installation := r.installations[projectID+":database@"+match.Version]
 		if !exists || route.Helper != "sdk.context" || route.Function != "prepare" || route.Model != nil ||
-			route.Call != nil || route.WebSocketAdmission != "" || !installation.Resources[capability][command.Table] {
+			route.Call != nil || route.WebSocketAdmission != "" || (expectedResourceField == "table" && !installation.Resources[capability][command.Table]) {
 			return ErrGrantDenied
 		}
 		// The existing production kill switches remain an independent
@@ -83,6 +100,22 @@ func (r *Registry) executeServerCredentialCommand(ctx context.Context, projectID
 		}
 		if installation.Config[gate] != true {
 			return ErrActorDenied
+		}
+		for _, reqChild := range command.RequiredAuthorizations() {
+			childOp := "database." + reqChild.Kind
+			childRoute, childExists := manifest.Route(childOp)
+			if !childExists || childRoute.ResourceField != "table" || !installation.Resources[childRoute.Capability][reqChild.Table] {
+				return ErrGrantDenied
+			}
+			if (reqChild.Kind == "records.get" || reqChild.Kind == "records.list") && installation.Config["publishedReads"] != true {
+				return ErrActorDenied
+			}
+			childPayload, _ := json.Marshal(map[string]string{"table": reqChild.Table})
+			childReq := WorkerRequest{Protocol: r.HostAPI, ProjectID: projectID, PluginID: "database", Version: match.Version,
+				Operation: childOp, Payload: childPayload, accessPrincipal: "host", requireAccessPolicy: true, callContext: ctx}
+			if err := r.authorizeInvocationLocked(childReq, false); err != nil {
+				return err
+			}
 		}
 		return r.authorizeInvocationLocked(request, false)
 	}
@@ -124,7 +157,9 @@ func (r *Registry) executeServerCredentialCommand(ctx context.Context, projectID
 		return nil, relationalError(err)
 	}
 	var result json.RawMessage
-	if command.IsWrite() {
+	if isBatch {
+		result, err = planner.relational.WriteCompiledServerCredentialBatchCommand(storageContext, binding, kind, payload, guard)
+	} else if command.IsWrite() {
 		result, err = planner.relational.WriteCompiledServerCredentialCommand(storageContext, binding, kind, payload, guard)
 	} else {
 		result, err = planner.relational.ReadCompiledServerCredentialCommand(storageContext, binding, kind, payload, guard)

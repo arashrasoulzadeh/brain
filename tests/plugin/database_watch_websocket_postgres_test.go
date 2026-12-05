@@ -158,7 +158,7 @@ func TestDatabaseWatchWebSocketPostgres(t *testing.T) {
 				"database.published.public.watch.close",
 			} {
 				rt, _ := m.Route(op)
-				createAccessRule(t, r, projectID, "pub-"+op, "public", m, rt, "pub_feed", true)
+				createAccessRule(t, r, projectID, "pub-"+strings.ReplaceAll(op, ".", "-"), "public", m, rt, "pub_feed", true)
 			}
 			for _, user := range []string{"alice", "bob"} {
 				principal := "user:" + projectID + ":" + user
@@ -169,7 +169,7 @@ func TestDatabaseWatchWebSocketPostgres(t *testing.T) {
 						"database.published.user.watch.close",
 					} {
 						rt, _ := m.Route(op)
-						createAccessRule(t, r, projectID, user+"-"+tbl+"-"+op, principal, m, rt, tbl, true)
+						createAccessRule(t, r, projectID, user+"-"+tbl+"-"+strings.ReplaceAll(op, ".", "-"), principal, m, rt, tbl, true)
 					}
 				}
 			}

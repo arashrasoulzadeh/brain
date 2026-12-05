@@ -37,7 +37,8 @@ func TestServerCredentialHostAdmissionRequiresIndependentPolicy(t *testing.T) {
 		}
 	}
 	run("alpha", "", "records.list", payload, plugin.ErrActorDenied)
-	run("alpha", bearer, "records.upsert", payload, plugin.ErrGrantDenied)
+	run("alpha", bearer, "tables.list", payload, plugin.ErrGrantDenied)
+	run("alpha", bearer, "records.upsert", json.RawMessage(`{"table":"items","id":"00000000-0000-4000-8000-000000000001","version":"0","fields":{"name":"x"},"idempotency_key":"up-1"}`), plugin.ErrGrantDenied)
 	run("alpha", bearer, "records.list", json.RawMessage(`{"table":"items","projectId":"alpha"}`), plugin.ErrInvalidWorkerRequest)
 	run("alpha", bearer, "records.list", payload, plugin.ErrGrantDenied)
 	route, _ := m.Route("database.records.list")
