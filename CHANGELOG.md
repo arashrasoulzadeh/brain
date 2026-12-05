@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `40e55736` — 2026-12-06 02:30:29 +0330 — fix(plugin): handle nil in relationalError, isolate writerCtx on WS unsubscribe, and isolate workflow test table
+  Files: internal/plugin/relational_storage.go,internal/plugin/websocket_database_watch.go tests/plugin/durable_functions_dispatcher_postgres_test.go
+- `c2f045e3` — 2026-12-05 22:56:55 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `48ee4f14` — 2026-12-06 02:26:39 +0330 — fix(plugin): flush closed frame before WebSocket unsubscribe close and activate policy in dispatcher test
   Files: internal/plugin/websocket_database_watch.go,tests/plugin/durable_functions_dispatcher_postgres_test.go
 - `80d55784` — 2026-12-05 22:51:40 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `4b608d4c` — 2026-12-05 16:58:12 +0330 — test(database): assert sanitized denial and stable record identity
   Files: internal/plugin/project_policy_rules.go,tests/plugin/database_postgres_credential_policy_test.go
-- `d7709f13` — 2026-12-05 16:57:24 +0330 — feat(database): execute declared access rule management against PostgreSQL policy
-  Files: docs/database-redesign.md,internal/plugin/project_policy_authorization.go internal/plugin/project_policy_rules.go,tests/plugin/database_postgres_credential_policy_test.go
-- `9801c6ab` — 2026-12-05 16:54:22 +0330 — Merge verified PostgreSQL policy revision audit
-  Files: 
