@@ -10,7 +10,9 @@ import (
 	"testing"
 	"time"
 
+	adminservice "brain/internal/admin"
 	"brain/internal/database"
+	operatorstore "brain/internal/operator"
 	"brain/internal/plugin"
 	"brain/internal/project"
 )
@@ -187,6 +189,74 @@ func verifyPostgresCredentialPolicy(t *testing.T, ctx context.Context, admin *sq
 		var restored struct{ Record map[string]string }
 		if err != nil || json.Unmarshal(raw, &restored) != nil || restored.Record["id"] != initial.Record["id"] {
 			t.Fatalf("revoked deny did not restore authorized receipt replay: %v", err)
+		}
+		// The existing operator service must authenticate the actor rather
+		// than trusting a project-scoped context constructed by a caller.
+		operators := &operatorstore.Store{}
+		digest := func(value string) string { return value }
+		if _, err := operators.Bootstrap("root", "secret", digest); err != nil {
+			t.Fatal(err)
+		}
+		token, err := operators.AuthenticateSession("root", "secret", digest, func() string { return "operator-policy-session" })
+		if err != nil {
+			t.Fatal(err)
+		}
+		actor, ok := operators.ValidateSession(token)
+		if !ok {
+			t.Fatal("operator session missing")
+		}
+		service := adminservice.NewLifecycleService(operators, first)
+		revokeGrant := plugin.ProjectPolicyRestriction{Action: "plugin.revoke", PluginID: manifest.ID, Version: manifest.Version, Capability: route.Capability}
+		if _, err := service.RestrictPostgresProjectPolicy(ctx, operatorstore.Actor{ID: "root", Kind: operatorstore.ActorOperator}, store, projectID, revoked.Revision, revokeGrant); !errors.Is(err, operatorstore.ErrOperatorRequired) {
+			t.Fatalf("forged operator admitted: %v", err)
+		}
+		if _, err := service.RestrictPostgresProjectPolicy(ctx, actor, store, projectID, created.Revision, revokeGrant); !errors.Is(err, plugin.ErrModelConflict) {
+			t.Fatalf("stale policy restriction admitted: %v", err)
+		}
+		listed, err := service.ExecutePostgresAccessRuleCommand(ctx, actor, store, projectID, revoked.Revision, "access.rules.list", json.RawMessage(`{}`))
+		if err != nil || listed.Revision != revoked.Revision {
+			t.Fatalf("authenticated rule listing failed: %v", err)
+		}
+		guardCalls := 0
+		if _, err := first.RestrictPostgresProjectPolicy(operator, store, revoked.Revision, revokeGrant, func() error {
+			guardCalls++
+			if guardCalls >= 4 {
+				return plugin.ErrActorDenied
+			}
+			return nil
+		}); !errors.Is(err, plugin.ErrActorDenied) {
+			t.Fatalf("failed restriction commit admitted: %v", err)
+		}
+		grantRevision, err := service.RestrictPostgresProjectPolicy(ctx, actor, store, projectID, revoked.Revision, revokeGrant)
+		if err != nil || grantRevision == revoked.Revision {
+			t.Fatalf("capability revocation failed: %v", err)
+		}
+		for _, host := range []*plugin.Registry{first, second} {
+			if raw, err := run(host, "records.insert", insert); !errors.Is(err, plugin.ErrGrantDenied) || raw != nil {
+				t.Fatalf("revoked capability admitted receipt replay: %v", err)
+			}
+		}
+		stop := plugin.ProjectPolicyRestriction{Action: "plugin.stop-immediate", PluginID: manifest.ID, Version: manifest.Version}
+		stopped, err := service.RestrictPostgresProjectPolicy(ctx, actor, store, projectID, grantRevision, stop)
+		if err != nil || stopped == grantRevision {
+			t.Fatalf("immediate stop failed: %v", err)
+		}
+		if raw, err := run(second, "records.list", read); !errors.Is(err, plugin.ErrGrantDenied) || raw != nil {
+			t.Fatalf("stopped installation admitted read: %v", err)
+		}
+		if err := operators.RevokeSession(token); err != nil {
+			t.Fatal(err)
+		}
+		deactivate := plugin.ProjectPolicyRestriction{Action: "project.deactivate"}
+		if _, err := service.RestrictPostgresProjectPolicy(ctx, actor, store, projectID, stopped, deactivate); !errors.Is(err, operatorstore.ErrOperatorRequired) {
+			t.Fatalf("revoked session admitted: %v", err)
+		}
+		inactive, err := second.RestrictPostgresProjectPolicy(operator, store, stopped, deactivate, allow)
+		if err != nil || inactive == stopped {
+			t.Fatalf("project deactivation failed: %v", err)
+		}
+		if raw, err := run(first, "records.list", read); !errors.Is(err, plugin.ErrProjectInvalid) || raw != nil {
+			t.Fatalf("inactive project admitted read: %v", err)
 		}
 		ns, _ := database.Names(projectID)
 		schema, _ := database.QuoteIdentifier(ns.Schema)
