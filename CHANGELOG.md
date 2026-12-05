@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `6a23396d` — 2026-12-05 12:48:30 +0330 — feat(cli): issue and rotate server credentials into private files
+  Files: cmd/brain/database_credential_secret.go,cmd/brain/database_migration.go docs/database-redesign.md,tests/cli/test_cli.py
+- `fb9ef4f4` — 2026-12-05 09:04:03 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `fd353250` — 2026-12-05 12:33:47 +0330 — fix(database): fence receipt journal access by credential identity
   Files: internal/database/journal.go,internal/database/server_credential_fence.go internal/database/transaction.go,tests/database/server_credential_batch_test.go tests/database/server_credential_cross_host_postgres_test.go
 - `b2fa5276` — 2026-12-05 08:20:55 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `d002639f` — 2026-12-02 17:01:27 +0330 — fix(execution): reject malformed UTF-8 host-call payloads
   Files: internal/execution/host_call.go,tests/execution/host_call_utf8_test.go
-- `ea3983a3` — 2026-12-02 13:21:25 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `536c19fa` — 2026-12-02 16:46:18 +0330 — fix(execution): enforce one bounded host-call payload contract across transports
-  Files: internal/admin/published_function_database.go,internal/execution/host_call.go internal/plugin/typescript_worker.go,internal/synapse/grpc_host_client.go internal/synapse/grpc_server.go,tests/execution/host_call_response_test.go
