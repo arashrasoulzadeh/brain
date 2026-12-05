@@ -24,6 +24,16 @@ type credentialBatchDriver struct {
 }
 
 func (d *credentialBatchDriver) Connect(context.Context) (driver.Conn, error) { return d, nil }
+func (d *credentialBatchDriver) ExecContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Result, error) {
+	if query == "SELECT pg_catalog.set_config('brain.credential_receipt_id',$1,true)" {
+		if len(args) != 1 || args[0].Value != d.binding.ID {
+			return nil, errors.New("unexpected receipt identity")
+		}
+		return driver.RowsAffected(0), d.step("receipt_identity")
+	}
+	return d.transactionFaultDriver.ExecContext(ctx, query, args)
+}
+
 func (d *credentialBatchDriver) QueryContext(ctx context.Context, query string, args []driver.NamedValue) (driver.Rows, error) {
 	if !strings.HasPrefix(query, "SELECT scope FROM ") {
 		return d.transactionFaultDriver.QueryContext(ctx, query, args)
@@ -102,6 +112,15 @@ func TestServerCredentialBatchAdmission(t *testing.T) {
 			})
 			if !errors.Is(err, tc.want) || calls != tc.calls || guards != tc.guards || !reflect.DeepEqual(d.reads, tc.reads) {
 				t.Fatalf("batch: calls=%d guards=%d reads=%v err=%v", calls, guards, d.reads, err)
+			}
+			bound := false
+			for _, step := range d.steps {
+				if step == "receipt_identity" {
+					bound = true
+				}
+			}
+			if bound != (tc.calls == 1) {
+				t.Fatalf("receipt identity established outside authorized work: %v", d.steps)
 			}
 			if len(d.steps) != 0 {
 				want := "rollback"
