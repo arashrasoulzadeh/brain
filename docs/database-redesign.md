@@ -321,3 +321,7 @@ Authenticated watch open, poll and close reuse the shared SQLite policy writer r
 ### Shared policy reservation for native observation delivery
 
 The host relay now reserves shared durable policy before PostgreSQL claims, renewals and acknowledgments, rechecking authorization under each reservation. Recipient selection, watch revision rotation, queue insertion and deduplication receipts commit in the same reserved SQLite transaction while the native lease and publication are locked. Watch commands take the reservation before entering PostgreSQL as well. A revoked or stale host cannot consume another delivery attempt or commit a newly unauthorized handoff. A failed native acknowledgment after durable handoff is recovered with the existing receipt. The SQLite single-writer bridge is not independent-host PostgreSQL authority; terminal receipt reclamation and production release gates remain separate work.
+
+### Fenced terminal receipt reclamation
+
+Terminal receipt reclamation now follows the policy-reservation-before-PostgreSQL order. Candidates are rechecked under the writer reservation, and deletion or retry deferral commits only after native terminal identity validation and current authorization. A failed receipt deletion rolls back without undoing an already-acknowledged native event; later maintenance retries reclamation without rotating watch revisions or replaying effects. Historical receipts without source identity remain retained. This completes the lock-order change for the SQLite relay bridge, not the PostgreSQL authority migration.

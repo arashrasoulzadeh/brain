@@ -101,7 +101,7 @@ func (r *Registry) DrainDatabaseObservations(ctx context.Context, projectID, ver
 	if err != nil {
 		return finished, err
 	}
-	return finished, reclaimDatabaseHandoffs(ctx, planner.relational, queue, projectID, guard)
+	return finished, r.reclaimDatabaseHandoffs(ctx, planner.relational, queue, projectID, guard)
 }
 
 // handoffDatabaseObservationLocked holds the shared policy writer from

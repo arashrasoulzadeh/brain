@@ -40,32 +40,65 @@ ORDER BY reclaim_after,created_at,observation_id LIMIT ?`, projectID, now.UnixMi
 	return result, rows.Err()
 }
 
-func reclaimDatabaseHandoffs(ctx context.Context, source *database.Store, queue *SQLiteStorage, projectID string, authorize func() error) error {
+// Reclamation uses the same policy -> PostgreSQL lock order as delivery.
+// A separate transaction per receipt bounds the shared writer reservation.
+func (r *Registry) reclaimDatabaseHandoffs(ctx context.Context, source *database.Store, queue *SQLiteStorage, projectID string, authorize func() error) error {
 	now := time.Now()
 	receipts, err := queue.dueDatabaseHandoffs(ctx, projectID, now)
 	if err != nil {
 		return err
 	}
 	for _, receipt := range receipts {
-		err := source.WithTerminalChange(ctx, receipt.Sequence, receipt.ID, authorize, func(ctx context.Context) error {
-			// A terminal row cannot acquire a new lease. Observer queue
-			// entries and observer receipts are unaffected by this deletion.
-			_, err := queue.db.ExecContext(ctx, `DELETE FROM plugin_observation_handoffs
-WHERE project_id=? AND publisher='database' AND observation_id=? AND source_sequence=?`, projectID, receipt.ID, receipt.Sequence)
-			return err
-		})
-		if err == nil {
-			continue
-		}
-		if !errors.Is(err, database.ErrDeliveryLease) && !errors.Is(err, database.ErrSchemaDrift) {
-			return err
-		}
-		if _, err := queue.db.ExecContext(ctx, `UPDATE plugin_observation_handoffs SET reclaim_after=?
-WHERE project_id=? AND publisher='database' AND observation_id=? AND source_sequence=?`, now.Add(databaseReclaimDelay).UnixMilli(), projectID, receipt.ID, receipt.Sequence); err != nil {
+		if err := r.reclaimDatabaseHandoff(ctx, source, projectID, receipt, now, authorize); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+func (r *Registry) reclaimDatabaseHandoff(ctx context.Context, source *database.Store, projectID string, receipt databaseHandoffReceipt, now time.Time, authorize func() error) error {
+	tx, err := r.reserveRelationalPolicyLocked(ctx, projectID, false)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := authorize(); err != nil {
+		return err
+	}
+	// The initial batch is only a candidate list. Another host may have
+	// already removed or deferred a receipt before this reservation.
+	var due bool
+	if err := tx.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM plugin_observation_handoffs
+WHERE project_id=? AND publisher='database' AND observation_id=? AND source_sequence=? AND reclaim_after<=?)`,
+		projectID, receipt.ID, receipt.Sequence, now.UnixMilli()).Scan(&due); err != nil {
+		return err
+	}
+	if !due {
+		return nil
+	}
+	err = source.WithTerminalChange(ctx, receipt.Sequence, receipt.ID, authorize, func(ctx context.Context) error {
+		// The native terminal row cannot acquire a new lease. Stage the
+		// deletion in the reservation; never open a nested SQLite writer.
+		_, err := tx.ExecContext(ctx, `DELETE FROM plugin_observation_handoffs
+WHERE project_id=? AND publisher='database' AND observation_id=? AND source_sequence=?`, projectID, receipt.ID, receipt.Sequence)
+		return err
+	})
+	if err != nil {
+		if !errors.Is(err, database.ErrDeliveryLease) && !errors.Is(err, database.ErrSchemaDrift) {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE plugin_observation_handoffs SET reclaim_after=?
+WHERE project_id=? AND publisher='database' AND observation_id=? AND source_sequence=?`, now.Add(databaseReclaimDelay).UnixMilli(), projectID, receipt.ID, receipt.Sequence); err != nil {
+			return err
+		}
+	}
+	if err := authorize(); err != nil {
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // Preserve identities in earlier SQLite development snapshots. Receipts

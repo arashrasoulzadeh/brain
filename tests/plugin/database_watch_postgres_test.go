@@ -401,10 +401,26 @@ func TestDatabaseWatchPostgresHandoff(t *testing.T) {
 	if _, err := receipts.ExecContext(ctx, "UPDATE plugin_observation_handoffs SET reclaim_after=0 WHERE project_id=? AND publisher='database' AND observation_id=?", projectID, receiptID); err != nil {
 		t.Fatal(err)
 	}
-	drain(1)
+	// A receipt deletion failure after native acknowledgment must leave
+	// the receipt intact without retrying the already terminal event.
+	if _, err := receipts.ExecContext(ctx, `CREATE TRIGGER fixture_fail_reclaim BEFORE DELETE ON plugin_observation_handoffs
+BEGIN SELECT RAISE(ABORT,'fixture reclaim failure'); END`); err != nil {
+		t.Fatal(err)
+	}
+	if count, err := r.DrainDatabaseObservations(ctx, projectID, m.Version); count != 1 || err == nil {
+		t.Fatalf("failed receipt reclaim was acknowledged: %d %v", count, err)
+	}
 	if err := admin.QueryRowContext(ctx, "SELECT delivery_state,attempts FROM "+outbox+" WHERE sequence=$1", sequence).Scan(&state, &attempts); err != nil || state != "delivered" || attempts != 2 {
 		t.Fatalf("expired acknowledgment did not recover: %s %d %v", state, attempts, err)
 	}
+	var retained int
+	if err := receipts.QueryRowContext(ctx, "SELECT count(*) FROM plugin_observation_handoffs WHERE project_id=? AND publisher='database' AND observation_id=?", projectID, receiptID).Scan(&retained); err != nil || retained != 1 {
+		t.Fatalf("failed reclaim lost its durable receipt: %d %v", retained, err)
+	}
+	if _, err := receipts.ExecContext(ctx, "DROP TRIGGER fixture_fail_reclaim"); err != nil {
+		t.Fatal(err)
+	}
+	drain(0)
 	var remaining int
 	if err := receipts.QueryRowContext(ctx, "SELECT count(*) FROM plugin_observation_handoffs WHERE project_id=? AND publisher='database' AND observation_id=?", projectID, receiptID).Scan(&remaining); err != nil || remaining != 0 {
 		t.Fatalf("terminal receipt was not reclaimed: %d %v", remaining, err)
