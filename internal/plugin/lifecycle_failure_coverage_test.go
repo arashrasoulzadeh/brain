@@ -62,6 +62,9 @@ func TestCoverageLifecyclePersistenceFailure(t *testing.T) {
 		t.Run(operation, func(t *testing.T) {
 			r := coverageLifecycleRegistry()
 			s := coverageStorage(t)
+			if err := s.SaveRegistryState(r.installations, r.readiness); err != nil {
+				t.Fatal(err)
+			}
 			if err := r.BindSQLiteStorage(s); err != nil {
 				t.Fatal(err)
 			}
