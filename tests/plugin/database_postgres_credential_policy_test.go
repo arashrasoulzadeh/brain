@@ -1,6 +1,7 @@
 package plugin_test
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -110,17 +111,82 @@ func verifyPostgresCredentialPolicy(t *testing.T, ctx context.Context, admin *sq
 		if err != nil || json.Unmarshal(page, &rows) != nil || len(rows.Rows) != 1 || rows.Rows[0]["name"] != "one" {
 			t.Fatalf("credential read failed: %v", err)
 		}
-		// A deny rule on the new durable revision must supersede the
-		// earlier allow and prevent receipt replay without any SQLite writer.
+		// Manage the authoritative rules through the existing manifest model
+		// contract, without replacing arbitrary policy documents.
+		operator := project.WithCaller(ctx, projectID, "operator:root")
+		command := func(expected, operation string, payload json.RawMessage) (plugin.ProjectPolicyRuleResult, error) {
+			return first.ExecutePostgresAccessRuleCommand(operator, store, expected, operation, payload, allow)
+		}
+		pageResult, err := command("", "access.rules.list", json.RawMessage(`{}`))
+		if err != nil || pageResult.Revision != snapshot.Revision {
+			t.Fatalf("authoritative list failed: %v", err)
+		}
 		route, _ := manifest.Route("database.records.insert")
-		document["access_rules"] = append(rules, map[string]any{"id": "deny-host-insert", "revision": strings.Repeat("b", 32), "state": "active", "fields": map[string]any{
+		denyInput, err := json.Marshal(map[string]any{"id": "deny-host-insert", "fields": map[string]any{
 			"principal": "host", "plugin": manifest.ID, "version": manifest.Version, "operation": route.Operation, "capability": route.Capability, "resource": "*", "allowed": false,
 		}})
-		save()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := first.ExecutePostgresAccessRuleCommand(ctx, store, snapshot.Revision, "access.rules.create", denyInput, allow); !errors.Is(err, plugin.ErrActorDenied) {
+			t.Fatalf("unbound operator admitted: %v", err)
+		}
+		if _, err := command("", "access.rules.create", denyInput); !errors.Is(err, plugin.ErrModelConflict) {
+			t.Fatalf("unreviewed policy revision admitted: %v", err)
+		}
+		if _, err := command("00000000-0000-4000-8000-000000000001", "access.rules.create", denyInput); !errors.Is(err, plugin.ErrModelConflict) {
+			t.Fatalf("stale policy revision admitted: %v", err)
+		}
+		denial := plugin.ErrActorDenied
+		calls := 0
+		if _, err := first.ExecutePostgresAccessRuleCommand(operator, store, snapshot.Revision, "access.rules.create", denyInput, func() error {
+			calls++
+			if calls >= 5 {
+				return denial
+			}
+			return nil
+		}); !errors.Is(err, denial) {
+			t.Fatalf("failed final management authorization: %v", err)
+		}
+		// The denied write must not consume the reviewed revision.
+		created, err := command(snapshot.Revision, "access.rules.create", denyInput)
+		if err != nil || created.Revision == snapshot.Revision {
+			t.Fatalf("authoritative rule creation failed: %v", err)
+		}
+		var denyRecord struct {
+			Revision string
+			State    string
+		}
+		if json.Unmarshal(created.Result, &denyRecord) != nil || denyRecord.Revision == "" || denyRecord.State != "active" {
+			t.Fatal("invalid created rule")
+		}
+		readResult, err := second.ExecutePostgresAccessRuleCommand(operator, store, created.Revision, "access.rules.read", json.RawMessage(`{"id":"deny-host-insert"}`), allow)
+		if err != nil || readResult.Revision != created.Revision || !bytes.Equal(readResult.Result, created.Result) {
+			t.Fatalf("independent host rule read failed: %v", err)
+		}
 		for _, host := range []*plugin.Registry{first, second} {
 			if raw, err := run(host, "records.insert", insert); !errors.Is(err, plugin.ErrActorDenied) || raw != nil {
 				t.Fatalf("revoked receipt replay admitted: %v", err)
 			}
+		}
+		revokeInput, err := json.Marshal(map[string]string{"id": "deny-host-insert", "revision": denyRecord.Revision})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := command(snapshot.Revision, "access.rules.revoke", revokeInput); !errors.Is(err, plugin.ErrModelConflict) {
+			t.Fatalf("stale management write admitted: %v", err)
+		}
+		revoked, err := second.ExecutePostgresAccessRuleCommand(operator, store, created.Revision, "access.rules.revoke", revokeInput, allow)
+		if err != nil || revoked.Revision == created.Revision {
+			t.Fatalf("authoritative rule revocation failed: %v", err)
+		}
+		if _, err := command(revoked.Revision, "access.rules.revoke", revokeInput); !errors.Is(err, plugin.ErrModelConflict) {
+			t.Fatalf("stale rule revision admitted: %v", err)
+		}
+		raw, err = run(first, "records.insert", insert)
+		var restored struct{ Record map[string]string }
+		if err != nil || json.Unmarshal(raw, &restored) != nil || restored.Record["id"] != initial.Record["id"] {
+			t.Fatalf("revoked deny did not restore authorized receipt replay: %v", err)
 		}
 		ns, _ := database.Names(projectID)
 		schema, _ := database.QuoteIdentifier(ns.Schema)

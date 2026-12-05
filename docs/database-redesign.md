@@ -361,3 +361,7 @@ brain database-migration-policy-audit PROJECT_ID 0 100
 ```
 
 Continue with the returned decimal-string cursor. No policy documents, grant details, configuration or credential secrets are exposed. This records durable revision transitions, not individual operator identity or full policy-management semantics; those require the trusted management boundary. Production gates remain unchanged.
+
+### PostgreSQL Access Management model adapter
+
+The trusted host adapter for the existing manifest-declared Access Management rule list, read, create and revoke operations now uses the authoritative PostgreSQL policy document. It requires a host-bound authenticated operator and an independent admission/commit authorization guard. Reads are revision-fenced; writes require the reviewed policy revision, and revocation also requires the reviewed rule revision. The existing target-route, capability, resource, lifecycle and provider validation rules remain in force. Independent hosts observe committed changes without a shared SQLite file, and receipt replay rechecks current rules. No alternate public endpoint or runtime cutover is enabled by this adapter. Online operator transport integration and durable actor-attributed management audit remain separate acceptance work.
