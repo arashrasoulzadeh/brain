@@ -85,6 +85,18 @@ func (r *Registry) ExecutePostgresServerCredentialCommand(ctx context.Context, s
 	if err != nil {
 		return nil, relationalError(err)
 	}
+	view, err := r.projectPolicyView(snapshot)
+	if err != nil {
+		return nil, err
+	}
+	view.storagePlanner = relationalStoragePlanner{relational: store, registry: view}
+	return view.executeServerCredentialCommand(ctx, projectID, bearer, kind, payload, &snapshot)
+}
+
+// projectPolicyView restores only project-scoped, validated durable metadata.
+// No process-local installations, workers or mutable storage are inherited.
+func (r *Registry) projectPolicyView(snapshot database.ProjectPolicySnapshot) (*Registry, error) {
+	projectID := snapshot.ProjectID
 	document, err := decodeProjectPolicy(snapshot)
 	if err != nil {
 		return nil, err
@@ -122,6 +134,5 @@ func (r *Registry) ExecutePostgresServerCredentialCommand(ctx context.Context, s
 		}
 		return ProjectSnapshot{ID: id, Active: document.Active}, nil
 	}
-	view.storagePlanner = relationalStoragePlanner{relational: store, registry: view}
-	return view.executeServerCredentialCommand(ctx, projectID, bearer, kind, payload, &snapshot)
+	return view, nil
 }
