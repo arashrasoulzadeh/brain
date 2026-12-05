@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `67bd6401` — 2026-12-06 02:11:34 +0330 — feat(functions): implement durable triggers, lease-bound async effects, workflows, and legacy migration
+  Files: docs/database-redesign.md,internal/admin/function_migration.go internal/database/function_lease_commit.go,internal/database/function_triggers.go internal/database/outbox.go,internal/database/provision.go internal/database/scoped_capture.go,internal/database/transaction.go internal/database/workflows.go,internal/execution/host_call.go internal/plugin/function_triggers_dispatcher.go,internal/plugin/postgres_observation_dispatcher.go tests/database/durable_functions_workflows_postgres_test.go,tests/database/function_triggers_test.go tests/database/postgres_test.go,tests/database/principal_pool_isolation_postgres_test.go tests/plugin/database_published_function_postgres_test.go,tests/plugin/durable_functions_dispatcher_postgres_test.go
+- `580a064d` — 2026-12-05 22:31:49 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `a38c3b7b` — 2026-12-06 02:01:33 +0330 — feat(runtime): wire multi-host observation handoff, external workers, model migration, and sandboxed extensions
   Files: docs/database-redesign.md,internal/database/declared_model.go internal/database/declared_model_migrate.go,internal/database/declared_model_seed.go internal/database/observation_queue_schema.go,internal/database/observation_reclaim.go internal/database/server_credential_batch.go,internal/plugin/admin_manifest.go internal/plugin/deployment_scope.go,internal/plugin/external_worker.go internal/plugin/manifest.go,internal/plugin/plugin_call.go internal/plugin/postgres_observation_dispatcher.go,internal/plugin/registry_catalog.go internal/plugin/worker.go,tests/database/postgres_test.go tests/database/principal_pool_isolation_postgres_test.go,tests/database/step6_postgres_test.go tests/plugin/custom_view_deployment_scope_test.go,tests/plugin/database_published_function_postgres_test.go tests/plugin/effectful_plugin_call_test.go,tests/plugin/external_worker_test.go tests/plugin/postgres_observation_dispatcher_postgres_test.go
 - `7f7ee893` — 2026-12-05 22:07:15 +0000 — docs: update changelog [skip ci]
@@ -98,8 +102,4 @@ Automatically generated from commits on main.
 - `8ecbaa44` — 2026-12-05 16:33:25 +0330 — feat(database): seed scoped PostgreSQL policy from frozen legacy storage
   Files: cmd/brain/database_migration.go,cmd/brain/database_policy_seed.go docs/database-redesign.md,internal/plugin/project_policy_migration.go tests/cli/test_cli.py,tests/plugin/database_policy_seed_postgres_test.go tests/plugin/database_published_function_postgres_test.go,todo.md
 - `33c39243` — 2026-12-05 12:59:36 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `8545af89` — 2026-12-05 16:29:06 +0330 — Merge verified PostgreSQL project policy authority foundation
-  Files: 
-- `12e9f7bd` — 2026-12-05 12:56:21 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
