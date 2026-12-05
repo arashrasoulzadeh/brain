@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `5b0eec4a` — 2026-12-05 14:04:42 +0330 — fix(database): fence watch operations against durable policy revocation
+  Files: docs/database-redesign.md,internal/plugin/database_watch.go internal/plugin/database_watch_storage.go,internal/plugin/server_credential_policy_fence.go tests/plugin/database_watch_postgres_test.go
+- `c8228d79` — 2026-12-05 10:29:53 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `343fbbc3` — 2026-12-05 13:58:17 +0330 — Merge verified relational policy fencing
   Files: docs/database-redesign.md
 - `1eb6fef4` — 2026-12-05 10:27:29 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: internal/database/query.go,tests/database/query_projection_limit_test.go
 - `700f835b` — 2026-12-02 18:36:51 +0330 — fix(broker): release invocation token lock before external authorization
   Files: internal/plugin/broker.go,tests/plugin/broker_lock_test.go
-- `471b13fd` — 2026-12-02 14:02:40 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `9fe2dc7c` — 2026-12-02 17:30:02 +0330 — feat(database): derive server credential mutation permission footprints
-  Files: internal/database/server_credential_mutation.go,tests/database/server_credential_mutation_test.go
