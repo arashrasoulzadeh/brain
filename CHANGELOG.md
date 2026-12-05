@@ -3,12 +3,18 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `343fbbc3` — 2026-12-05 13:58:17 +0330 — Merge verified relational policy fencing
+  Files: docs/database-redesign.md
+- `1eb6fef4` — 2026-12-05 10:27:29 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `ab40c568` — 2026-12-05 13:57:08 +0330 — Merge verified trusted host credential execution
   Files: 
 - `b84a511e` — 2026-12-05 09:56:25 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
 - `78f28e91` — 2026-12-05 13:24:05 +0330 — fix(runtime): restore authoritative lifecycle and validate stored project identity
   Files: internal/plugin/lifecycle_failure_coverage_test.go,internal/plugin/registry_storage.go tests/plugin/lifecycle_persistence_test.go
+- `5741132e` — 2026-12-05 13:23:38 +0330 — fix(broker): fence relational record commits against shared policy changes
+  Files: docs/database-redesign.md,internal/plugin/relational_storage.go internal/plugin/server_credential_policy_fence.go,tests/plugin/database_published_function_postgres_test.go
 - `9803e160` — 2026-12-05 13:14:32 +0330 — feat(runtime): connect trusted local host commands to credential broker
   Files: cmd/brain/database.go,cmd/brain/database_credential_execute.go docs/database-redesign.md,tests/cli/test_cli.py
 - `bafddcc1` — 2026-12-05 09:40:29 +0000 — docs: update changelog [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `9fe2dc7c` — 2026-12-02 17:30:02 +0330 — feat(database): derive server credential mutation permission footprints
   Files: internal/database/server_credential_mutation.go,tests/database/server_credential_mutation_test.go
-- `7a776cdf` — 2026-12-02 13:58:05 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `e0d574ac` — 2026-12-02 17:22:39 +0330 — feat(database): derive credential read footprints from the SQL compiler
-  Files: internal/database/query.go,internal/database/server_credential_query.go tests/database/server_credential_query_test.go
-- `91032aa7` — 2026-12-02 17:20:34 +0330 — feat(database): add host-only credential transaction fencing
-  Files: internal/database/server_credential.go,internal/database/server_credential_fence.go tests/database/server_credential_fence_postgres_test.go,tests/database/server_credential_fence_test.go tests/database/server_credential_postgres_test.go
