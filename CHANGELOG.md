@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `ab2a64cd` — 2026-12-05 14:09:27 +0330 — fix(database): fence native observation leases and atomic handoff
+  Files: docs/database-redesign.md,internal/plugin/database_delivery_policy.go internal/plugin/database_observations.go,internal/plugin/database_watch.go internal/plugin/observation_handoff.go,internal/plugin/server_credential_policy_fence.go tests/plugin/database_watch_postgres_test.go
+- `91b24219` — 2026-12-05 10:38:18 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `5b0eec4a` — 2026-12-05 14:04:42 +0330 — fix(database): fence watch operations against durable policy revocation
   Files: docs/database-redesign.md,internal/plugin/database_watch.go internal/plugin/database_watch_storage.go,internal/plugin/server_credential_policy_fence.go tests/plugin/database_watch_postgres_test.go
 - `c8228d79` — 2026-12-05 10:29:53 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: internal/database/server_credential.go,internal/database/server_credential_fence.go internal/database/server_credential_scope.go,tests/database/server_credential_fence_postgres_test.go
 - `5bc31b80` — 2026-12-02 15:12:11 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
-- `2afce5d6` — 2026-12-02 18:38:45 +0330 — fix(database): enforce final projection limit across query paths
-  Files: internal/database/query.go,tests/database/query_projection_limit_test.go
-- `700f835b` — 2026-12-02 18:36:51 +0330 — fix(broker): release invocation token lock before external authorization
-  Files: internal/plugin/broker.go,tests/plugin/broker_lock_test.go
