@@ -47,7 +47,11 @@ func (r *Registry) BindRegistryStorage(storage RegistryStateStore) error {
 		return err
 	}
 	active := make(map[string]string)
-	for _, installation := range installations {
+	for key, installation := range installations {
+		if !isValidProjectID(installation.ProjectID) || installation.PluginID == "" || installation.Version == "" ||
+			key != installation.ProjectID+":"+installation.PluginID+"@"+installation.Version {
+			return ErrLifecycleStorage
+		}
 		if !installation.Promoted {
 			continue
 		}
@@ -60,20 +64,37 @@ func (r *Registry) BindRegistryStorage(storage RegistryStateStore) error {
 		}
 		active[key] = installation.Version
 	}
+	// Storage restoration is a setup boundary, not a live worker reload.
+	// An existing worker or pin may belong to a different installation
+	// snapshot; require the host to stop that work before rebinding.
+	if r.storage != nil {
+		r.workerMu.RLock()
+		busy := len(r.workers) != 0
+		r.workerMu.RUnlock()
+		if busy || len(r.pins) != 0 {
+			return ErrActiveWork
+		}
+	}
+	// The durable snapshot is authoritative. Overlaying it on old maps
+	// retains removed installations and readiness entries; a subsequent
+	// compare-and-swap could then republish them using the new baseline.
+	restoredInstallations := make(map[string]Installation, len(installations))
+	for key, installation := range installations {
+		if _, registered := r.registered[installation.PluginID+"@"+installation.Version]; registered {
+			restoredInstallations[key] = installation
+		}
+	}
+	restoredReadiness := make(map[string]bool, len(r.registered))
+	for key := range r.registered {
+		restoredReadiness[key] = readiness[key]
+	}
 	r.active = active
+	r.installations = restoredInstallations
+	r.readiness = restoredReadiness
 	r.storage = storage
 	r.storageSnapshot = snapshot
 	r.storageSnapshotExists = exists
-	for key, installation := range installations {
-		if _, registered := r.registered[installation.PluginID+"@"+installation.Version]; registered {
-			r.installations[key] = installation
-		}
-	}
-	for key, ready := range readiness {
-		if _, registered := r.registered[key]; registered {
-			r.readiness[key] = ready
-		}
-	}
+	r.lifecycleRevision++
 	return nil
 }
 
