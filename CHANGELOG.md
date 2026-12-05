@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `78f28e91` — 2026-12-05 13:24:05 +0330 — fix(runtime): restore authoritative lifecycle and validate stored project identity
+  Files: internal/plugin/lifecycle_failure_coverage_test.go,internal/plugin/registry_storage.go tests/plugin/lifecycle_persistence_test.go
+- `bafddcc1` — 2026-12-05 09:40:29 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `f94de59f` — 2026-12-05 13:10:05 +0330 — fix(database): enforce irreversible credential lifecycle transitions
   Files: docs/database-redesign.md,internal/database/provision.go internal/database/server_credential_transition.go,tests/database/server_credential_postgres_test.go
 - `079074a8` — 2026-12-05 09:19:44 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: internal/database/server_credential.go,tests/database/server_credential_postgres_test.go
 - `68066709` — 2026-12-02 17:08:35 +0330 — fix(database): reject unknown and case-aliased durable credential grant fields
   Files: internal/database/server_credential.go,tests/database/server_credential_postgres_test.go
-- `a6add093` — 2026-12-02 17:05:20 +0330 — test(database): verify durable credential corruption and storage privilege failures
-  Files: tests/database/server_credential_postgres_test.go
-- `83a51752` — 2026-12-02 17:04:08 +0330 — fix(database): fence server credential admission against cancellation
-  Files: internal/database/server_credential.go,tests/database/server_credential_admission_test.go
