@@ -211,6 +211,40 @@ class CLITest(unittest.TestCase):
                      contains="invalid credential scope", **env)
             self.assertFalse(output.exists())
 
+    def test_host_credential_execution_rejects_untrusted_inputs(self):
+        command = "database-credential-execute"
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "projects.sqlite"
+            with sqlite3.connect(path) as connection:
+                connection.execute("CREATE TABLE projects (id TEXT PRIMARY KEY, active INTEGER NOT NULL)")
+                connection.executemany("INSERT INTO projects VALUES (?, ?)", [("alpha", 1), ("disabled", 0)])
+            bearer = Path(directory) / "bearer"
+            bearer.write_text("a" * 32 + "." + "b" * 64 + "\n", encoding="utf-8")
+            bearer.chmod(0o600)
+            request = Path(directory) / "request.json"
+            request.write_text('{"table":"items","columns":["name"]}', encoding="utf-8")
+            env = dict(PROJECTS_FILE=str(path), BRAIN_DATABASE_HOST_COMMAND="1", BRAIN_DATABASE_DSN="")
+            self.cli(command, "alpha", "records.list", bearer, request, expected=1,
+                     contains="trusted host execution required", BRAIN_DATABASE_HOST_COMMAND="0")
+            self.cli(command, "alpha", "records.upsert", bearer, request, expected=1,
+                     contains="unsupported credential operation", **env)
+            bearer.chmod(0o644)
+            self.cli(command, "alpha", "records.list", bearer, request, expected=1,
+                     contains="private bearer file required", **env)
+            bearer.chmod(0o600)
+            link = Path(directory) / "linked-bearer"
+            link.symlink_to(bearer)
+            self.cli(command, "alpha", "records.list", link, request, expected=1,
+                     contains="private bearer file required", **env)
+            request.write_text('{"table":"items","project_id":"alpha"}', encoding="utf-8")
+            self.cli(command, "alpha", "records.list", bearer, request, expected=1,
+                     contains="invalid credential request identity", **env)
+            request.write_text('{"table":"items","columns":["name"]}', encoding="utf-8")
+            self.cli(command, "disabled", "records.list", bearer, request, expected=1,
+                     contains="active project required", **env)
+            self.cli(command, "alpha", "records.list", bearer, request, expected=1,
+                     contains="relational storage unavailable", **env)
+
     def test_database_migration_validates_before_connecting(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "projects.sqlite"
