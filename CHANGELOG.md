@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `ba67d6bf` — 2026-12-06 02:15:44 +0330 — test(database): use valid UUID for upsert fixture and drain full outbox batch in trigger test
+  Files: tests/database/durable_functions_workflows_postgres_test.go,tests/database/principal_pool_isolation_postgres_test.go
+- `0dcb91e7` — 2026-12-05 22:41:49 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `67bd6401` — 2026-12-06 02:11:34 +0330 — feat(functions): implement durable triggers, lease-bound async effects, workflows, and legacy migration
   Files: docs/database-redesign.md,internal/admin/function_migration.go internal/database/function_lease_commit.go,internal/database/function_triggers.go internal/database/outbox.go,internal/database/provision.go internal/database/scoped_capture.go,internal/database/transaction.go internal/database/workflows.go,internal/execution/host_call.go internal/plugin/function_triggers_dispatcher.go,internal/plugin/postgres_observation_dispatcher.go tests/database/durable_functions_workflows_postgres_test.go,tests/database/function_triggers_test.go tests/database/postgres_test.go,tests/database/principal_pool_isolation_postgres_test.go tests/plugin/database_published_function_postgres_test.go,tests/plugin/durable_functions_dispatcher_postgres_test.go
 - `580a064d` — 2026-12-05 22:31:49 +0000 — docs: update changelog [skip ci]
@@ -98,8 +102,4 @@ Automatically generated from commits on main.
 - `05a176ff` — 2026-12-05 16:42:13 +0330 — feat(database): execute trusted credentials under PostgreSQL policy authority
   Files: cmd/brain/database_credential_execute.go,docs/database-redesign.md internal/database/project_policy.go,internal/database/transaction.go internal/plugin/access_management.go,internal/plugin/project_policy_authorization.go internal/plugin/project_policy_migration.go,internal/plugin/relational_storage.go internal/plugin/server_credential_database.go,tests/cli/test_cli.py tests/plugin/database_postgres_credential_policy_test.go,tests/plugin/database_published_function_postgres_test.go
 - `1fb55217` — 2026-12-05 13:09:32 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `8ecbaa44` — 2026-12-05 16:33:25 +0330 — feat(database): seed scoped PostgreSQL policy from frozen legacy storage
-  Files: cmd/brain/database_migration.go,cmd/brain/database_policy_seed.go docs/database-redesign.md,internal/plugin/project_policy_migration.go tests/cli/test_cli.py,tests/plugin/database_policy_seed_postgres_test.go tests/plugin/database_published_function_postgres_test.go,todo.md
-- `33c39243` — 2026-12-05 12:59:36 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
