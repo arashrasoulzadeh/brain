@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `9801c6ab` — 2026-12-05 16:54:22 +0330 — Merge verified PostgreSQL policy revision audit
+  Files: 
+- `0b83a9ca` — 2026-12-05 13:20:14 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
+- `114ced1e` — 2026-12-05 16:49:52 +0330 — feat(database): audit policy revisions atomically and reject revision reuse
+  Files: cmd/brain/database_migration.go,cmd/brain/database_policy_audit.go docs/database-redesign.md,internal/database/project_policy_audit.go internal/database/provision.go,tests/cli/test_cli.py tests/database/project_policy_postgres_test.go
 - `05a176ff` — 2026-12-05 16:42:13 +0330 — feat(database): execute trusted credentials under PostgreSQL policy authority
   Files: cmd/brain/database_credential_execute.go,docs/database-redesign.md internal/database/project_policy.go,internal/database/transaction.go internal/plugin/access_management.go,internal/plugin/project_policy_authorization.go internal/plugin/project_policy_migration.go,internal/plugin/relational_storage.go internal/plugin/server_credential_database.go,tests/cli/test_cli.py tests/plugin/database_postgres_credential_policy_test.go,tests/plugin/database_published_function_postgres_test.go
 - `1fb55217` — 2026-12-05 13:09:32 +0000 — docs: update changelog [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `6582f18f` — 2026-12-03 14:08:04 +0330 — feat(database): fence compiled credential commands in one transaction
   Files: internal/database/server_credential.go,internal/database/server_credential_command.go internal/database/server_credential_fence.go,tests/database/server_credential_compiled_postgres_test.go tests/database/server_credential_fence_postgres_test.go
-- `e3e8c001` — 2026-12-03 10:21:07 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `a4c41695` — 2026-12-03 13:50:54 +0330 — feat(database): compile credential scopes from normalized record commands
-  Files: internal/database/command.go,internal/database/server_credential_command.go tests/database/server_credential_command_test.go
-- `8e74fdba` — 2026-12-02 21:59:40 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
