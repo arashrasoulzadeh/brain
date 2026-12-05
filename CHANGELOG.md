@@ -3,10 +3,16 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `2ac12da4` — 2026-12-05 20:20:27 +0330 — Merge verified PostgreSQL operator and public database routes
+  Files: 
+- `d3b086e5` — 2026-12-05 16:37:50 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `2a62035b` — 2026-12-05 20:07:15 +0330 — Merge verified PostgreSQL declared-model seed and migration fence
   Files: 
 - `80a638e0` — 2026-12-05 16:35:23 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
+- `c597c2e2` — 2026-12-05 19:59:19 +0330 — feat(database): fence native operator and public database routes with PostgreSQL policy
+  Files: docs/database-redesign.md,internal/plugin/project_policy_database.go internal/plugin/relational_storage.go,tests/plugin/database_policy_routes_postgres_test.go tests/plugin/database_published_function_postgres_test.go
 - `222b87c2` — 2026-12-05 19:56:36 +0330 — Merge verified PostgreSQL declared-model persistence
   Files: 
 - `406ee440` — 2026-12-05 19:55:06 +0330 — feat(database): import declared model snapshots with atomic seed markers
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `6a23396d` — 2026-12-05 12:48:30 +0330 — feat(cli): issue and rotate server credentials into private files
   Files: cmd/brain/database_credential_secret.go,cmd/brain/database_migration.go docs/database-redesign.md,tests/cli/test_cli.py
-- `fb9ef4f4` — 2026-12-05 09:04:03 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `fd353250` — 2026-12-05 12:33:47 +0330 — fix(database): fence receipt journal access by credential identity
-  Files: internal/database/journal.go,internal/database/server_credential_fence.go internal/database/transaction.go,tests/database/server_credential_batch_test.go tests/database/server_credential_cross_host_postgres_test.go
-- `b2fa5276` — 2026-12-05 08:20:55 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
