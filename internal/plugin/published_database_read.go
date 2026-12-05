@@ -58,32 +58,32 @@ func (r *Registry) authorizePublishedDatabaseLocked(request WorkerRequest, route
 		return ErrGrantDenied // A project-wide capability is insufficient.
 	}
 	if auth == "public" {
-		if request.accessPrincipal != "public" || request.userSessionDigest != "" {
+		if request.accessPrincipal != "public" || request.userSessionDigest != "" || request.nativeSession != nil {
 			return ErrActorDenied
 		}
 		return nil
 	}
 	prefix := "user:" + request.ProjectID + ":"
-	if !strings.HasPrefix(request.accessPrincipal, prefix) || len(request.userSessionDigest) != 64 {
+	if !strings.HasPrefix(request.accessPrincipal, prefix) || (request.nativeSession == nil && len(request.userSessionDigest) != 64) {
 		return ErrActorDenied
 	}
 	username := strings.TrimPrefix(request.accessPrincipal, prefix)
 	if !authUsername(username) {
 		return ErrActorDenied
 	}
-	// Recheck the existing auth installation and its host identity grant.
-	// Do not dispatch another worker or reacquire registry locks here.
-	version, err := r.sessionAuthVersionLocked(request.ProjectID)
-	if err != nil {
-		return ErrActorDenied
+	if err := r.authorizeSessionIdentityLocked(request.ProjectID); err != nil {
+		return err
 	}
-	authInstall := r.installations[request.ProjectID+":auth@"+version]
-	if authInstall.Draining {
-		return ErrActorDenied
-	}
-	authRequest := WorkerRequest{Protocol: r.HostAPI, ProjectID: request.ProjectID, PluginID: "auth", Version: version, Operation: "auth.identity", Payload: []byte("{}"), accessPrincipal: "host", requireAccessPolicy: true}
-	if err := r.authorizeInvocationLocked(authRequest, false); err != nil {
-		return ErrActorDenied
+	if request.nativeSession != nil {
+		// Native authority is only accepted by the immutable PostgreSQL
+		// policy view. The storage planner pins the binding through SQL
+		// commit; this branch never reads or trusts a legacy session.
+		if _, ok := r.storage.(*projectPolicyAccessStore); !ok || watch ||
+			request.userSessionDigest != "" || request.nativeSession.ProjectID != request.ProjectID ||
+			request.nativeSession.ActorID() != request.accessPrincipal {
+			return ErrActorDenied
+		}
+		return nil
 	}
 	storage, ok := r.storage.(*SQLiteStorage)
 	if !ok || storage == nil {
@@ -101,6 +101,24 @@ func (r *Registry) authorizePublishedDatabaseLocked(request WorkerRequest, route
 	}
 	if watch {
 		return r.authorizeDatabaseWatchReadLocked(request, resource)
+	}
+	return nil
+}
+
+func (r *Registry) authorizeSessionIdentityLocked(projectID string) error {
+	// Recheck the existing auth installation and its host identity grant.
+	// Do not dispatch another worker or reacquire registry locks here.
+	version, err := r.sessionAuthVersionLocked(projectID)
+	if err != nil {
+		return ErrActorDenied
+	}
+	authInstall := r.installations[projectID+":auth@"+version]
+	if authInstall.Draining {
+		return ErrActorDenied
+	}
+	authRequest := WorkerRequest{Protocol: r.HostAPI, ProjectID: projectID, PluginID: "auth", Version: version, Operation: "auth.identity", Payload: []byte("{}"), accessPrincipal: "host", requireAccessPolicy: true}
+	if err := r.authorizeInvocationLocked(authRequest, false); err != nil {
+		return ErrActorDenied
 	}
 	return nil
 }
