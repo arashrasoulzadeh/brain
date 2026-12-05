@@ -174,6 +174,9 @@ func ApplyMigration(ctx context.Context, pool *sql.DB, projectID string, definit
 	if err := validateForeignKeyMigration(ctx, tx, ns, table, policy, before, definition, false); err != nil {
 		return MigrationResult{}, err
 	}
+	if err := verifyForeignKeyRows(ctx, tx, ns, definition); err != nil {
+		return MigrationResult{}, err
+	}
 	for _, statement := range plan {
 		if _, err := tx.ExecContext(ctx, statement); err != nil {
 			return MigrationResult{}, err
