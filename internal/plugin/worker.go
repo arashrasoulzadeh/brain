@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"time"
+
+	"brain/internal/database"
 )
 
 var ErrInvalidWorkerRequest = errors.New("invalid worker request")
@@ -36,6 +38,7 @@ type WorkerRequest struct {
 	durableHostSource       *WorkerRequest
 	workerObservationSource *WorkerRequest
 	userSessionDigest       string
+	nativeSession           *database.ProjectSessionBinding
 	callContext             context.Context
 }
 

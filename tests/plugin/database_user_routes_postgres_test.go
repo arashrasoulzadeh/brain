@@ -1,0 +1,164 @@
+package plugin_test
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"testing"
+	"time"
+
+	"brain/internal/database"
+	"brain/internal/plugin"
+	"brain/internal/project"
+)
+
+func verifyPostgresUserDatabaseRoutes(t *testing.T, ctx context.Context, store *database.Store, projectID string, manifest, auth plugin.Manifest) {
+	t.Helper()
+	t.Run("postgres_policy_user_routes", func(t *testing.T) {
+		allow := func() error { return nil }
+		policy := project.WithCaller(ctx, projectID, database.ProjectPolicyPrincipal)
+		operator := project.WithCaller(ctx, projectID, "operator:root")
+		original, err := store.LoadProjectPolicy(policy, allow)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var document map[string]any
+		if err := json.Unmarshal(original.Document, &document); err != nil {
+			t.Fatal(err)
+		}
+		document["active"] = true
+		installations := document["installations"].(map[string]any)
+		readiness := document["readiness"].(map[string]any)
+		identity, _ := auth.Route("auth.identity")
+		authGrants := make(map[string]bool, len(auth.Capabilities))
+		for _, capability := range auth.Capabilities {
+			authGrants[capability] = true
+		}
+		installations[projectID+":"+auth.ID+"@"+auth.Version] = plugin.Installation{
+			ProjectID: projectID, PluginID: auth.ID, Version: auth.Version, Enabled: true, Grants: authGrants,
+		}
+		readiness[auth.ID+"@"+auth.Version] = true
+		installation := installations[projectID+":"+manifest.ID+"@"+manifest.Version].(map[string]any)
+		installation["Config"] = map[string]any{"publishedReads": true, "publishedWrites": true}
+		resources := map[string]any{}
+		rules := document["access_rules"].([]any)
+		addRule := func(id, principal string, m plugin.Manifest, route plugin.Route, resource string) {
+			rules = append(rules, map[string]any{"id": id, "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "state": "active", "fields": map[string]any{
+				"principal": principal, "plugin": m.ID, "version": m.Version, "operation": route.Operation, "capability": route.Capability, "resource": resource, "allowed": true,
+			}})
+		}
+		addRule("native-auth-identity", "host", auth, identity, "")
+		for _, action := range []string{"list", "insert"} {
+			route, exists := manifest.Route("database.published.user." + action)
+			if !exists {
+				t.Fatal("missing user route")
+			}
+			resources[route.Capability] = map[string]bool{"items": true}
+			addRule("native-user-"+action, "user:"+projectID+":alice", manifest, route, "items")
+		}
+		installation["Resources"], document["access_rules"] = resources, rules
+		encoded, err := json.Marshal(document)
+		if err != nil {
+			t.Fatal(err)
+		}
+		snapshot, err := store.ReplaceProjectPolicy(policy, original.Revision, encoded, allow)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() {
+			if _, err := store.ReplaceProjectPolicy(policy, snapshot.Revision, original.Document, allow); err != nil {
+				t.Errorf("restore policy fixture: %v", err)
+			}
+		}()
+		const token = "native-fixture-session-token"
+		digest := sha256.Sum256([]byte(token))
+		digestText := hex.EncodeToString(digest[:])
+		seed := database.ProjectSessionSeed{
+			Accounts: []database.ProjectSessionAccount{{Username: "alice"}},
+			Sessions: []database.ProjectAccessSession{{Digest: digestText, Username: "alice", ExpiresAtMS: time.Now().Add(time.Hour).UnixMilli()}},
+		}
+		policyAllow := func(database.ProjectPolicySnapshot) error { return nil }
+		if _, err := store.SeedProjectSessionAuthority(operator, snapshot, seed, policyAllow); err != nil {
+			t.Fatal(err)
+		}
+		revokeDuringWorker := false
+		workerCalls := 0
+		catalog := func() *plugin.Registry {
+			r := plugin.NewRegistry(1)
+			for _, m := range []plugin.Manifest{accessManifest(t), manifest, auth} {
+				if err := r.Register(m); err != nil {
+					t.Fatal(err)
+				}
+			}
+			installAccessTestPlugin(t, r, projectID, manifest, &storageCommitWorker{handle: func(req plugin.WorkerRequest) plugin.WorkerResponse {
+				workerCalls++
+				var input struct{ Table string }
+				if json.Unmarshal(req.Payload, &input) != nil || req.HostContext == nil || !req.HostContext.ProjectVerified {
+					t.Fatal("user worker approval lost verified context")
+				}
+				wire, _ := json.Marshal(req)
+				host, _ := json.Marshal(req.HostContext)
+				if bytes.Contains(wire, []byte(token)) || bytes.Contains(wire, []byte(digestText)) ||
+					bytes.Contains(host, []byte(token)) || bytes.Contains(host, []byte(digestText)) {
+					t.Fatal("session credential leaked to worker")
+				}
+				if revokeDuringWorker {
+					if _, err := store.RevokeProjectUserSessions(operator, snapshot, "alice", false, policyAllow); err != nil {
+						t.Fatal(err)
+					}
+				}
+				body, _ := json.Marshal(map[string]any{"approved": true, "operation": req.Operation, "table": input.Table})
+				return plugin.WorkerResponse{Protocol: req.Protocol, Success: true, Payload: body}
+			}})
+			return r
+		}
+		first, second := catalog(), catalog()
+		const listPath = "/database/published/user/list"
+		const insertPath = "/database/published/user/insert"
+		list := json.RawMessage(`{"table":"items"}`)
+		insert := json.RawMessage(`{"table":"items","fields":{"name":"native-user"},"idempotency_key":"native-user-insert"}`)
+		if _, err := first.InvokePostgresDatabaseRouteWithSession(ctx, store, projectID, "bad-token", listPath, list); !errors.Is(err, plugin.ErrActorDenied) {
+			t.Fatalf("unknown token admitted: %v", err)
+		}
+		if _, err := first.InvokePostgresDatabaseRoute(project.WithCaller(ctx, projectID, "user:"+projectID+":alice"), store, listPath, list, allow); !errors.Is(err, plugin.ErrActorDenied) {
+			t.Fatalf("unbound user principal admitted: %v", err)
+		}
+		if workerCalls != 0 {
+			t.Fatal("unauthenticated request reached worker")
+		}
+		result, err := first.InvokePostgresDatabaseRouteWithSession(ctx, store, projectID, token, listPath, list)
+		var page struct{ Rows []json.RawMessage }
+		if err != nil || json.Unmarshal(result.Payload, &page) != nil || len(page.Rows) != 0 {
+			t.Fatalf("owner isolation failed: %v", err)
+		}
+		created, err := first.InvokePostgresDatabaseRouteWithSession(ctx, store, projectID, token, insertPath, insert)
+		var record struct{ Record map[string]any }
+		if err != nil || json.Unmarshal(created.Payload, &record) != nil || record.Record["id"] == nil {
+			t.Fatalf("native owner insert: %v", err)
+		}
+		replay, err := second.InvokePostgresDatabaseRouteWithSession(ctx, store, projectID, token, insertPath, insert)
+		var repeated struct{ Record map[string]any }
+		if err != nil || json.Unmarshal(replay.Payload, &repeated) != nil || repeated.Record["id"] != record.Record["id"] {
+			t.Fatalf("native owner replay: %v", err)
+		}
+		revokeDuringWorker = true
+		if response, err := second.InvokePostgresDatabaseRouteWithSession(ctx, store, projectID, token, listPath, list); !errors.Is(err, plugin.ErrActorDenied) || response.Payload != nil {
+			t.Fatalf("revoked session released rows: %v", err)
+		}
+		revokeDuringWorker = false
+		if response, err := first.InvokePostgresDatabaseRouteWithSession(ctx, store, projectID, token, insertPath, insert); !errors.Is(err, plugin.ErrActorDenied) || response.Payload != nil {
+			t.Fatalf("revoked session replay admitted: %v", err)
+		}
+		if err := store.WithinProject(operator, false, func(ctx context.Context, tx *sql.Tx, ns database.Namespace) error {
+			schema, _ := database.QuoteIdentifier(ns.Schema)
+			_, err := tx.ExecContext(ctx, "DELETE FROM "+schema+`."items" WHERE id=$1::uuid`, record.Record["id"])
+			return err
+		}, allow); err != nil {
+			t.Fatal(err)
+		}
+	})
+}

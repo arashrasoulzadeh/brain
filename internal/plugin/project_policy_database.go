@@ -15,13 +15,28 @@ import (
 // actor and project independently of input, resolves the exact current
 // manifest route, and runs its existing TypeScript approval through the
 // installation's bound worker. The native SQL effect uses the same durable
-// policy revision. User and watch routes remain closed until their session
-// and delivery authority are migrated. There is no legacy fallback.
+// policy revision. Authenticated users use the separate session entry point.
+// Watch routes remain closed until their delivery authority is migrated.
 func (r *Registry) InvokePostgresDatabaseRoute(ctx context.Context, store *database.Store, relativePath string, payload json.RawMessage, authorize func() error) (WorkerResponse, error) {
+	return r.invokePostgresDatabaseRoute(ctx, store, relativePath, payload, "", authorize)
+}
+
+// InvokePostgresDatabaseRouteWithSession derives the user exclusively from
+// the seeded PostgreSQL session authority. The raw token never reaches the
+// database worker, request payload, receipts or application SQL.
+func (r *Registry) InvokePostgresDatabaseRouteWithSession(ctx context.Context, store *database.Store, projectID, token, relativePath string, payload json.RawMessage) (WorkerResponse, error) {
+	if token == "" || len(token) > 1024 || !isValidProjectID(projectID) {
+		return WorkerResponse{}, ErrActorDenied
+	}
+	return r.invokePostgresDatabaseRoute(project.WithCaller(ctx, projectID, database.ProjectSessionPrincipal), store, relativePath, payload, authTokenDigest(token), ctx.Err)
+}
+
+func (r *Registry) invokePostgresDatabaseRoute(ctx context.Context, store *database.Store, relativePath string, payload json.RawMessage, digest string, authorize func() error) (WorkerResponse, error) {
 	caller, ok := project.CallerFromContext(ctx)
 	if r == nil || store == nil || authorize == nil || !ok || !isValidProjectID(caller.ProjectID) ||
-		!validAccessPrincipal(caller.ActorID) || (caller.ActorID != "public" && !strings.HasPrefix(caller.ActorID, "operator:")) ||
-		caller.ActorID == database.LegacyImportPrincipal {
+		(digest == "" && (!validAccessPrincipal(caller.ActorID) || (caller.ActorID != "public" && !strings.HasPrefix(caller.ActorID, "operator:")) ||
+			caller.ActorID == database.LegacyImportPrincipal)) ||
+		(digest != "" && caller.ActorID != database.ProjectSessionPrincipal) {
 		return WorkerResponse{}, ErrActorDenied
 	}
 	if len(payload) > 256*1024 || len(relativePath) > 1024 {
@@ -55,7 +70,31 @@ func (r *Registry) InvokePostgresDatabaseRoute(ctx context.Context, store *datab
 	if !exists || route.Helper != "sdk.context" || route.Model != nil || route.Call != nil || route.WebSocketAdmission != "" {
 		return WorkerResponse{}, ErrGrantDenied
 	}
-	if caller.ActorID == "public" {
+	var session *database.ProjectSessionBinding
+	if digest != "" {
+		kind, auth, published := publishedDatabaseKind(match.Operation)
+		if !published || auth != "user" || match.Auth != "user" || databaseWatchOperation(match.Operation) {
+			return WorkerResponse{}, ErrActorDenied
+		}
+		if _, err := database.DecodeCommand(kind, payload); err != nil {
+			return WorkerResponse{}, relationalError(err)
+		}
+		binding, err := store.AuthenticateProjectSession(ctx, snapshot, digest, func(current database.ProjectPolicySnapshot) error {
+			if current.Revision != snapshot.Revision || !bytes.Equal(current.Document, snapshot.Document) {
+				return ErrActorDenied
+			}
+			if err := guard(); err != nil {
+				return err
+			}
+			return view.authorizeSessionIdentityLocked(caller.ProjectID)
+		})
+		if err != nil {
+			return WorkerResponse{}, relationalError(err)
+		}
+		session = &binding
+		ctx = project.WithCaller(ctx, caller.ProjectID, binding.ActorID())
+		caller, _ = project.CallerFromContext(ctx)
+	} else if caller.ActorID == "public" {
 		kind, auth, published := publishedDatabaseKind(match.Operation)
 		if !published || auth != "public" || match.Auth != "public" || (kind != "records.get" && kind != "records.list") || route.Function != "preparePublishedRead" {
 			return WorkerResponse{}, ErrActorDenied
@@ -70,7 +109,7 @@ func (r *Registry) InvokePostgresDatabaseRoute(ctx context.Context, store *datab
 		}
 	}
 	request := WorkerRequest{Protocol: view.HostAPI, ProjectID: caller.ProjectID, PluginID: match.PluginID, Version: match.Version,
-		Operation: match.Operation, Payload: payload, accessPrincipal: caller.ActorID, requireAccessPolicy: true, httpRoute: &match, callContext: ctx}
+		Operation: match.Operation, Payload: payload, accessPrincipal: caller.ActorID, requireAccessPolicy: true, httpRoute: &match, nativeSession: session, callContext: ctx}
 	if err := guard(); err != nil {
 		return WorkerResponse{}, err
 	}

@@ -111,6 +111,15 @@ func (p relationalStoragePlanner) prepareResponseWithObservations(request Worker
 		}
 		ctx := project.WithCaller(request.executionContext(), request.ProjectID, actor)
 		var err error
+		if request.nativeSession != nil {
+			if p.policy == nil {
+				return ErrActorDenied
+			}
+			ctx, err = database.WithPinnedProjectSession(ctx, *request.nativeSession)
+			if err != nil {
+				return relationalError(err)
+			}
+		}
 		if p.policy == nil {
 			// Legacy compatibility keeps its shared SQLite reservation.
 			release, err := p.registry.fenceRelationalPolicyLocked(request.executionContext(), request.ProjectID, false)
@@ -232,7 +241,7 @@ func relationalError(err error) error {
 		return ErrModelConflict
 	case errors.Is(err, database.ErrSchemaDrift), errors.Is(err, database.ErrUnavailable):
 		return ErrStoredResourceMissing
-	case errors.Is(err, database.ErrScopeRequired), errors.Is(err, database.ErrUnsafeRole), errors.Is(err, database.ErrServerCredential), errors.Is(err, database.ErrProjectPolicy):
+	case errors.Is(err, database.ErrScopeRequired), errors.Is(err, database.ErrUnsafeRole), errors.Is(err, database.ErrServerCredential), errors.Is(err, database.ErrProjectPolicy), errors.Is(err, database.ErrProjectSession):
 		return ErrActorDenied
 	case errors.Is(err, ErrObservationCapacity), errors.Is(err, ErrGrantDenied), errors.Is(err, ErrActorDenied), errors.Is(err, ErrProjectInvalid), errors.Is(err, ErrDisabled), errors.Is(err, ErrNotReady), errors.Is(err, ErrLifecycleStorage):
 		return err

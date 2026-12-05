@@ -228,6 +228,7 @@ func testDatabasePublishedFunction(t *testing.T, native bool) {
 	if !native {
 		verifyLegacyProjectPolicySeed(t, ctx, store, projectID, m)
 		verifyPostgresDatabaseRoutes(t, ctx, store, projectID, m)
+		verifyPostgresUserDatabaseRoutes(t, ctx, store, projectID, m, auth)
 		verifyPostgresDeclaredModels(t, ctx, admin, store, projectID, m)
 		verifyPostgresCredentialPolicy(t, ctx, admin, store, projectID, m)
 		verifyServerCredentialBrokerPostgres(t, ctx, r, store, projectID, m)
