@@ -145,11 +145,12 @@ func verifyPrincipalMatrixAndPoolIsolation(t *testing.T, ctx context.Context, ad
 		}
 
 		// 2b. upsert (create version 0, then update version 1) under server credential
-		upsertCreate := []byte(`{"table":"sc_batch_items","id":"sc-upsert-id","version":"0","fields":{"label":"created","rank":5},"idempotency_key":"sc-upsert-1"}`)
+		const upsertID = "11111111-1111-4111-8111-111111111111"
+		upsertCreate := []byte(`{"table":"sc_batch_items","id":"` + upsertID + `","version":"0","fields":{"label":"created","rank":5},"idempotency_key":"sc-upsert-1"}`)
 		if _, err := singleStore.WriteCompiledServerCredentialBatchCommand(credCtx, binding, "records.upsert", upsertCreate, allow); err != nil {
 			t.Fatalf("server credential upsert create failed: %v", err)
 		}
-		upsertUpdate := []byte(`{"table":"sc_batch_items","id":"sc-upsert-id","version":"1","fields":{"label":"updated","rank":6},"idempotency_key":"sc-upsert-2"}`)
+		upsertUpdate := []byte(`{"table":"sc_batch_items","id":"` + upsertID + `","version":"1","fields":{"label":"updated","rank":6},"idempotency_key":"sc-upsert-2"}`)
 		if _, err := singleStore.WriteCompiledServerCredentialBatchCommand(credCtx, binding, "records.upsert", upsertUpdate, allow); err != nil {
 			t.Fatalf("server credential upsert update failed: %v", err)
 		}

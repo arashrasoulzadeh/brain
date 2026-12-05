@@ -57,6 +57,11 @@ func verifyDurableFunctionsAndWorkflows(t *testing.T, ctx context.Context, admin
 	if err != nil {
 		t.Fatal(err)
 	}
+	alphaNS, _ := database.Names(alpha)
+	alphaSchema, _ := database.QuoteIdentifier(alphaNS.Schema)
+	if _, err := admin.ExecContext(ctx, "UPDATE "+alphaSchema+`."_brain_outbox_budget" SET enabled=true WHERE singleton`); err != nil {
+		t.Fatal(err)
+	}
 
 	srcSum := sha256.Sum256([]byte("export function POST() { return { ok: true }; }"))
 	srcDigest := hex.EncodeToString(srcSum[:])
@@ -125,27 +130,34 @@ func verifyDurableFunctionsAndWorkflows(t *testing.T, ctx context.Context, admin
 		insertOrder("trg-basic-1", "basic", "new")
 		insertOrder("trg-vip-1", "vip", "new")
 
-		events, err := store.ClaimChanges(delivCtx, 50, time.Minute, allow)
-		if err != nil {
-			t.Fatalf("claim outbox changes: %v", err)
-		}
 		matchedTotal := 0
-		for _, ev := range events {
-			if ev.Table == tbl.Name {
-				var matched int
-				if err := store.WithinProject(delivCtx, false, func(ctx context.Context, tx *sql.Tx, ns database.Namespace) error {
-					var err error
-					matched, err = database.MatchAndEnqueueRecordTriggers(ctx, tx, ns, ev)
-					return err
-				}, allow); err != nil {
-					t.Fatalf("match triggers: %v", err)
-				}
-				matchedTotal += matched
+		sawOrderEvents := 0
+		for {
+			events, err := store.ClaimChanges(delivCtx, 50, time.Minute, allow)
+			if err != nil {
+				t.Fatalf("claim outbox changes: %v", err)
 			}
-			_ = store.FinishChange(delivCtx, ev.Sequence, ev.Token, database.DeliveryOutcome{Status: "delivered"}, allow)
+			if len(events) == 0 {
+				break
+			}
+			for _, ev := range events {
+				if ev.Table == tbl.Name {
+					sawOrderEvents++
+					var matched int
+					if err := store.WithinProject(delivCtx, false, func(ctx context.Context, tx *sql.Tx, ns database.Namespace) error {
+						var err error
+						matched, err = database.MatchAndEnqueueRecordTriggers(ctx, tx, ns, ev)
+						return err
+					}, allow); err != nil {
+						t.Fatalf("match triggers: %v", err)
+					}
+					matchedTotal += matched
+				}
+				_ = store.FinishChange(delivCtx, ev.Sequence, ev.Token, database.DeliveryOutcome{Status: "delivered"}, allow)
+			}
 		}
 		if matchedTotal != 1 {
-			t.Fatalf("expected exactly 1 filtered VIP trigger match, got %d", matchedTotal)
+			t.Fatalf("expected exactly 1 filtered VIP trigger match (sawOrderEvents=%d), got %d", sawOrderEvents, matchedTotal)
 		}
 	})
 
@@ -208,34 +220,39 @@ func verifyDurableFunctionsAndWorkflows(t *testing.T, ctx context.Context, admin
 		//    - AsyncSource MUST be true
 		//    - Watch rotation MUST succeed (scoped realtime watch delivery works!)
 		//    - Record trigger fanout MUST be suppressed (0 recursive jobs!)
-		events, err := store.ClaimChanges(delivCtx, 20, time.Minute, allow)
-		if err != nil {
-			t.Fatalf("claim async outbox: %v", err)
-		}
 		sawAsync := false
-		for _, ev := range events {
-			if ev.Table == tbl.Name {
-				if !ev.AsyncSource {
-					t.Fatalf("expected AsyncSource=true for lease-bound async write, got false (seq=%d)", ev.Sequence)
-				}
-				sawAsync = true
-				rotated, err := store.RotateDatabaseWatchesForChange(delivCtx, "1.0.0", ev, func(principal, sessionDigest string) error { return nil }, allow)
-				if err != nil || rotated < 1 {
-					t.Fatalf("expected watch rotation for async write, got rotated=%d err=%v", rotated, err)
-				}
-				var matched int
-				if err := store.WithinProject(delivCtx, false, func(ctx context.Context, tx *sql.Tx, ns database.Namespace) error {
-					var err error
-					matched, err = database.MatchAndEnqueueRecordTriggers(ctx, tx, ns, ev)
-					return err
-				}, allow); err != nil {
-					t.Fatal(err)
-				}
-				if matched != 0 {
-					t.Fatalf("expected recursive record trigger suppression (0 matches), got %d", matched)
-				}
+		for {
+			events, err := store.ClaimChanges(delivCtx, 50, time.Minute, allow)
+			if err != nil {
+				t.Fatalf("claim async outbox: %v", err)
 			}
-			_ = store.FinishChange(delivCtx, ev.Sequence, ev.Token, database.DeliveryOutcome{Status: "delivered"}, allow)
+			if len(events) == 0 {
+				break
+			}
+			for _, ev := range events {
+				if ev.Table == tbl.Name {
+					if !ev.AsyncSource {
+						t.Fatalf("expected AsyncSource=true for lease-bound async write, got false (seq=%d)", ev.Sequence)
+					}
+					sawAsync = true
+					rotated, err := store.RotateDatabaseWatchesForChange(delivCtx, "1.0.0", ev, func(principal, sessionDigest string) error { return nil }, allow)
+					if err != nil || rotated < 1 {
+						t.Fatalf("expected watch rotation for async write, got rotated=%d err=%v", rotated, err)
+					}
+					var matched int
+					if err := store.WithinProject(delivCtx, false, func(ctx context.Context, tx *sql.Tx, ns database.Namespace) error {
+						var err error
+						matched, err = database.MatchAndEnqueueRecordTriggers(ctx, tx, ns, ev)
+						return err
+					}, allow); err != nil {
+						t.Fatal(err)
+					}
+					if matched != 0 {
+						t.Fatalf("expected recursive record trigger suppression (0 matches), got %d", matched)
+					}
+				}
+				_ = store.FinishChange(delivCtx, ev.Sequence, ev.Token, database.DeliveryOutcome{Status: "delivered"}, allow)
+			}
 		}
 		if !sawAsync {
 			t.Fatal("did not observe async outbox event from lease-bound write")
