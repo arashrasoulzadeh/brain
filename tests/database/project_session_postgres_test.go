@@ -12,7 +12,7 @@ import (
 	"brain/internal/project"
 )
 
-func verifyProjectSessions(t *testing.T, ctx context.Context, first, second *database.Store, snapshot database.ProjectPolicySnapshot) {
+func verifyProjectSessions(t *testing.T, ctx context.Context, admin *sql.DB, first, second *database.Store, snapshot database.ProjectPolicySnapshot) {
 	t.Helper()
 	t.Run("access_session_authority", func(t *testing.T) {
 		allow := func(database.ProjectPolicySnapshot) error { return nil }
@@ -57,6 +57,20 @@ func verifyProjectSessions(t *testing.T, ctx context.Context, first, second *dat
 		binding, err := second.AuthenticateProjectSession(auth, snapshot, digest, allow)
 		if err != nil || binding.Username != "alice" || binding.ProjectID != snapshot.ProjectID {
 			t.Fatalf("cross-host session authentication: %v", err)
+		}
+		checks = 0
+		if _, err := first.RevokeProjectUserSessions(operator, snapshot, "alice", true, func(database.ProjectPolicySnapshot) error {
+			checks++
+			if checks == 2 {
+				return denied
+			}
+			return nil
+		}); !errors.Is(err, denied) {
+			t.Fatalf("denied revocation committed: %v", err)
+		}
+		page, err := database.ReviewProjectSessionAudit(ctx, admin, snapshot.ProjectID, 0, 10)
+		if err != nil || len(page.Events) != 0 {
+			t.Fatalf("denied revocation left audit: %+v %v", page, err)
 		}
 		user := project.WithCaller(ctx, snapshot.ProjectID, binding.ActorID())
 		pinned, err := database.WithPinnedProjectSession(user, binding)
@@ -131,6 +145,29 @@ func verifyProjectSessions(t *testing.T, ctx context.Context, first, second *dat
 		}
 		if _, err := first.SeedProjectSessionAuthority(operator, snapshot, seed, allow); !errors.Is(err, database.ErrSnapshotConflict) {
 			t.Fatalf("seed restored revoked session: %v", err)
+		}
+		page, err = database.ReviewProjectSessionAudit(ctx, admin, snapshot.ProjectID, 0, 10)
+		if err != nil || len(page.Events) != 1 || page.More {
+			t.Fatalf("missing committed session audit: %+v %v", page, err)
+		}
+		event := page.Events[0]
+		if event.PolicyRevision != snapshot.Revision || event.OperatorID != "operator:integration" ||
+			event.Username != "alice" || event.Action != "suspend" || event.Revoked != "2" {
+			t.Fatalf("incorrect session audit: %+v", event)
+		}
+		for _, statement := range []string{"SELECT count(*) FROM ", "DELETE FROM ", "UPDATE "} {
+			err := first.WithinProject(auth, false, func(ctx context.Context, tx *sql.Tx, ns database.Namespace) error {
+				schema, _ := database.QuoteIdentifier(ns.Schema)
+				query := statement + schema + `."_brain_session_audit"`
+				if statement == "UPDATE " {
+					query += " SET revoked=0"
+				}
+				_, err := tx.ExecContext(ctx, query)
+				return err
+			}, func() error { return nil })
+			if err == nil {
+				t.Fatal("runtime audit read or mutation admitted")
+			}
 		}
 	})
 }

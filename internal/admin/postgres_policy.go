@@ -56,3 +56,22 @@ func (s *LifecycleService) ExecutePostgresAccessRuleCommand(ctx context.Context,
 	})
 	return result, err
 }
+
+// RestrictPostgresAccessSessions uses the authenticated operator service.
+// It rechecks the operator at the native transaction boundary and returns
+// only the username and affected-session count, never credential material.
+func (s *LifecycleService) RestrictPostgresAccessSessions(ctx context.Context, actor operator.Actor, store *database.Store, projectID, expected, operation, username string) (plugin.PostgresSessionRestrictionResult, error) {
+	if s == nil || s.operators == nil || s.registry == nil || store == nil ||
+		(operation != "auth.admin.sessions.revoke" && operation != "auth.admin.accounts.suspend") {
+		return plugin.PostgresSessionRestrictionResult{}, operator.ErrInvalidOperatorAction
+	}
+	var result plugin.PostgresSessionRestrictionResult
+	err := s.execute(actor, operation, func() error {
+		var err error
+		result, err = s.registry.RestrictPostgresAccessSessions(project.WithCaller(ctx, projectID, "operator:"+actor.ID), store, expected, operation, username, func() error {
+			return s.operators.AuthorizeAction(actor, operation)
+		})
+		return err
+	})
+	return result, err
+}
