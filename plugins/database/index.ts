@@ -64,6 +64,9 @@ function prepareIntent(context: PluginContext, input: unknown, mode: "operator" 
       payload.columns.some(column => typeof column !== "string" || column.length > 63 || !validateIdentifier(column)))) {
     throw new Error("invalid projection");
   }
+  if (payload.include !== undefined) {
+    validateIncludeList(payload.include);
+  }
   if (payload.order_by !== undefined &&
       (!Array.isArray(payload.order_by) || payload.order_by.length < 1 ||
        payload.order_by.length > 4 || payload.descending === true)) {
@@ -91,4 +94,26 @@ function prepareIntent(context: PluginContext, input: unknown, mode: "operator" 
     throw new Error("invalid database transaction size");
   }
   return { approved: true, operation: permission.operation, table };
+}
+
+function validateIncludeList(value: unknown): void {
+  if (!Array.isArray(value) || value.length < 1 || value.length > 4) {
+    throw new Error("invalid relationship include");
+  }
+  for (const item of value) {
+    if (!item || typeof item !== "object" || Array.isArray(item)) {
+      throw new Error("invalid relationship include");
+    }
+    const entry = item as Record<string, unknown>;
+    if (typeof entry.name !== "string" || entry.name.length > 63 || entry.name.startsWith("_brain_") || !validateIdentifier(entry.name)) {
+      throw new Error("invalid relationship include");
+    }
+    if (entry.limit !== undefined && (typeof entry.limit !== "number" || !Number.isSafeInteger(entry.limit) || entry.limit < 1 || entry.limit > 25)) {
+      throw new Error("invalid relationship include");
+    }
+    if (entry.columns !== undefined && (!Array.isArray(entry.columns) || entry.columns.length > 64 ||
+        entry.columns.some(column => typeof column !== "string" || column.length > 63 || !validateIdentifier(column)))) {
+      throw new Error("invalid relationship include");
+    }
+  }
 }

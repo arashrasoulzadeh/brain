@@ -235,6 +235,7 @@ func testDatabasePublishedFunction(t *testing.T, native bool) {
 		verifyReviewedServerRead(t, ctx, admin, r, store, projectID, m)
 		verifyReviewedServerWrites(t, ctx, admin, r, store, projectID, m)
 		verifyDatabaseCascadeAuthorization(t, ctx, admin, store, projectID, m)
+		verifyDatabaseRelationshipsBroker(t, ctx, admin, store, projectID, m)
 	}
 	if native {
 		testPublishedDatabaseRuntime(t, ctx, r, storage, projectID, m, ownerReadRevision)

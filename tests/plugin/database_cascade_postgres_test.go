@@ -107,6 +107,13 @@ func verifyDatabaseCascadeAuthorization(t *testing.T, ctx context.Context, admin
 			if grantChildDelete {
 				delTables[child.Name] = true
 			}
+			grants, _ := inst["Grants"].(map[string]any)
+			if grants == nil {
+				grants = map[string]any{}
+			}
+			grants[delRoute.Capability] = true
+			grants[getRoute.Capability] = true
+			inst["Grants"] = grants
 			inst["Resources"] = map[string]any{
 				delRoute.Capability: delTables,
 				getRoute.Capability: map[string]bool{parent.Name: true, child.Name: true},
@@ -153,7 +160,7 @@ func verifyDatabaseCascadeAuthorization(t *testing.T, ctx context.Context, admin
 				var in struct{ Table string }
 				_ = json.Unmarshal(req.Payload, &in)
 				p, _ := json.Marshal(map[string]any{"approved": true, "operation": req.Operation, "table": in.Table})
-				return plugin.WorkerResponse{Success: true, Payload: p}
+				return plugin.WorkerResponse{Protocol: req.Protocol, Success: true, Payload: p}
 			}})
 			return r
 		}

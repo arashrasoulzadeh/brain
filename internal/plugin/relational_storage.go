@@ -121,6 +121,36 @@ func (p relationalStoragePlanner) prepareResponseWithObservations(request Worker
 			}
 		}
 		var cascades []database.Authorization
+		var relatedAuths []database.Authorization
+		authorizeRelated := func(table, kind string) error {
+			entry := database.Authorization{Kind: kind, Table: table}
+			if published {
+				if err := p.authorizePublishedRelatedLocked(request, entry); err != nil {
+					return err
+				}
+			} else {
+				if err := p.authorizeAdditionalLocked(request, []database.Authorization{entry}); err != nil {
+					return err
+				}
+			}
+			relatedAuths = append(relatedAuths, entry)
+			return nil
+		}
+		recheckRelated := func() error {
+			if len(relatedAuths) == 0 {
+				return nil
+			}
+			if published {
+				for _, entry := range relatedAuths {
+					if err := p.authorizePublishedRelatedLocked(request, entry); err != nil {
+						return err
+					}
+				}
+				return nil
+			}
+			return p.authorizeAdditionalLocked(request, relatedAuths)
+		}
+		ctx = database.WithRelatedTableAuthorizer(ctx, authorizeRelated)
 		if p.policy == nil {
 			// Legacy compatibility keeps its shared SQLite reservation.
 			release, err := p.registry.fenceRelationalPolicyLocked(request.executionContext(), request.ProjectID, false)
@@ -147,7 +177,10 @@ func (p relationalStoragePlanner) prepareResponseWithObservations(request Worker
 				if err := p.authorizeChildrenLocked(request, command); err != nil {
 					return err
 				}
-				return p.authorizeAdditionalLocked(request, cascades)
+				if err := p.authorizeAdditionalLocked(request, cascades); err != nil {
+					return err
+				}
+				return recheckRelated()
 			})
 			if err != nil {
 				return relationalError(err)
@@ -165,7 +198,10 @@ func (p relationalStoragePlanner) prepareResponseWithObservations(request Worker
 				if err := request.executionContext().Err(); err != nil {
 					return err
 				}
-				return p.registry.authorizeInvocationLocked(request, false)
+				if err := p.registry.authorizeInvocationLocked(request, false); err != nil {
+					return err
+				}
+				return recheckRelated()
 			}
 			var err error
 			if command.IsWrite() {
@@ -205,7 +241,10 @@ func (p relationalStoragePlanner) prepareResponseWithObservations(request Worker
 			if err := p.authorizeChildrenLocked(request, command); err != nil {
 				return err
 			}
-			return p.authorizeAdditionalLocked(request, cascades)
+			if err := p.authorizeAdditionalLocked(request, cascades); err != nil {
+				return err
+			}
+			return recheckRelated()
 		})
 		if err != nil {
 			return relationalError(err)
@@ -255,6 +294,62 @@ func (p relationalStoragePlanner) authorizeAdditionalLocked(request WorkerReques
 		}
 	}
 	return nil
+}
+
+func (p relationalStoragePlanner) authorizePublishedRelatedLocked(request WorkerRequest, required database.Authorization) error {
+	_, auth, ok := publishedDatabaseKind(request.Operation)
+	if !ok {
+		return ErrActorDenied
+	}
+	var op string
+	switch auth {
+	case "public":
+		if required.Kind != "records.list" {
+			return ErrActorDenied
+		}
+		op = "database.published.public.list"
+	case "user":
+		switch required.Kind {
+		case "records.list":
+			op = "database.published.user.list"
+		case "records.update":
+			op = "database.published.user.update"
+		case "records.delete":
+			op = "database.published.user.delete"
+		default:
+			return ErrActorDenied
+		}
+	default:
+		return ErrActorDenied
+	}
+	manifest := p.registry.registered[request.PluginID+"@"+request.Version].Manifest
+	route, exists := manifest.Route(op)
+	if !exists || route.ResourceField != "table" || route.Auth != auth {
+		return ErrGrantDenied
+	}
+	payload, err := json.Marshal(map[string]string{"table": required.Table})
+	if err != nil {
+		return ErrInvalidWorkerRequest
+	}
+	match := HTTPRouteMatch{
+		PluginID:           request.PluginID,
+		Version:            request.Version,
+		Method:             route.Method,
+		Path:               mountedHTTPPath(manifest.Mount, route.Path),
+		Function:           route.Function,
+		Capability:         route.Capability,
+		Operation:          route.Operation,
+		Auth:               route.Auth,
+		ResourceField:      route.ResourceField,
+		WebSocketAdmission: route.WebSocketAdmission,
+		projectID:          request.ProjectID,
+		relativePath:       mountedHTTPPath(manifest.Mount, route.Path),
+	}
+	child := request
+	child.Operation = op
+	child.httpRoute = &match
+	child.Payload = payload
+	return p.registry.authorizeInvocationLocked(child, false)
 }
 
 func relationalError(err error) error {

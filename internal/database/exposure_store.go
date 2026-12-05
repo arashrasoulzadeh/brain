@@ -11,7 +11,7 @@ import (
 	"brain/internal/project"
 )
 
-func storedReadExposure(ctx context.Context, tx *sql.Tx, ns Namespace, table Table) (ReadExposure, error) {
+func readRawStoredExposure(ctx context.Context, tx *sql.Tx, ns Namespace, table Table) (ReadExposure, error) {
 	registry, err := qualifiedRelation(ns, "_brain_schema_registry")
 	if err != nil {
 		return ReadExposure{}, err
@@ -25,6 +25,14 @@ func storedReadExposure(ctx context.Context, tx *sql.Tx, ns Namespace, table Tab
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(&policy); err != nil || validateReadExposure(table, policy) != nil {
 		return ReadExposure{}, ErrSchemaDrift
+	}
+	return policy, nil
+}
+
+func storedReadExposure(ctx context.Context, tx *sql.Tx, ns Namespace, table Table) (ReadExposure, error) {
+	policy, err := readRawStoredExposure(ctx, tx, ns, table)
+	if err != nil {
+		return ReadExposure{}, err
 	}
 	if err := verifyReadExposurePolicy(ctx, tx, ns, table, policy); err != nil {
 		return ReadExposure{}, err
@@ -117,8 +125,11 @@ WHERE n.nspname=$1 AND c.relname=$2 AND p.polname='_brain_published_read' AND p.
 	if err != nil || digest != exposureDigest(policy) {
 		return ErrSchemaDrift
 	}
+	if err := verifyRelationshipCatalog(ctx, tx, ns, table, policy); err != nil {
+		return err
+	}
 	if policy.Writes != nil {
-		return verifyOwnerWriteSafety(ctx, tx, ns, table.Name)
+		return verifyOwnerWriteSafetyForPolicy(ctx, tx, ns, table, &policy)
 	}
 	return nil
 }
@@ -160,7 +171,7 @@ func (s *Store) ReadPublished(ctx context.Context, command Command, authorize fu
 			// A get can always match the explicitly published primary key.
 			relation.FilterColumns = []string{relation.PrimaryKey}
 		}
-		result, err = command.executeRead(ctx, tx, ns, table, relation)
+		result, err = command.executeReadWithPolicy(ctx, tx, ns, table, relation, &policy)
 		return err
 	}, authorize)
 	if err != nil {

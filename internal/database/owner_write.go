@@ -120,19 +120,19 @@ func BuildOwnerMutation(ns Namespace, table Table, policy ReadExposure, actor st
 	return BuildUpdate(ns, relation, command.ID, version, fields)
 }
 
-func ownerWritePolicies(target, runtime, condition string, writes *OwnerWriteExposure) []string {
+func ownerWritePolicies(target, runtime, usingCondition, checkCondition string, writes *OwnerWriteExposure) []string {
 	if writes == nil {
 		return nil
 	}
 	var plan []string
 	if writes.AllowInsert {
-		plan = append(plan, "CREATE POLICY _brain_published_insert ON "+target+" FOR INSERT TO "+runtime+" WITH CHECK ("+condition+")")
+		plan = append(plan, "CREATE POLICY _brain_published_insert ON "+target+" FOR INSERT TO "+runtime+" WITH CHECK ("+checkCondition+")")
 	}
 	if len(writes.UpdateColumns) != 0 {
-		plan = append(plan, "CREATE POLICY _brain_published_update ON "+target+" FOR UPDATE TO "+runtime+" USING ("+condition+") WITH CHECK ("+condition+")")
+		plan = append(plan, "CREATE POLICY _brain_published_update ON "+target+" FOR UPDATE TO "+runtime+" USING ("+usingCondition+") WITH CHECK ("+checkCondition+")")
 	}
 	if writes.AllowDelete {
-		plan = append(plan, "CREATE POLICY _brain_published_delete ON "+target+" FOR DELETE TO "+runtime+" USING ("+condition+")")
+		plan = append(plan, "CREATE POLICY _brain_published_delete ON "+target+" FOR DELETE TO "+runtime+" USING ("+usingCondition+")")
 	}
 	return plan
 }

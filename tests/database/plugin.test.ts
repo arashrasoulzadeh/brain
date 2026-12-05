@@ -218,3 +218,32 @@ test("published database routes reject missing resources and delegated same-kind
   const emptyResource = { ...ctx, auth: { ...ctx.auth!, permissions: [{ operation, capability: "database.published.read", resource: "" }] } };
   assert.throws(() => preparePublishedRead(emptyResource, {}), /authorization required/);
 });
+
+test("database intent validates bounded relationship includes", () => {
+  assert.deepEqual(prepare(context, {
+    table: "users",
+    include: [{ name: "board", columns: ["id", "title"], limit: 5 }],
+  }), {
+    approved: true, operation: "database.records.list", table: "users",
+  });
+  for (const include of [
+    "board",
+    [],
+    Array.from({ length: 5 }, (_, i) => ({ name: `rel_${i}` })),
+    [null],
+    [[]],
+    [{ name: 123 }],
+    [{ name: "_brain_outbox" }],
+    [{ name: "bad;sql" }],
+    [{ name: "a".repeat(64) }],
+    [{ name: "board", limit: 0 }],
+    [{ name: "board", limit: 26 }],
+    [{ name: "board", limit: 1.5 }],
+    [{ name: "board", columns: "id" }],
+    [{ name: "board", columns: Array.from({ length: 65 }, (_, i) => `c_${i}`) }],
+    [{ name: "board", columns: [123] }],
+    [{ name: "board", columns: ["bad;sql"] }],
+  ]) {
+    assert.throws(() => prepare(context, { table: "users", include }), /relationship include|invalid identifier/);
+  }
+});

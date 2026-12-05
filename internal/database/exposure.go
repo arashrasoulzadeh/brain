@@ -9,14 +9,15 @@ import (
 // ReadExposure is owner-reviewed, versioned schema metadata. It grants no
 // broker permission and is not accepted from application query payloads.
 type ReadExposure struct {
-	Mode          string              `json:"mode"`
-	ServerReads   bool                `json:"server_reads,omitempty"`
-	ServerWrites  []string            `json:"server_writes,omitempty"`
-	OwnerColumn   string              `json:"owner_column,omitempty"`
-	ReadColumns   []string            `json:"read_columns,omitempty"`
-	FilterColumns []string            `json:"filter_columns,omitempty"`
-	SortColumns   []string            `json:"sort_columns,omitempty"`
-	Writes        *OwnerWriteExposure `json:"writes,omitempty"`
+	Mode          string                 `json:"mode"`
+	ServerReads   bool                   `json:"server_reads,omitempty"`
+	ServerWrites  []string               `json:"server_writes,omitempty"`
+	OwnerColumn   string                 `json:"owner_column,omitempty"`
+	ReadColumns   []string               `json:"read_columns,omitempty"`
+	FilterColumns []string               `json:"filter_columns,omitempty"`
+	SortColumns   []string               `json:"sort_columns,omitempty"`
+	Writes        *OwnerWriteExposure    `json:"writes,omitempty"`
+	Relationships []RelationshipExposure `json:"relationships,omitempty"`
 }
 
 // PublishedRelation intersects explicit exposure with actual catalog access.
@@ -73,7 +74,7 @@ func PublishedRelation(table Table, policy ReadExposure) (Relation, error) {
 
 func validateReadExposure(table Table, policy ReadExposure) error {
 	if policy.Mode == "private" {
-		if policy.Writes != nil || policy.OwnerColumn != "" || len(policy.ReadColumns)+len(policy.FilterColumns)+len(policy.SortColumns) != 0 {
+		if policy.Writes != nil || policy.OwnerColumn != "" || len(policy.ReadColumns)+len(policy.FilterColumns)+len(policy.SortColumns)+len(policy.Relationships) != 0 {
 			return ErrQuery
 		}
 		return validateServerWriteExposure(policy.ServerWrites)
@@ -84,7 +85,10 @@ func validateReadExposure(table Table, policy ReadExposure) error {
 	if _, err := PublishedRelation(table, policy); err != nil {
 		return err
 	}
-	return validateOwnerWrites(table, policy)
+	if err := validateOwnerWrites(table, policy); err != nil {
+		return err
+	}
+	return validateRelationshipExposures(table, policy)
 }
 
 func exposureDigest(policy ReadExposure) string {
@@ -161,5 +165,9 @@ func ReadExposurePlan(ns Namespace, table Table, policy ReadExposure) ([]string,
 		"CREATE POLICY _brain_published_read ON "+target+" FOR SELECT TO "+runtime+" USING ("+condition+")",
 		"COMMENT ON POLICY _brain_published_read ON "+target+" IS '"+exposureDigest(policy)+"'",
 	)
-	return append(plan, ownerWritePolicies(target, runtime, condition, policy.Writes)...), nil
+	writeCheck, err := ownerWriteCheckCondition(ns, condition, policy)
+	if err != nil {
+		return nil, err
+	}
+	return append(plan, ownerWritePolicies(target, runtime, condition, writeCheck, policy.Writes)...), nil
 }

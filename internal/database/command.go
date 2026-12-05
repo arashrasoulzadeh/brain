@@ -7,6 +7,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -17,6 +18,7 @@ type Command struct {
 	Table          string                 `json:"table,omitempty"`
 	Columns        []string               `json:"columns,omitempty"`
 	Filters        []Predicate            `json:"filters,omitempty"`
+	Include        []RelationshipInclude  `json:"include,omitempty"`
 	Limit          *int                   `json:"limit,omitempty"`
 	After          string                 `json:"after,omitempty"`
 	Descending     bool                   `json:"descending,omitempty"`
@@ -37,8 +39,8 @@ var commandFields = map[string][]string{
 	"tables.list":         {"after", "limit"},
 	"tables.describe":     {"table"},
 	"tables.history":      {"table", "after", "limit"},
-	"records.get":         {"table", "id", "columns"},
-	"records.list":        {"table", "columns", "filters", "limit", "after", "descending", "order_by"},
+	"records.get":         {"table", "id", "columns", "include"},
+	"records.list":        {"table", "columns", "filters", "include", "limit", "after", "descending", "order_by"},
 	"records.aggregate":   {"table", "filters", "metrics", "max_rows"},
 	"records.bulk_insert": {"table", "rows", "idempotency_key"},
 	"records.bulk_update": {"table", "rows", "idempotency_key"},
@@ -92,6 +94,11 @@ func DecodeCommand(kind string, payload []byte) (Command, error) {
 	}
 	if _, present := raw["order_by"]; present && (len(command.OrderBy) == 0 || len(command.OrderBy) > 4 || command.Descending) {
 		return Command{}, ErrQuery
+	}
+	if _, present := raw["include"]; present {
+		if err := validateIncludeRequests(command.Include); err != nil {
+			return Command{}, err
+		}
 	}
 	if kind == "records.aggregate" {
 		if len(command.Metrics) < 1 || len(command.Metrics) > 8 {
@@ -292,15 +299,93 @@ func (command Command) execute(ctx context.Context, tx *sql.Tx, namespace Namesp
 }
 
 func (command Command) executeRead(ctx context.Context, tx *sql.Tx, namespace Namespace, table Table, relation Relation) (json.RawMessage, error) {
+	return command.executeReadWithPolicy(ctx, tx, namespace, table, relation, nil)
+}
+
+func (command Command) executeReadWithPolicy(ctx context.Context, tx *sql.Tx, namespace Namespace, table Table, relation Relation, policy *ReadExposure) (json.RawMessage, error) {
+	includes, err := resolveCommandIncludes(ctx, tx, namespace, table, policy, command.Include)
+	if err != nil {
+		return nil, err
+	}
 	query, order, scope, err := command.readQuery(table, relation)
 	if err != nil {
 		return nil, err
+	}
+	var extraCols []string
+	if len(includes) > 0 {
+		origCols := append([]string(nil), query.Columns...)
+		for _, rel := range includes {
+			for _, col := range rel.localCols {
+				if !slices.Contains(query.Columns, col) {
+					query.Columns = append(query.Columns, col)
+					extraCols = append(extraCols, col)
+				}
+			}
+		}
+		// Keep requested projection list distinct from internally added join columns.
+		_ = origCols
 	}
 	statement, err := BuildSelect(namespace, relation, query)
 	if err != nil {
 		return nil, err
 	}
-	return command.executeCompiledRead(ctx, tx, statement, query, order, scope)
+	if len(includes) == 0 {
+		return command.executeCompiledRead(ctx, tx, statement, query, order, scope)
+	}
+	rows, err := ExecuteRows(ctx, tx, statement, query.Limit+1)
+	if err != nil {
+		return nil, err
+	}
+	if command.Kind == "records.get" {
+		if len(rows) != 1 {
+			return nil, ErrConflict
+		}
+		if err := attachIncludedRows(ctx, tx, namespace, rows, includes); err != nil {
+			return nil, err
+		}
+		for _, col := range extraCols {
+			delete(rows[0], col)
+		}
+		encoded, err := json.Marshal(map[string]interface{}{"table": command.Table, "record": rows[0]})
+		if err != nil || len(encoded) > 200*1024 {
+			return nil, ErrQuery
+		}
+		return encoded, nil
+	}
+	hasMore := len(rows) > query.Limit
+	var nextCursor string
+	if hasMore {
+		rows = rows[:query.Limit]
+		if len(order) != 0 {
+			nextCursor, err = encodeSortCursor(command.Table, rows[len(rows)-1], order, scope)
+			if err != nil {
+				return nil, err
+			}
+		} else {
+			cursorValue, ok := rows[len(rows)-1]["id"].(string)
+			if !ok {
+				return nil, ErrSchemaDrift
+			}
+			nextCursor = cursorValue
+		}
+	}
+	if err := attachIncludedRows(ctx, tx, namespace, rows, includes); err != nil {
+		return nil, err
+	}
+	for _, row := range rows {
+		for _, col := range extraCols {
+			delete(row, col)
+		}
+	}
+	result := map[string]interface{}{"table": command.Table, "rows": rows}
+	if hasMore {
+		result["next_cursor"] = nextCursor
+	}
+	encoded, err := json.Marshal(result)
+	if err != nil || len(encoded) > 200*1024 {
+		return nil, ErrQuery
+	}
+	return encoded, nil
 }
 
 func (command Command) executeCompiledRead(ctx context.Context, tx *sql.Tx, statement Statement, query Select, order []Sort, scope string) (json.RawMessage, error) {

@@ -6,9 +6,12 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"strconv"
 
 	"brain/internal/project"
+
+	"github.com/lib/pq"
 )
 
 type ownerWriteReceipt struct {
@@ -54,6 +57,9 @@ func (s *Store) WritePublished(ctx context.Context, command Command, authorize f
 		if policy.Mode != "owner" || policy.Writes == nil {
 			return ErrScopeRequired
 		}
+		if err := authorizeOwnerWriteRelationships(ctx, tx, ns, policy, command); err != nil {
+			return err
+		}
 		statement, err := BuildOwnerMutation(ns, table, policy, caller.ActorID, command)
 		if err != nil {
 			return err
@@ -68,6 +74,13 @@ func (s *Store) WritePublished(ctx context.Context, command Command, authorize f
 		saved, err := ReplayWrite(ctx, tx, ns, caller.ActorID, "published."+command.Kind, table.Name, command.IdempotencyKey, hex.EncodeToString(sum[:]), func() (json.RawMessage, error) {
 			rows, err := ExecuteRows(ctx, tx, statement, 1)
 			if err != nil {
+				// Normalize FK (23503), RLS WITH CHECK (42501), and owner-scoped
+				// unique (23505) errors to one conflict outcome so callers cannot
+				// probe whether a hidden parent or foreign row exists.
+				var pgErr *pq.Error
+				if errors.As(err, &pgErr) && (string(pgErr.Code) == "23503" || string(pgErr.Code) == "42501" || string(pgErr.Code) == "23505") {
+					return nil, ErrConflict
+				}
 				return nil, err
 			}
 			if len(rows) != 1 {
@@ -107,4 +120,55 @@ func (s *Store) WritePublished(ctx context.Context, command Command, authorize f
 		return nil, err
 	}
 	return result, nil
+}
+
+func authorizeOwnerWriteRelationships(ctx context.Context, tx *sql.Tx, ns Namespace, policy ReadExposure, command Command) error {
+	authorizeRelated := relatedTableAuthorizer(ctx)
+	if command.Kind == "records.insert" || command.Kind == "records.update" {
+		for _, rel := range policy.Relationships {
+			if !rel.AllowReference {
+				continue
+			}
+			referenced := false
+			for _, col := range rel.Columns {
+				if val, exists := command.Fields[col]; exists && val != nil {
+					referenced = true
+					break
+				}
+			}
+			if !referenced {
+				continue
+			}
+			if authorizeRelated == nil {
+				return ErrScopeRequired
+			}
+			if err := authorizeRelated(rel.TargetTable, "records.list"); err != nil {
+				return err
+			}
+			parentTable, err := Inspect(ctx, tx, ns, rel.TargetTable)
+			if err != nil {
+				return err
+			}
+			parentPolicy, err := storedReadExposure(ctx, tx, ns, parentTable)
+			if err != nil {
+				return err
+			}
+			if parentPolicy.Mode != rel.ParentMode || (rel.ParentMode == "owner" && parentPolicy.OwnerColumn != rel.ParentOwnerCol) {
+				return ErrSchemaDrift
+			}
+		}
+	}
+	cascades, err := CommandCascadeAuthorizations(ctx, tx, ns, command)
+	if err != nil {
+		return err
+	}
+	for _, cascade := range cascades {
+		if authorizeRelated == nil {
+			return ErrScopeRequired
+		}
+		if err := authorizeRelated(cascade.Table, cascade.Kind); err != nil {
+			return err
+		}
+	}
+	return nil
 }

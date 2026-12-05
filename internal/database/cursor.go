@@ -58,25 +58,32 @@ func decodeSortCursor(token string, table Table, order []Sort, scope string) ([]
 	return values, nil
 }
 
+func encodeSortCursor(table string, last map[string]interface{}, order []Sort, scope string) (string, error) {
+	values := make([]interface{}, len(order))
+	for i, term := range order {
+		var ok bool
+		values[i], ok = last[term.Column]
+		if !ok {
+			return "", ErrQuery
+		}
+	}
+	encoded, err := json.Marshal(sortCursor{Version: 1, Table: table, Scope: scope, Order: order, Values: values})
+	if err != nil {
+		return "", ErrQuery
+	}
+	token := base64.RawURLEncoding.EncodeToString(encoded)
+	if len(token) > maxSortCursorLength {
+		return "", ErrQuery
+	}
+	return token, nil
+}
+
 func sortedPageResult(table string, rows []map[string]interface{}, limit int, projection []string, order []Sort, scope string) (json.RawMessage, error) {
 	result := map[string]interface{}{"table": table, "rows": rows}
 	if len(rows) > limit {
-		last := rows[limit-1]
-		values := make([]interface{}, len(order))
-		for i, term := range order {
-			var ok bool
-			values[i], ok = last[term.Column]
-			if !ok {
-				return nil, ErrQuery
-			}
-		}
-		encoded, err := json.Marshal(sortCursor{Version: 1, Table: table, Scope: scope, Order: order, Values: values})
+		token, err := encodeSortCursor(table, rows[limit-1], order, scope)
 		if err != nil {
-			return nil, ErrQuery
-		}
-		token := base64.RawURLEncoding.EncodeToString(encoded)
-		if len(token) > maxSortCursorLength {
-			return nil, ErrQuery
+			return nil, err
 		}
 		result["next_cursor"] = token
 		rows = rows[:limit]
