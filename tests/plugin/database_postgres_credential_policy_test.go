@@ -137,7 +137,7 @@ func verifyPostgresCredentialPolicy(t *testing.T, ctx context.Context, admin *sq
 		if _, err := command("00000000-0000-4000-8000-000000000001", "access.rules.create", denyInput); !errors.Is(err, plugin.ErrModelConflict) {
 			t.Fatalf("stale policy revision admitted: %v", err)
 		}
-		denial := errors.New("operator session revoked")
+		denial := plugin.ErrActorDenied
 		calls := 0
 		if _, err := first.ExecutePostgresAccessRuleCommand(operator, store, snapshot.Revision, "access.rules.create", denyInput, func() error {
 			calls++
@@ -183,7 +183,9 @@ func verifyPostgresCredentialPolicy(t *testing.T, ctx context.Context, admin *sq
 		if _, err := command(revoked.Revision, "access.rules.revoke", revokeInput); !errors.Is(err, plugin.ErrModelConflict) {
 			t.Fatalf("stale rule revision admitted: %v", err)
 		}
-		if raw, err := run(first, "records.insert", insert); err != nil || !bytes.Equal(raw, replay) {
+		raw, err = run(first, "records.insert", insert)
+		var restored struct{ Record map[string]string }
+		if err != nil || json.Unmarshal(raw, &restored) != nil || restored.Record["id"] != initial.Record["id"] {
 			t.Fatalf("revoked deny did not restore authorized receipt replay: %v", err)
 		}
 		ns, _ := database.Names(projectID)

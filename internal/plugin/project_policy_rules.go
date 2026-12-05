@@ -53,6 +53,9 @@ func (r *Registry) ExecutePostgresAccessRuleCommand(ctx context.Context, store *
 		return ProjectPolicyRuleResult{}, ErrInvalidWorkerRequest
 	}
 	payload = bytes.Clone(payload)
+	if trimmed := bytes.TrimSpace(payload); len(trimmed) == 0 || trimmed[0] != '{' {
+		return ProjectPolicyRuleResult{}, ErrInvalidWorkerRequest
+	}
 	var input modelInput
 	decoder := json.NewDecoder(bytes.NewReader(payload))
 	decoder.DisallowUnknownFields()
