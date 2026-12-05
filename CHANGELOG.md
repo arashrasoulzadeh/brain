@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `57396549` — 2026-12-06 02:38:23 +0330 — docs(todo): mark database broker, realtime watches, and durable functions sections verified on PG16
+  Files: todo.md
+- `e82af990` — 2026-12-05 23:05:08 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `63a31b58` — 2026-12-06 02:34:49 +0330 — test(plugin): return userId from auth.identity worker in WebSocket watch Postgres test
   Files: tests/plugin/database_watch_websocket_postgres_test.go
 - `d2850153` — 2026-12-05 23:00:44 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: docs/database-redesign.md,internal/database/declared_model.go internal/database/provision.go,internal/database/transaction.go internal/plugin/model_runtime.go,internal/plugin/project_policy_models.go tests/plugin/database_declared_model_postgres_test.go,tests/plugin/database_published_function_postgres_test.go
 - `691ce9ee` — 2026-12-05 19:43:22 +0330 — feat(database): add revision-checked PostgreSQL lifecycle restrictions
   Files: docs/database-redesign.md,internal/admin/postgres_policy.go internal/plugin/project_policy_lifecycle.go,tests/plugin/database_postgres_credential_policy_test.go
-- `37d4f5b1` — 2026-12-05 16:12:11 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `d078dfcd` — 2026-12-05 19:41:33 +0330 — Merge verified PostgreSQL Access Management rule operations
-  Files: 
