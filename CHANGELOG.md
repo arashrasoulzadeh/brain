@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `fd353250` — 2026-12-05 12:33:47 +0330 — fix(database): fence receipt journal access by credential identity
+  Files: internal/database/journal.go,internal/database/server_credential_fence.go internal/database/transaction.go,tests/database/server_credential_batch_test.go tests/database/server_credential_cross_host_postgres_test.go
+- `b2fa5276` — 2026-12-05 08:20:55 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `1dcbb619` — 2026-12-05 11:50:43 +0330 — feat(database): audit credential lifecycle and support offline inventory and revocation
   Files: cmd/brain/database_migration.go,docs/database-redesign.md internal/database/provision.go,internal/database/server_credential.go internal/database/server_credential_audit.go,internal/database/server_credential_inventory.go internal/database/server_credential_offline.go,tests/database/server_credential_receipt_postgres_test.go
 - `9d6a44c5` — 2026-12-04 21:53:57 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `536c19fa` — 2026-12-02 16:46:18 +0330 — fix(execution): enforce one bounded host-call payload contract across transports
   Files: internal/admin/published_function_database.go,internal/execution/host_call.go internal/plugin/typescript_worker.go,internal/synapse/grpc_host_client.go internal/synapse/grpc_server.go,tests/execution/host_call_response_test.go
-- `a7e44e6a` — 2026-12-02 16:43:36 +0330 — fix(functions): reject ambiguous persisted draft grants across invocation paths
-  Files: internal/admin/function_database_intent.go,internal/admin/function_draft_lookup.go internal/admin/function_plugin_bridge.go,internal/admin/function_publication.go tests/plugin/function_read_bridge_test.go
-- `a2adade2` — 2026-12-02 13:12:13 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
