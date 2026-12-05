@@ -267,6 +267,10 @@ class CLITest(unittest.TestCase):
                 (("database-migration-unknown", "alpha", "widgets"), "unknown database migration command"),
                 (("database-migration-policy-seed", "alpha"), "usage: brain database-migration-policy-seed"),
                 (("database-migration-policy-seed", "alpha", "--confirm"), "legacy policy missing"),
+                (("database-migration-policy-audit", "alpha"), "usage: brain database-migration-policy-audit"),
+                (("database-migration-policy-audit", "alpha", "-1", "10"), "invalid policy audit cursor"),
+                (("database-migration-policy-audit", "alpha", "0", "101"), "invalid policy audit limit"),
+                (("database-migration-policy-audit", "alpha", "0", "10"), "relational storage unavailable"),
             ):
                 self.cli(*args, expected=1, contains=message, **env)
             definition = Path(directory) / "migration.json"

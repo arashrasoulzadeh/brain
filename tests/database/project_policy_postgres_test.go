@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/url"
+	"strconv"
 	"testing"
 	"time"
 
@@ -179,6 +180,57 @@ func verifyProjectPolicy(t *testing.T, ctx context.Context, admin *sql.DB, runti
 		}
 		if err := second.WithinProject(actor, true, work, allow); err != nil {
 			t.Fatalf("pooled policy identity leaked: %v", err)
+		}
+		// Failed commit authorization must roll back both the document
+		// replacement and its audit event.
+		guardCalls := 0
+		_, err = second.ReplaceProjectPolicy(policy, next.snapshot.Revision, granted, func() error {
+			guardCalls++
+			if guardCalls > 1 {
+				return denied
+			}
+			return nil
+		})
+		if !errors.Is(err, denied) {
+			t.Fatalf("failed policy commit was admitted: %v", err)
+		}
+		for _, attempt := range []struct {
+			statement string
+			args      []any
+		}{
+			{"UPDATE " + schema + `."_brain_project_policy" SET document='{"granted":true}'::jsonb`, nil},
+			{"UPDATE " + schema + `."_brain_project_policy" SET revision=$1::uuid,document='{"granted":true}'::jsonb`, []any{initial.Revision}},
+			{"DELETE FROM " + schema + `."_brain_project_policy_audit"`, nil},
+			{"INSERT INTO " + schema + `."_brain_project_policy_audit" (revision,action) VALUES ($1::uuid,'seed')`, []any{initial.Revision}},
+		} {
+			err := second.WithinProject(policy, false, func(ctx context.Context, tx *sql.Tx, _ database.Namespace) error {
+				_, err := tx.ExecContext(ctx, attempt.statement, attempt.args...)
+				return err
+			}, allow)
+			if err == nil {
+				t.Fatal("policy revision or audit tampering admitted")
+			}
+		}
+		persisted, err := first.LoadProjectPolicy(policy, allow)
+		if err != nil || persisted.Revision != next.snapshot.Revision {
+			t.Fatalf("rejected revision changed authority: %v", err)
+		}
+		page, err := database.ReviewProjectPolicyAudit(ctx, admin, alpha, 0, 1)
+		if err != nil || len(page.Events) != 1 || !page.More || page.Events[0].Revision != initial.Revision || page.Events[0].Action != "seed" {
+			t.Fatalf("invalid policy seed audit: %+v %v", page, err)
+		}
+		cursor, err := strconv.ParseInt(page.Next, 10, 64)
+		if err != nil {
+			t.Fatal(err)
+		}
+		page, err = database.ReviewProjectPolicyAudit(ctx, admin, alpha, cursor, 10)
+		if err != nil || len(page.Events) != 1 || page.More || page.Events[0].Revision != next.snapshot.Revision ||
+			page.Events[0].PreviousRevision != initial.Revision || page.Events[0].Action != "replace" {
+			t.Fatalf("invalid policy replacement audit: %+v %v", page, err)
+		}
+		page, err = database.ReviewProjectPolicyAudit(ctx, admin, beta, 0, 10)
+		if err != nil || len(page.Events) != 0 {
+			t.Fatalf("foreign project audit leaked: %+v %v", page, err)
 		}
 	})
 }
