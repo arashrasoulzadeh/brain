@@ -273,6 +273,8 @@ class CLITest(unittest.TestCase):
                 (("database-migration-policy-audit", "alpha", "0", "10"), "relational storage unavailable"),
                 (("database-migration-model-seed", "alpha"), "usage: brain database-migration-model-seed"),
                 (("database-migration-session-seed", "alpha"), "usage: brain database-migration-session-seed"),
+                (("database-migration-session-audit", "alpha", "-1", "10"), "invalid session audit cursor"),
+                (("database-migration-session-audit", "alpha", "0", "101"), "invalid session audit limit"),
             ):
                 self.cli(*args, expected=1, contains=message, **env)
             definition = Path(directory) / "migration.json"

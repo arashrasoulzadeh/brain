@@ -40,6 +40,9 @@ func migrationCommand(args []string) error {
 	if mode == "session-seed" {
 		return seedDatabaseSessionCommand(args)
 	}
+	if mode == "session-audit" {
+		return reviewDatabaseSessionAuditCommand(args)
+	}
 	var reclaimLimit int
 	var auditAfter int64
 	var auditLimit int

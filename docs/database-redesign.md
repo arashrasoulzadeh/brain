@@ -407,3 +407,13 @@ brain database-migration-session-seed PROJECT_ID POLICY_REVISION --confirm
 ```
 
 The read-only source projection validates exact project identity, account suspension, registered and guest usernames, access-session digest keys and expiry. Foreign project records are excluded; malformed records and orphaned registered sessions are rejected. The import compares its deterministic projection at admission and commit, and atomically initializes native session metadata. Repeat imports compare the actual destination and cannot restore a revoked session. Only counts, checksum and reuse status are reported. This bounded migration supports 4,096 accounts and 4,096 access sessions per project; password hashes and refresh credentials are not migrated here. Session issuance/refresh, large-scale imports and production cutover remain separate acceptance requirements.
+
+### Native access-session restrictions and durable audit
+
+The existing Auth operator manifest operations for session revocation and account suspension have a staged trusted native restriction adapter. It validates the exact Auth resource and operator policy, requires the reviewed revision, and rechecks the authenticated operator before commit. The native transaction records a single append-only audit event with the operator, username, policy revision, restriction and affected access-session count. The event and restriction roll back together. The runtime cannot read or modify the audit journal; offline review uses the schema-owner migration connection:
+
+```sh
+brain database-migration-session-audit PROJECT_ID AFTER LIMIT
+```
+
+No tokens, digests, hashes or refresh credentials enter audit output. These restrictions apply only to the initialized PostgreSQL access-session authority; legacy issuance and refresh must remain frozen. No Auth observation or public management transport is switched to the staged adapter until durable delivery and full auth cutover are verified.

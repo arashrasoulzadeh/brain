@@ -240,7 +240,7 @@ func lockPinnedProjectSession(ctx context.Context, tx *sql.Tx, ns Namespace, bin
 // authenticated operator operation under a reviewed durable policy revision.
 func (s *Store) RevokeProjectUserSessions(ctx context.Context, expected ProjectPolicySnapshot, username string, suspend bool, authorize func(ProjectPolicySnapshot) error) (int64, error) {
 	caller, ok := project.CallerFromContext(ctx)
-	if !ok || !strings.HasPrefix(caller.ActorID, "operator:") || len(caller.ActorID) == len("operator:") || !validSessionUsername(username) || authorize == nil {
+	if !ok || !strings.HasPrefix(caller.ActorID, "operator:") || len(caller.ActorID) == len("operator:") || len(caller.ActorID) > 512 || !validSessionUsername(username) || (suspend && strings.HasPrefix(username, "guest-")) || authorize == nil {
 		return 0, ErrScopeRequired
 	}
 	var revoked int64
@@ -275,7 +275,10 @@ func (s *Store) RevokeProjectUserSessions(ctx context.Context, expected ProjectP
 				return err
 			}
 			revoked, err = result.RowsAffected()
-			return err
+			if err != nil {
+				return err
+			}
+			return appendProjectSessionAudit(ctx, tx, ns, expected.Revision, caller.ActorID, username, suspend, revoked)
 		})
 	})
 	if err != nil {

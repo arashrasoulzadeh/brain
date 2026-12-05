@@ -12,7 +12,9 @@ import (
 	"testing"
 	"time"
 
+	"brain/internal/admin"
 	"brain/internal/database"
+	"brain/internal/operator"
 	"brain/internal/plugin"
 	"brain/internal/project"
 )
@@ -22,7 +24,7 @@ func verifyPostgresUserDatabaseRoutes(t *testing.T, ctx context.Context, store *
 	t.Run("postgres_policy_user_routes", func(t *testing.T) {
 		allow := func() error { return nil }
 		policy := project.WithCaller(ctx, projectID, database.ProjectPolicyPrincipal)
-		operator := project.WithCaller(ctx, projectID, "operator:root")
+		operatorContext := project.WithCaller(ctx, projectID, "operator:root")
 		original, err := store.LoadProjectPolicy(policy, allow)
 		if err != nil {
 			t.Fatal(err)
@@ -53,6 +55,8 @@ func verifyPostgresUserDatabaseRoutes(t *testing.T, ctx context.Context, store *
 			}})
 		}
 		addRule("native-auth-identity", "host", auth, identity, "")
+		revokeRoute, _ := auth.Route("auth.admin.sessions.revoke")
+		addRule("native-auth-revoke", "operator:root", auth, revokeRoute, "alice")
 		for _, action := range []string{"list", "insert"} {
 			route, exists := manifest.Route("database.published.user." + action)
 			if !exists {
@@ -111,9 +115,8 @@ func verifyPostgresUserDatabaseRoutes(t *testing.T, ctx context.Context, store *
 			t.Fatal(err)
 		}
 		defer source.Close()
-		policyAllow := func(database.ProjectPolicySnapshot) error { return nil }
 		seed := func(guard func() error) (database.ProjectSessionSeedResult, error) {
-			return plugin.SeedLegacyProjectSessions(operator, source, store, snapshot.Revision, guard)
+			return plugin.SeedLegacyProjectSessions(operatorContext, source, store, snapshot.Revision, guard)
 		}
 		// Reject an otherwise valid digest with a mismatched project in the
 		// stored session, without initializing the target.
@@ -148,6 +151,7 @@ func verifyPostgresUserDatabaseRoutes(t *testing.T, ctx context.Context, store *
 			t.Fatalf("legacy session retry: %+v %v", repeatedSeed, err)
 		}
 		revokeDuringWorker := false
+		var firstRestriction func() (plugin.PostgresSessionRestrictionResult, error)
 		workerCalls := 0
 		catalog := func() *plugin.Registry {
 			r := plugin.NewRegistry(1)
@@ -169,7 +173,7 @@ func verifyPostgresUserDatabaseRoutes(t *testing.T, ctx context.Context, store *
 					t.Fatal("session credential leaked to worker")
 				}
 				if revokeDuringWorker {
-					if _, err := store.RevokeProjectUserSessions(operator, snapshot, "alice", false, policyAllow); err != nil {
+					if _, err := firstRestriction(); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -179,6 +183,32 @@ func verifyPostgresUserDatabaseRoutes(t *testing.T, ctx context.Context, store *
 			return r
 		}
 		first, second := catalog(), catalog()
+		operators := &operator.Store{}
+		digestOperator := func(value string) string { return value }
+		if _, err := operators.Bootstrap("root", "secret", digestOperator); err != nil {
+			t.Fatal(err)
+		}
+		operatorToken, err := operators.AuthenticateSession("root", "secret", digestOperator, func() string { return "native-session-management" })
+		if err != nil {
+			t.Fatal(err)
+		}
+		actor, ok := operators.ValidateSession(operatorToken)
+		if !ok {
+			t.Fatal("operator session missing")
+		}
+		service := admin.NewLifecycleService(operators, first)
+		firstRestriction = func() (plugin.PostgresSessionRestrictionResult, error) {
+			return service.RestrictPostgresAccessSessions(ctx, actor, store, projectID, snapshot.Revision, "auth.admin.sessions.revoke", "alice")
+		}
+		if _, err := service.RestrictPostgresAccessSessions(ctx, operator.Actor{ID: "root", Kind: operator.ActorOperator}, store, projectID, snapshot.Revision, "auth.admin.sessions.revoke", "alice"); !errors.Is(err, operator.ErrOperatorRequired) {
+			t.Fatalf("forged operator admitted: %v", err)
+		}
+		if _, err := service.RestrictPostgresAccessSessions(ctx, actor, store, projectID, snapshot.Revision, "auth.admin.sessions.revoke", "guest-visitor"); !errors.Is(err, plugin.ErrActorDenied) {
+			t.Fatalf("ungranted user revocation admitted: %v", err)
+		}
+		if _, err := service.RestrictPostgresAccessSessions(ctx, actor, store, projectID, original.Revision, "auth.admin.sessions.revoke", "alice"); !errors.Is(err, plugin.ErrModelConflict) {
+			t.Fatalf("stale policy revocation admitted: %v", err)
+		}
 		const listPath = "/database/published/user/list"
 		const insertPath = "/database/published/user/insert"
 		list := json.RawMessage(`{"table":"items"}`)
@@ -218,7 +248,7 @@ func verifyPostgresUserDatabaseRoutes(t *testing.T, ctx context.Context, store *
 		if response, err := first.InvokePostgresDatabaseRouteWithSession(ctx, store, projectID, token, insertPath, insert); !errors.Is(err, plugin.ErrActorDenied) || response.Payload != nil {
 			t.Fatalf("revoked session replay admitted: %v", err)
 		}
-		if err := store.WithinProject(operator, false, func(ctx context.Context, tx *sql.Tx, ns database.Namespace) error {
+		if err := store.WithinProject(operatorContext, false, func(ctx context.Context, tx *sql.Tx, ns database.Namespace) error {
 			schema, _ := database.QuoteIdentifier(ns.Schema)
 			_, err := tx.ExecContext(ctx, "DELETE FROM "+schema+`."items" WHERE id=$1::uuid`, record.Record["id"])
 			return err
