@@ -118,6 +118,11 @@ WHERE api.rolname=$1 AND member.rolname<>$2)`, names.Runtime, login).Scan(&safe)
 		return err
 	}
 	plan = append(plan, credentialPlan...)
+	credentialTransitions, err := serverCredentialTransitionPlan(names)
+	if err != nil {
+		return err
+	}
+	plan = append(plan, credentialTransitions...)
 	credentialAudit, err := serverCredentialAuditPlan(names)
 	if err != nil {
 		return err
