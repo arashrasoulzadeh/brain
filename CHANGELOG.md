@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `efe1c0af` — 2026-12-06 01:28:22 +0330 — feat(database): add realtime WebSocket database watches, public/renew routes, and cross-host watch store
+  Files: docs/database-redesign.md,internal/app/project_http.go internal/database/provision.go,internal/database/watch.go internal/database/watch_store.go,internal/plugin/access_management.go internal/plugin/database_observations.go,internal/plugin/database_watch.go internal/plugin/database_watch_storage.go,internal/plugin/published_database_read.go internal/plugin/websocket_database_watch.go,internal/plugin/websocket_gateway.go internal/plugin/websocket_registry.go,internal/plugin/websocket_ticket.go plugins/database/plugin.yaml,plugins/sdk-typescript/src/manifest-operations.generated.d.ts tests/database/postgres_test.go,tests/database/watch_public_test.go tests/database/watch_store_postgres_test.go,tests/plugin/database_watch_websocket_postgres_test.go tests/plugin/database_watch_websocket_test.go,todo.md
+- `b24da524` — 2026-12-05 21:47:20 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `4788c132` — 2026-12-06 01:16:48 +0330 — feat(database): add restricted destructive and type-change migrations with recent auth, backup, suspension, and audit
   Files: docs/database-redesign.md,internal/admin/postgres_migration.go internal/database/exposure_store.go,internal/database/fingerprint.go internal/database/migration_destructive.go,internal/database/migration_plan.go internal/operator/operator.go,internal/operator/session.go tests/admin/destructive_migration_test.go,tests/database/destructive_migration_postgres_test.go tests/database/destructive_migration_test.go,tests/database/postgres_test.go tests/operator/recent_auth_test.go,tests/plugin/database_cascade_postgres_test.go tests/plugin/database_published_function_postgres_test.go,tests/plugin/database_relationships_postgres_test.go
 - `0fa92725` — 2026-12-05 21:35:33 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `be4e07ee` — 2026-12-05 16:09:26 +0330 — fix(project): prevent policy-reservation deadlock on SQLite reads
   Files: internal/project/project.go,tests/project/storage_boundaries_test.go
-- `a95791b8` — 2026-12-05 16:05:31 +0330 — fix(matchmaking): preserve tickets on stale assignment and exercise auth failure guards
-  Files: plugins/auth/service.ts,plugins/matchmaking/queue.ts tests/auth/durable-dispatch.test.ts,tests/matchmaking/matchmaking.test.ts
-- `386e41a1` — 2026-12-05 12:34:09 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
