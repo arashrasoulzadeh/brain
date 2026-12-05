@@ -3,8 +3,14 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `222b87c2` — 2026-12-05 19:56:36 +0330 — Merge verified PostgreSQL declared-model persistence
+  Files: 
+- `832ce178` — 2026-12-05 16:21:34 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `01358bd0` — 2026-12-05 19:49:52 +0330 — Merge verified PostgreSQL lifecycle restriction and operator adapters
   Files: 
+- `08d996df` — 2026-12-05 19:47:41 +0330 — feat(database): persist declared models under PostgreSQL policy fencing
+  Files: docs/database-redesign.md,internal/database/declared_model.go internal/database/provision.go,internal/database/transaction.go internal/plugin/model_runtime.go,internal/plugin/project_policy_models.go tests/plugin/database_declared_model_postgres_test.go,tests/plugin/database_published_function_postgres_test.go
 - `691ce9ee` — 2026-12-05 19:43:22 +0330 — feat(database): add revision-checked PostgreSQL lifecycle restrictions
   Files: docs/database-redesign.md,internal/admin/postgres_policy.go internal/plugin/project_policy_lifecycle.go,tests/plugin/database_postgres_credential_policy_test.go
 - `37d4f5b1` — 2026-12-05 16:12:11 +0000 — docs: update changelog [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `cdfd7e8e` — 2026-12-05 01:23:40 +0330 — fix(runtime): fence stale lifecycle snapshots with durable compare-and-swap
   Files: internal/plugin/plugin.go,internal/plugin/registry_storage.go internal/plugin/sqlite_storage.go,tests/plugin/server_credential_database_test.go
-- `dc87ed5f` — 2026-12-04 19:10:09 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `5b9cea9a` — 2026-12-04 22:39:55 +0330 — feat(runtime): fence shared credential policy and expose offline maintenance
-  Files: cmd/brain/database_migration.go,docs/database-redesign.md internal/plugin/server_credential_database.go,internal/plugin/server_credential_policy_fence.go tests/cli/test_cli.py,tests/plugin/server_credential_database_test.go
-- `5980ebd5` — 2026-12-03 22:37:22 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
