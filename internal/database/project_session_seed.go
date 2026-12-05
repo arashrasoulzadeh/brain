@@ -28,7 +28,7 @@ type ProjectAccessSession struct {
 
 type ProjectSessionSeed struct {
 	Accounts []ProjectSessionAccount `json:"accounts"`
-	Sessions []ProjectAccessSession   `json:"sessions"`
+	Sessions []ProjectAccessSession  `json:"sessions"`
 }
 
 type ProjectSessionSeedResult struct {
