@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `05a176ff` — 2026-12-05 16:42:13 +0330 — feat(database): execute trusted credentials under PostgreSQL policy authority
+  Files: cmd/brain/database_credential_execute.go,docs/database-redesign.md internal/database/project_policy.go,internal/database/transaction.go internal/plugin/access_management.go,internal/plugin/project_policy_authorization.go internal/plugin/project_policy_migration.go,internal/plugin/relational_storage.go internal/plugin/server_credential_database.go,tests/cli/test_cli.py tests/plugin/database_postgres_credential_policy_test.go,tests/plugin/database_published_function_postgres_test.go
+- `1fb55217` — 2026-12-05 13:09:32 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `8ecbaa44` — 2026-12-05 16:33:25 +0330 — feat(database): seed scoped PostgreSQL policy from frozen legacy storage
   Files: cmd/brain/database_migration.go,cmd/brain/database_policy_seed.go docs/database-redesign.md,internal/plugin/project_policy_migration.go tests/cli/test_cli.py,tests/plugin/database_policy_seed_postgres_test.go tests/plugin/database_published_function_postgres_test.go,todo.md
 - `33c39243` — 2026-12-05 12:59:36 +0000 — docs: update changelog [skip ci]
@@ -98,8 +102,4 @@ Automatically generated from commits on main.
 - `a4c41695` — 2026-12-03 13:50:54 +0330 — feat(database): compile credential scopes from normalized record commands
   Files: internal/database/command.go,internal/database/server_credential_command.go tests/database/server_credential_command_test.go
 - `8e74fdba` — 2026-12-02 21:59:40 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `7779ad7b` — 2026-12-02 23:44:21 +0330 — fix(broker): reclaim abandoned expired invocation credentials
-  Files: internal/plugin/broker.go,tests/plugin/broker_expiry_test.go
-- `a0e155e5` — 2026-12-02 20:09:38 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
