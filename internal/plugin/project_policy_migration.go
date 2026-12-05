@@ -121,9 +121,7 @@ FROM plugin_model_records WHERE project_id=? AND plugin_id=? AND model_name=? OR
 		if err != nil {
 			return nil, err
 		}
-		revision, err := hex.DecodeString(record.Revision)
-		if !recordIDPattern.MatchString(record.ID) || err != nil || len(revision) != 16 || hex.EncodeToString(revision) != record.Revision ||
-			(record.State != "active" && record.State != "revoked") || !validAccessPrincipal(record.Fields["principal"].(string)) {
+		if !validProjectPolicyRule(record) {
 			return nil, ErrModelSchema
 		}
 		document.AccessRules = append(document.AccessRules, record)
@@ -152,6 +150,13 @@ FROM plugin_model_records WHERE project_id=? AND plugin_id=? AND model_name=? OR
 	return &LegacyProjectPolicy{source: source, document: canonical, result: ProjectPolicySeedResult{
 		ProjectID: projectID, SHA256: hex.EncodeToString(digest[:]), Installations: len(document.Installations), AccessRules: len(document.AccessRules), Active: document.Active,
 	}}, nil
+}
+
+func validProjectPolicyRule(record modelRecord) bool {
+	revision, err := hex.DecodeString(record.Revision)
+	return recordIDPattern.MatchString(record.ID) && err == nil && len(revision) == 16 && hex.EncodeToString(revision) == record.Revision &&
+		(record.State == "active" || record.State == "revoked") && modelFieldsValid(accessRuleSpec, record.Fields) &&
+		validAccessPrincipal(record.Fields["principal"].(string))
 }
 
 // Seed initializes only an empty PostgreSQL policy row. Identical repeated

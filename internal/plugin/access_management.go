@@ -256,11 +256,19 @@ func (r *Registry) authorizeAccessLocked(projectID, principal, id, version, oper
 	if !validAccessPrincipal(principal) || operation == "" || capability == "" {
 		return ErrActorDenied
 	}
-	storage, ok := r.storage.(*SQLiteStorage)
-	if !ok || storage == nil {
+	var allowed bool
+	var err error
+	switch storage := r.storage.(type) {
+	case *SQLiteStorage:
+		if storage == nil {
+			return ErrActorDenied
+		}
+		allowed, err = storage.accessRuleAllows(projectID, principal, id, version, operation, capability, resource)
+	case *projectPolicyAccessStore:
+		allowed, err = storage.accessRuleAllows(projectID, principal, id, version, operation, capability, resource)
+	default:
 		return ErrActorDenied
 	}
-	allowed, err := storage.accessRuleAllows(projectID, principal, id, version, operation, capability, resource)
 	if err != nil || !allowed {
 		return ErrActorDenied
 	}

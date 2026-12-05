@@ -48,6 +48,16 @@ func (s *Store) withinProject(ctx context.Context, options sql.TxOptions, work f
 	if s == nil || s.pool == nil || work == nil || authorizeCommit == nil {
 		return ErrUnavailable
 	}
+	pin, pinned := ctx.Value(projectPolicyContextKey{}).(projectPolicyPin)
+	if pinned {
+		if pin.caller != caller {
+			return ErrScopeRequired
+		}
+		// A policy row lock requires a read-write transaction. Only
+		// trusted host compilers can use this context, never raw worker SQL.
+		options.ReadOnly = false
+		options.Isolation = sql.LevelReadCommitted
+	}
 	ctx, cancel := context.WithTimeout(ctx, s.timeout)
 	defer cancel()
 	tx, err := s.pool.BeginTx(ctx, &options)
@@ -84,6 +94,16 @@ pg_catalog.set_config('brain.credential_receipt_id', '', true)`, milliseconds, c
 	if err := validateRuntimeScope(ctx, tx, names); err != nil {
 		return err
 	}
+	var policyGuard func() error
+	if pinned {
+		policyGuard, err = pin.lock(ctx, tx, names)
+		if err != nil {
+			return err
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+	}
 	if err := work(ctx, tx, names); err != nil {
 		return err
 	}
@@ -93,6 +113,11 @@ pg_catalog.set_config('brain.credential_receipt_id', '', true)`, milliseconds, c
 	}
 	if err := authorizeCommit(); err != nil {
 		return err
+	}
+	if policyGuard != nil {
+		if err := policyGuard(); err != nil {
+			return err
+		}
 	}
 	if err := ctx.Err(); err != nil {
 		return err

@@ -244,6 +244,12 @@ class CLITest(unittest.TestCase):
                      contains="active project required", **env)
             self.cli(command, "alpha", "records.list", bearer, request, expected=1,
                      contains="relational storage unavailable", **env)
+            self.cli(command, "alpha", "records.list", bearer, request, expected=1,
+                     contains="invalid host database policy authority",
+                     **dict(env, BRAIN_DATABASE_POLICY_AUTHORITY="unknown"))
+            self.cli(command, "alpha", "records.list", bearer, request, expected=1,
+                     contains="relational storage unavailable",
+                     **dict(env, PROJECTS_FILE="", BRAIN_DATABASE_POLICY_AUTHORITY="postgres"))
 
     def test_database_migration_validates_before_connecting(self):
         with tempfile.TemporaryDirectory() as directory:

@@ -1,6 +1,7 @@
 package plugin
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"strings"
@@ -16,6 +17,10 @@ import (
 // Management host permission independently of the durable credential scope.
 // PostgreSQL row policies remain authoritative.
 func (r *Registry) ExecuteServerCredentialCommand(ctx context.Context, projectID, bearer, kind string, payload json.RawMessage) (json.RawMessage, error) {
+	return r.executeServerCredentialCommand(ctx, projectID, bearer, kind, payload, nil)
+}
+
+func (r *Registry) executeServerCredentialCommand(ctx context.Context, projectID, bearer, kind string, payload json.RawMessage, policy *database.ProjectPolicySnapshot) (json.RawMessage, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -84,16 +89,17 @@ func (r *Registry) ExecuteServerCredentialCommand(ctx context.Context, projectID
 	if err := guard(); err != nil {
 		return nil, err
 	}
-	// The local locks alone cannot fence a second registry sharing the
-	// durable SQLite policy store. Hold its writer reservation until the
-	// PostgreSQL effect/receipt has committed or rolled back.
-	release, err := r.fenceServerCredentialPolicyLocked(ctx, projectID)
-	if err != nil {
-		return nil, err
-	}
-	defer release()
-	if err := guard(); err != nil {
-		return nil, err
+	if policy == nil {
+		// Legacy compatibility uses the shared SQLite writer until the
+		// PostgreSQL effect/receipt has committed or rolled back.
+		release, err := r.fenceServerCredentialPolicyLocked(ctx, projectID)
+		if err != nil {
+			return nil, err
+		}
+		defer release()
+		if err := guard(); err != nil {
+			return nil, err
+		}
 	}
 	r.storagePlannerMu.RLock()
 	planner, ok := r.storagePlanner.(relationalStoragePlanner)
@@ -102,6 +108,17 @@ func (r *Registry) ExecuteServerCredentialCommand(ctx context.Context, projectID
 		return nil, ErrStoredResourceMissing
 	}
 	storageContext := project.WithCaller(ctx, projectID, database.ServerCredentialPrincipal)
+	if policy != nil {
+		storageContext, err = database.WithPinnedProjectPolicy(storageContext, *policy, func(current database.ProjectPolicySnapshot) error {
+			if current.ProjectID != policy.ProjectID || current.Revision != policy.Revision || !bytes.Equal(current.Document, policy.Document) {
+				return ErrActorDenied
+			}
+			return guard()
+		})
+		if err != nil {
+			return nil, relationalError(err)
+		}
+	}
 	binding, err := planner.relational.AuthenticateServerCredential(storageContext, bearer, guard)
 	if err != nil {
 		return nil, relationalError(err)

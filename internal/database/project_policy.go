@@ -149,44 +149,66 @@ func (s *Store) ReplaceProjectPolicy(ctx context.Context, expected string, docum
 	return snapshot, nil
 }
 
+type projectPolicyContextKey struct{}
+
+type projectPolicyPin struct {
+	caller    project.Caller
+	revision  string
+	authorize func(ProjectPolicySnapshot) error
+}
+
+// WithPinnedProjectPolicy binds an already loaded policy revision to trusted
+// host transaction context. All Store transactions using this context check
+// the pinned revision before work and at commit. A pin cannot be rebound to
+// a different project or actor, and is never decoded from an RPC payload.
+func WithPinnedProjectPolicy(ctx context.Context, expected ProjectPolicySnapshot, authorize func(ProjectPolicySnapshot) error) (context.Context, error) {
+	caller, ok := project.CallerFromContext(ctx)
+	if !ok || caller.ActorID == ProjectPolicyPrincipal || caller.ProjectID != expected.ProjectID || !uuidPattern.MatchString(expected.Revision) || authorize == nil {
+		return nil, ErrScopeRequired
+	}
+	if ctx.Value(projectPolicyContextKey{}) != nil {
+		return nil, ErrScopeRequired
+	}
+	return context.WithValue(ctx, projectPolicyContextKey{}, projectPolicyPin{caller: caller, revision: expected.Revision, authorize: authorize}), nil
+}
+
+func (pin projectPolicyPin) lock(ctx context.Context, tx *sql.Tx, ns Namespace) (func() error, error) {
+	if _, err := tx.ExecContext(ctx, "SELECT pg_catalog.set_config('brain.actor_id',$1,true)", ProjectPolicyPrincipal); err != nil {
+		return nil, err
+	}
+	snapshot, err := readProjectPolicy(ctx, tx, ns, pin.caller.ProjectID, true)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := tx.ExecContext(ctx, "SELECT pg_catalog.set_config('brain.actor_id',$1,true)", pin.caller.ActorID); err != nil {
+		return nil, err
+	}
+	if snapshot.Revision != pin.revision {
+		return nil, ErrProjectPolicy
+	}
+	recheck := func() error {
+		copy := snapshot
+		copy.Document = bytes.Clone(snapshot.Document)
+		return pin.authorize(copy)
+	}
+	if err := recheck(); err != nil {
+		return nil, err
+	}
+	return recheck, nil
+}
+
 // WithinProjectPolicy checks a pinned project revision and holds a shared
 // row lock through the application effect and final broker authorization.
 // Independent policy writers must wait for that transaction to finish.
 // The SQL actor is restored before application work runs. This callback
 // is trusted host code, not a worker RPC or arbitrary application SQL API.
-// A read-write transaction is required for the PostgreSQL row lock.
 func (s *Store) WithinProjectPolicy(ctx context.Context, expected ProjectPolicySnapshot, authorize func(ProjectPolicySnapshot) error, work func(context.Context, *sql.Tx, Namespace) error) error {
-	caller, ok := project.CallerFromContext(ctx)
-	if !ok || caller.ActorID == ProjectPolicyPrincipal || caller.ProjectID != expected.ProjectID || !uuidPattern.MatchString(expected.Revision) || authorize == nil || work == nil {
+	if work == nil {
 		return ErrScopeRequired
 	}
-	var snapshot ProjectPolicySnapshot
-	recheck := func() error {
-		copy := snapshot
-		copy.Document = bytes.Clone(snapshot.Document)
-		return authorize(copy)
+	pinned, err := WithPinnedProjectPolicy(ctx, expected, authorize)
+	if err != nil {
+		return err
 	}
-	return s.withinProject(ctx, sql.TxOptions{Isolation: sql.LevelReadCommitted}, func(ctx context.Context, tx *sql.Tx, ns Namespace) error {
-		if _, err := tx.ExecContext(ctx, "SELECT pg_catalog.set_config('brain.actor_id',$1,true)", ProjectPolicyPrincipal); err != nil {
-			return err
-		}
-		var err error
-		snapshot, err = readProjectPolicy(ctx, tx, ns, caller.ProjectID, true)
-		if err != nil {
-			return err
-		}
-		if _, err := tx.ExecContext(ctx, "SELECT pg_catalog.set_config('brain.actor_id',$1,true)", caller.ActorID); err != nil {
-			return err
-		}
-		if snapshot.Revision != expected.Revision {
-			return ErrProjectPolicy
-		}
-		if err := recheck(); err != nil {
-			return err
-		}
-		if err := ctx.Err(); err != nil {
-			return err
-		}
-		return work(ctx, tx, ns)
-	}, recheck)
+	return s.WithinProject(pinned, false, work, func() error { return nil })
 }

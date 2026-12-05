@@ -77,24 +77,31 @@ func executeHostCredentialCommand(args []string) error {
 	if json.Unmarshal(payload, &fields) != nil || fields["projectId"] != nil || fields["project_id"] != nil {
 		return errors.New("invalid credential request identity")
 	}
+	authority := os.Getenv("BRAIN_DATABASE_POLICY_AUTHORITY")
+	if authority != "" && authority != "sqlite" && authority != "postgres" {
+		return errors.New("invalid host database policy authority")
+	}
 	projectsPath := os.Getenv("PROJECTS_FILE")
-	if strings.TrimSpace(projectsPath) == "" || projectsPath == ":memory:" || strings.HasPrefix(projectsPath, "file:") {
-		return errors.New("existing PROJECTS_FILE required")
-	}
-	if info, err := os.Stat(projectsPath); err != nil || !info.Mode().IsRegular() {
-		return errors.New("existing PROJECTS_FILE required")
-	}
-	projects, err := project.NewSQLiteStore(projectsPath)
-	if err != nil {
-		return errors.New("project store unavailable")
-	}
-	defer projects.Close()
-	resolve := func(id string) (plugin.ProjectSnapshot, error) {
-		model, err := projects.Resolve(id)
-		return plugin.ProjectSnapshot{ID: model.ID, Active: model.Active}, err
-	}
-	if model, err := resolve(projectID); err != nil || !model.Active || model.ID != projectID {
-		return errors.New("active project required")
+	var resolve func(string) (plugin.ProjectSnapshot, error)
+	if authority != "postgres" {
+		if strings.TrimSpace(projectsPath) == "" || projectsPath == ":memory:" || strings.HasPrefix(projectsPath, "file:") {
+			return errors.New("existing PROJECTS_FILE required")
+		}
+		if info, err := os.Stat(projectsPath); err != nil || !info.Mode().IsRegular() {
+			return errors.New("existing PROJECTS_FILE required")
+		}
+		projects, err := project.NewSQLiteStore(projectsPath)
+		if err != nil {
+			return errors.New("project store unavailable")
+		}
+		defer projects.Close()
+		resolve = func(id string) (plugin.ProjectSnapshot, error) {
+			model, err := projects.Resolve(id)
+			return plugin.ProjectSnapshot{ID: model.ID, Active: model.Active}, err
+		}
+		if model, err := resolve(projectID); err != nil || !model.Active || model.ID != projectID {
+			return errors.New("active project required")
+		}
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
@@ -111,6 +118,10 @@ func executeHostCredentialCommand(args []string) error {
 	if _, err := registerDiscoveredPlugins(registry); err != nil {
 		return errors.New("host plugin catalog unavailable")
 	}
+	if authority == "postgres" {
+		result, err := registry.ExecutePostgresServerCredentialCommand(ctx, store, projectID, bearer, kind, payload)
+		return emitHostCredentialResult(result, err)
+	}
 	storage, err := plugin.OpenSQLiteStorage(projectsPath)
 	if err != nil {
 		return errors.New("host policy storage unavailable")
@@ -124,6 +135,10 @@ func executeHostCredentialCommand(args []string) error {
 	}
 	registry.BindProjectResolver(resolve)
 	result, err := registry.ExecuteServerCredentialCommand(ctx, projectID, bearer, kind, payload)
+	return emitHostCredentialResult(result, err)
+}
+
+func emitHostCredentialResult(result json.RawMessage, err error) error {
 	if err != nil {
 		return errors.New("credential command denied or unavailable; inspect restricted diagnostics")
 	}
