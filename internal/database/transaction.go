@@ -58,6 +58,14 @@ func (s *Store) withinProject(ctx context.Context, options sql.TxOptions, work f
 		options.ReadOnly = false
 		options.Isolation = sql.LevelReadCommitted
 	}
+	session, sessionPinned := ctx.Value(projectSessionContextKey{}).(ProjectSessionBinding)
+	if sessionPinned {
+		if !pinned || caller.ProjectID != session.ProjectID || caller.ActorID != session.ActorID() {
+			return ErrScopeRequired
+		}
+		options.ReadOnly = false
+		options.Isolation = sql.LevelReadCommitted
+	}
 	ctx, cancel := context.WithTimeout(ctx, s.timeout)
 	defer cancel()
 	tx, err := s.pool.BeginTx(ctx, &options)
@@ -106,6 +114,13 @@ pg_catalog.set_config('brain.model_name', '', true)`, milliseconds, caller.Proje
 			return err
 		}
 	}
+	var sessionGuard func() error
+	if sessionPinned {
+		sessionGuard, err = lockPinnedProjectSession(ctx, tx, names, session)
+		if err != nil {
+			return err
+		}
+	}
 	if err := work(ctx, tx, names); err != nil {
 		return err
 	}
@@ -118,6 +133,11 @@ pg_catalog.set_config('brain.model_name', '', true)`, milliseconds, caller.Proje
 	}
 	if policyGuard != nil {
 		if err := policyGuard(); err != nil {
+			return err
+		}
+	}
+	if sessionGuard != nil {
+		if err := sessionGuard(); err != nil {
 			return err
 		}
 	}

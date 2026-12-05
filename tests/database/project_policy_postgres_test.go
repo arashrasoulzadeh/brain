@@ -232,5 +232,6 @@ func verifyProjectPolicy(t *testing.T, ctx context.Context, admin *sql.DB, runti
 		if err != nil || len(page.Events) != 0 {
 			t.Fatalf("foreign project audit leaked: %+v %v", page, err)
 		}
+		verifyProjectSessions(t, ctx, first, second, next.snapshot)
 	})
 }
