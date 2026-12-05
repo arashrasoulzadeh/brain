@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `53d7de90` — 2026-12-06 00:52:39 +0330 — feat(database): add composite constraints, restricted cascades, and cascade authorization
+  Files: docs/database-redesign.md,internal/database/cascade.go internal/database/command.go,internal/database/migration.go internal/database/migration_plan.go,internal/database/provision.go internal/database/schema.go,internal/database/schema_inspection.go internal/database/schema_objects.go,internal/database/schema_values.go internal/database/server_credential_command.go,internal/plugin/relational_storage.go tests/database/composite_cascades_postgres_test.go,tests/database/composite_cascades_test.go tests/database/postgres_test.go,tests/plugin/database_cascade_postgres_test.go tests/plugin/database_published_function_postgres_test.go
+- `92581c40` — 2026-12-05 17:16:38 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `88d43782` — 2026-12-05 20:42:56 +0330 — Merge verified native session management and durable audit
   Files: 
 - `905c88eb` — 2026-12-05 20:42:22 +0330 — Merge verified offline PostgreSQL session authority migration
@@ -98,8 +102,4 @@ Automatically generated from commits on main.
 - `52896ece` — 2026-12-05 14:15:22 +0330 — fix(database): fence terminal receipt reclamation and recover failed cleanup
   Files: docs/database-redesign.md,internal/plugin/database_observation_reclaim.go internal/plugin/database_observations.go,tests/plugin/database_watch_postgres_test.go
 - `eee987b3` — 2026-12-05 10:44:26 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `ab2a64cd` — 2026-12-05 14:09:27 +0330 — fix(database): fence native observation leases and atomic handoff
-  Files: docs/database-redesign.md,internal/plugin/database_delivery_policy.go internal/plugin/database_observations.go,internal/plugin/database_watch.go internal/plugin/observation_handoff.go,internal/plugin/server_credential_policy_fence.go tests/plugin/database_watch_postgres_test.go
-- `91b24219` — 2026-12-05 10:38:18 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
