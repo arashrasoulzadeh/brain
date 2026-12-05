@@ -3,6 +3,14 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `d078dfcd` — 2026-12-05 19:41:33 +0330 — Merge verified PostgreSQL Access Management rule operations
+  Files: 
+- `e740455d` — 2026-12-05 13:28:27 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
+- `4b608d4c` — 2026-12-05 16:58:12 +0330 — test(database): assert sanitized denial and stable record identity
+  Files: internal/plugin/project_policy_rules.go,tests/plugin/database_postgres_credential_policy_test.go
+- `d7709f13` — 2026-12-05 16:57:24 +0330 — feat(database): execute declared access rule management against PostgreSQL policy
+  Files: docs/database-redesign.md,internal/plugin/project_policy_authorization.go internal/plugin/project_policy_rules.go,tests/plugin/database_postgres_credential_policy_test.go
 - `9801c6ab` — 2026-12-05 16:54:22 +0330 — Merge verified PostgreSQL policy revision audit
   Files: 
 - `0b83a9ca` — 2026-12-05 13:20:14 +0000 — docs: update changelog [skip ci]
@@ -95,11 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `f97fea08` — 2026-12-03 15:04:10 +0330 — feat(broker): integrate reviewed server-only database reads
   Files: internal/database/exposure.go,internal/database/exposure_store.go internal/database/server_credential_command.go,internal/database/transaction.go internal/plugin/relational_storage.go,internal/plugin/server_credential_database.go tests/plugin/database_published_function_postgres_test.go,tests/plugin/server_credential_database_postgres_test.go tests/plugin/server_credential_database_test.go
-- `f6c2446f` — 2026-12-03 10:53:13 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `5c1109fa` — 2026-12-03 14:22:54 +0330 — feat(database): execute scoped credential commands with durable receipts
-  Files: internal/database/command.go,internal/database/server_credential.go internal/database/server_credential_command.go,internal/database/server_credential_fence.go internal/database/server_credential_receipt.go,tests/database/server_credential_compiled_postgres_test.go
-- `2c9d7fdf` — 2026-12-03 10:38:18 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `6582f18f` — 2026-12-03 14:08:04 +0330 — feat(database): fence compiled credential commands in one transaction
-  Files: internal/database/server_credential.go,internal/database/server_credential_command.go internal/database/server_credential_fence.go,tests/database/server_credential_compiled_postgres_test.go tests/database/server_credential_fence_postgres_test.go
