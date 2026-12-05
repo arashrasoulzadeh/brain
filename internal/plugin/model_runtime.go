@@ -139,7 +139,18 @@ func scanModel(row interface{ Scan(...any) error }, spec ModelSpec) (modelRecord
 	return out, nil
 }
 
+type modelExecutor interface {
+	sqliteExecutor
+	Query(query string, args ...any) (*sql.Rows, error)
+}
+
 func (s *SQLiteStorage) executeModel(req WorkerRequest, spec ModelSpec, route ModelRoute) (any, error) {
+	return executeDeclaredModel(s.db, req, spec, route)
+}
+
+// Both storage engines share the manifest validation, revision semantics and
+// response projection. Only the trusted SQL binding differs.
+func executeDeclaredModel(db modelExecutor, req WorkerRequest, spec ModelSpec, route ModelRoute) (any, error) {
 	var in modelInput
 	if err := json.Unmarshal(req.Payload, &in); err != nil {
 		return nil, ErrInvalidWorkerRequest
@@ -148,7 +159,7 @@ func (s *SQLiteStorage) executeModel(req WorkerRequest, spec ModelSpec, route Mo
 		if in.After != "" && !recordIDPattern.MatchString(in.After) {
 			return nil, ErrInvalidWorkerRequest
 		}
-		rows, err := s.db.Query(`SELECT record_id,schema_version,revision,state,fields_json FROM plugin_model_records WHERE project_id=? AND plugin_id=? AND model_name=? AND record_id>? ORDER BY record_id LIMIT 20`, req.ProjectID, req.PluginID, route.Name, in.After)
+		rows, err := db.Query(`SELECT record_id,schema_version,revision,state,fields_json FROM plugin_model_records WHERE project_id=? AND plugin_id=? AND model_name=? AND record_id>? ORDER BY record_id LIMIT 20`, req.ProjectID, req.PluginID, route.Name, in.After)
 		if err != nil {
 			return nil, err
 		}
@@ -167,7 +178,7 @@ func (s *SQLiteStorage) executeModel(req WorkerRequest, spec ModelSpec, route Mo
 		return nil, ErrInvalidWorkerRequest
 	}
 	read := func() (modelRecord, error) {
-		record, err := scanModel(s.db.QueryRow(`SELECT record_id,schema_version,revision,state,fields_json FROM plugin_model_records WHERE project_id=? AND plugin_id=? AND model_name=? AND record_id=?`, req.ProjectID, req.PluginID, route.Name, in.ID), spec)
+		record, err := scanModel(db.QueryRow(`SELECT record_id,schema_version,revision,state,fields_json FROM plugin_model_records WHERE project_id=? AND plugin_id=? AND model_name=? AND record_id=?`, req.ProjectID, req.PluginID, route.Name, in.ID), spec)
 		if errors.Is(err, sql.ErrNoRows) {
 			return record, ErrModelConflict
 		}
@@ -188,7 +199,7 @@ func (s *SQLiteStorage) executeModel(req WorkerRequest, spec ModelSpec, route Mo
 		if err != nil {
 			return nil, err
 		}
-		result, err := s.db.Exec(`INSERT INTO plugin_model_records(project_id,plugin_id,model_name,record_id,schema_version,revision,state,fields_json) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(project_id,plugin_id,model_name,record_id) DO NOTHING`, req.ProjectID, req.PluginID, route.Name, in.ID, spec.Version, revision, spec.Initial, string(encoded))
+		result, err := db.Exec(`INSERT INTO plugin_model_records(project_id,plugin_id,model_name,record_id,schema_version,revision,state,fields_json) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(project_id,plugin_id,model_name,record_id) DO NOTHING`, req.ProjectID, req.PluginID, route.Name, in.ID, spec.Version, revision, spec.Initial, string(encoded))
 		if err != nil {
 			return nil, err
 		}
@@ -210,7 +221,7 @@ func (s *SQLiteStorage) executeModel(req WorkerRequest, spec ModelSpec, route Mo
 	}
 	var result sql.Result
 	if route.Action == "delete" {
-		result, err = s.db.Exec(`DELETE FROM plugin_model_records WHERE project_id=? AND plugin_id=? AND model_name=? AND record_id=? AND schema_version=? AND revision=?`, req.ProjectID, req.PluginID, route.Name, in.ID, spec.Version, in.Revision)
+		result, err = db.Exec(`DELETE FROM plugin_model_records WHERE project_id=? AND plugin_id=? AND model_name=? AND record_id=? AND schema_version=? AND revision=?`, req.ProjectID, req.PluginID, route.Name, in.ID, spec.Version, in.Revision)
 	} else {
 		if route.Action == "update" {
 			if !modelFieldsValid(spec, in.Fields) {
@@ -235,7 +246,7 @@ func (s *SQLiteStorage) executeModel(req WorkerRequest, spec ModelSpec, route Mo
 		if err != nil {
 			return nil, err
 		}
-		result, err = s.db.Exec(`UPDATE plugin_model_records SET revision=?,state=?,fields_json=? WHERE project_id=? AND plugin_id=? AND model_name=? AND record_id=? AND schema_version=? AND revision=?`, current.Revision, current.State, string(encoded), req.ProjectID, req.PluginID, route.Name, in.ID, spec.Version, in.Revision)
+		result, err = db.Exec(`UPDATE plugin_model_records SET revision=?,state=?,fields_json=? WHERE project_id=? AND plugin_id=? AND model_name=? AND record_id=? AND schema_version=? AND revision=?`, current.Revision, current.State, string(encoded), req.ProjectID, req.PluginID, route.Name, in.ID, spec.Version, in.Revision)
 	}
 	if err != nil {
 		return nil, err
