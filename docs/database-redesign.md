@@ -373,3 +373,14 @@ The existing trusted operator lifecycle service can now invoke revision-checked 
 ### PostgreSQL declared-model persistence
 
 Offline reprovisioning installs the native project-local model table with separate host-only row scope for each plugin and declared model. The explicit trusted operator adapter reuses the existing manifest model validation, CRUD/transition semantics, schema version checks and revision CAS for PostgreSQL, holding the authoritative policy revision through the effect and commit. PostgreSQL RLS denies ordinary application actors and direct writers; the host never supplies raw SQL to workers. The existing Access Management rules stay in the authoritative policy document, not a duplicated model table. Existing SQLite model records are not automatically imported, and mismatched schema versions fail closed. Keep the explicit adapter staged until offline model import, reviewed schema migration, all actor paths and runtime cutover are verified.
+
+### Offline declared-model seed and native admission marker
+
+Freeze legacy writers and verify backups. After seeding the project policy and reprovisioning the project, import each installed declared model using its discovered manifest and the reviewed policy revision:
+
+```sh
+export BRAIN_DATABASE_MIGRATION_OFFLINE=1
+brain database-migration-model-seed PROJECT_ID POLICY_REVISION PLUGIN_ID VERSION MODEL --confirm
+```
+
+The read-only SQLite source is checked against the installed manifest and read in deterministic record order. The import preserves record IDs, field values, states and revisions; it compares canonical SHA-256 and exact record count before and after import, and checks the source again at admission and commit. An empty model also requires an explicit completion marker. The marker and rows commit atomically, and native model commands fail closed when it is absent or has a different schema version. Repeated imports only succeed when source and current destination still match; a changed destination is not overwritten. The bounded seed supports at most 4,096 records and 8 MiB of canonical data per model. Larger models, reviewed version transitions and general runtime cutover require additional migration work. Production gates remain unchanged.

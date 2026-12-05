@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"path/filepath"
 	"testing"
 
 	"brain/internal/database"
@@ -76,6 +77,64 @@ func verifyPostgresDeclaredModels(t *testing.T, ctx context.Context, admin *sql.
 		}
 		if _, err := first.InvokePostgresDeclaredModel(project.WithCaller(ctx, projectID, "public"), store, request("list", "{}"), allow); !errors.Is(err, plugin.ErrActorDenied) {
 			t.Fatalf("anonymous model access: %v", err)
+		}
+		if _, err := run(first, "list", "{}"); !errors.Is(err, plugin.ErrModelSchema) {
+			t.Fatalf("unseeded model treated as empty: %v", err)
+		}
+		path := filepath.Join(t.TempDir(), "models.sqlite")
+		projects, err := project.NewSQLiteStore(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer projects.Close()
+		if err := projects.Create(projectID); err != nil {
+			t.Fatal(err)
+		}
+		legacy := plugin.NewRegistry(1)
+		if err := legacy.Register(m); err != nil {
+			t.Fatal(err)
+		}
+		storage, err := plugin.OpenSQLiteStorage(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer storage.Close()
+		if err := legacy.BindSQLiteStorage(storage); err != nil {
+			t.Fatal(err)
+		}
+		installAccessTestPlugin(t, legacy, projectID, m, &contractWorker{ready: true})
+		if _, err := legacy.InvokeAsOperator(request("create", `{"id":"legacy","fields":{"name":"imported"}}`), "root"); err != nil {
+			t.Fatal(err)
+		}
+		source, err := sql.Open("sqlite", path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer source.Close()
+		seed := func(r *plugin.Registry) (plugin.DeclaredModelSeedResult, error) {
+			return r.SeedLegacyDeclaredModel(operator, source, store, snapshot.Revision, m.ID, m.Version, "item", allow)
+		}
+		imported, err := seed(first)
+		if err != nil || imported.Records != 1 || imported.Reused || len(imported.SHA256) != 64 {
+			t.Fatalf("model seed: %+v %v", imported, err)
+		}
+		repeatedSeed, err := seed(second)
+		if err != nil || !repeatedSeed.Reused || repeatedSeed.SHA256 != imported.SHA256 {
+			t.Fatalf("model seed retry: %+v %v", repeatedSeed, err)
+		}
+		importedRecord, err := run(second, "read", `{"id":"legacy"}`)
+		var importedView struct {
+			Revision string
+			Fields   map[string]any
+		}
+		if err != nil || json.Unmarshal(importedRecord.Payload, &importedView) != nil || importedView.Fields["name"] != "imported" {
+			t.Fatalf("imported model read: %v", err)
+		}
+		if _, err := run(first, "delete", `{"id":"legacy","revision":"`+importedView.Revision+`"}`); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := seed(second); !errors.Is(err, database.ErrSnapshotConflict) {
+			t.Fatalf("model import overwrote a changed destination: %v", err)
 		}
 		calls := 0
 		if _, err := first.InvokePostgresDeclaredModel(operator, store, request("create", `{"id":"one","fields":{"name":"denied"}}`), func() error {

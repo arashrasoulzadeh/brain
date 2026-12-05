@@ -34,6 +34,9 @@ func migrationCommand(args []string) error {
 	if mode == "policy-audit" {
 		return reviewDatabasePolicyAuditCommand(args)
 	}
+	if mode == "model-seed" {
+		return seedDatabaseModelCommand(args)
+	}
 	var reclaimLimit int
 	var auditAfter int64
 	var auditLimit int
