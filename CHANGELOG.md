@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `aa56c615` — 2026-12-05 16:00:52 +0330 — fix(observations): fence durable publication and success receipts across hosts
+  Files: docs/database-redesign.md,internal/plugin/observation_handoff.go internal/plugin/observation_queue.go,internal/plugin/observation_storage.go internal/plugin/server_credential_policy_fence.go,tests/plugin/durable_host_observation_test.go
+- `90fe8d17` — 2026-12-05 12:28:01 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `52896ece` — 2026-12-05 14:15:22 +0330 — fix(database): fence terminal receipt reclamation and recover failed cleanup
   Files: docs/database-redesign.md,internal/plugin/database_observation_reclaim.go internal/plugin/database_observations.go,tests/plugin/database_watch_postgres_test.go
 - `eee987b3` — 2026-12-05 10:44:26 +0000 — docs: update changelog [skip ci]
@@ -98,8 +102,4 @@ Automatically generated from commits on main.
 - `a5a03cf5` — 2026-12-02 21:24:02 +0330 — fix(database): stop cancelled transactions before commit authorization
   Files: internal/database/transaction.go,tests/database/transaction_failure_test.go
 - `6d26872c` — 2026-12-02 17:17:48 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `a6cf6ff4` — 2026-12-02 20:47:23 +0330 — fix(database): pin credential transactions to read committed isolation
-  Files: internal/database/server_credential.go,internal/database/transaction.go tests/database/postgres_test.go,tests/database/server_credential_isolation_postgres_test.go
-- `9c0b6dca` — 2026-12-02 15:17:49 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
