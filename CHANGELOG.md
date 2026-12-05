@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `237d02e3` — 2026-12-06 01:37:00 +0330 — feat(database): add server-credential batch/tx execution, online management, HTTP boundary, and pool isolation
+  Files: docs/database-redesign.md,internal/admin/postgres_credentials.go internal/app/server_credential_http.go,internal/database/server_credential_batch.go internal/plugin/server_credential_database.go,tests/admin/postgres_credentials_test.go tests/app/server_credential_http_test.go,tests/database/postgres_test.go tests/database/principal_pool_isolation_postgres_test.go,tests/plugin/database_watch_websocket_postgres_test.go tests/plugin/server_credential_database_test.go
+- `1cdfd494` — 2026-12-05 21:58:41 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `efe1c0af` — 2026-12-06 01:28:22 +0330 — feat(database): add realtime WebSocket database watches, public/renew routes, and cross-host watch store
   Files: docs/database-redesign.md,internal/app/project_http.go internal/database/provision.go,internal/database/watch.go internal/database/watch_store.go,internal/plugin/access_management.go internal/plugin/database_observations.go,internal/plugin/database_watch.go internal/plugin/database_watch_storage.go,internal/plugin/published_database_read.go internal/plugin/websocket_database_watch.go,internal/plugin/websocket_gateway.go internal/plugin/websocket_registry.go,internal/plugin/websocket_ticket.go plugins/database/plugin.yaml,plugins/sdk-typescript/src/manifest-operations.generated.d.ts tests/database/postgres_test.go,tests/database/watch_public_test.go tests/database/watch_store_postgres_test.go,tests/plugin/database_watch_websocket_postgres_test.go tests/plugin/database_watch_websocket_test.go,todo.md
 - `b24da524` — 2026-12-05 21:47:20 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: docs/database-redesign.md,internal/database/project_policy.go internal/database/provision.go,tests/database/postgres_test.go tests/database/project_policy_postgres_test.go
 - `86f94eb1` — 2026-12-05 16:22:19 +0330 — Merge verified project policy lock-order fix
   Files: 
-- `84ab26d7` — 2026-12-05 12:40:30 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `be4e07ee` — 2026-12-05 16:09:26 +0330 — fix(project): prevent policy-reservation deadlock on SQLite reads
-  Files: internal/project/project.go,tests/project/storage_boundaries_test.go
