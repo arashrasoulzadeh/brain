@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `8ecbaa44` — 2026-12-05 16:33:25 +0330 — feat(database): seed scoped PostgreSQL policy from frozen legacy storage
+  Files: cmd/brain/database_migration.go,cmd/brain/database_policy_seed.go docs/database-redesign.md,internal/plugin/project_policy_migration.go tests/cli/test_cli.py,tests/plugin/database_policy_seed_postgres_test.go tests/plugin/database_published_function_postgres_test.go,todo.md
+- `33c39243` — 2026-12-05 12:59:36 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `8545af89` — 2026-12-05 16:29:06 +0330 — Merge verified PostgreSQL project policy authority foundation
   Files: 
 - `12e9f7bd` — 2026-12-05 12:56:21 +0000 — docs: update changelog [skip ci]
@@ -98,8 +102,4 @@ Automatically generated from commits on main.
 - `7779ad7b` — 2026-12-02 23:44:21 +0330 — fix(broker): reclaim abandoned expired invocation credentials
   Files: internal/plugin/broker.go,tests/plugin/broker_expiry_test.go
 - `a0e155e5` — 2026-12-02 20:09:38 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `cba453e4` — 2026-12-02 23:19:07 +0330 — test(database): verify credential receipt recovery and revocation across independent hosts
-  Files: tests/database/postgres_test.go,tests/database/server_credential_cross_host_postgres_test.go
-- `0ff6a7bb` — 2026-12-02 19:33:13 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
