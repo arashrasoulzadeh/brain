@@ -22,6 +22,7 @@ func verifyAdvancedSchema(t *testing.T, ctx context.Context, admin *sql.DB, proj
 	}
 	allow := func() error { return nil }
 	actor := "operator:integration"
+	verifyForeignKeyMigration(t, ctx, admin, projectID, run)
 	created, err := run(projectID, actor, "records.insert", `{"table":"advanced_items","fields":{},"idempotency_key":"defaults"}`, allow)
 	if err != nil {
 		t.Fatal(err)

@@ -18,14 +18,16 @@ type MigrationDefinition struct {
 }
 
 type MigrationStep struct {
-	Kind    string            `json:"kind"`
-	Name    string            `json:"name,omitempty"`
-	NewName string            `json:"new_name,omitempty"`
-	Column  *ColumnDefinition `json:"column,omitempty"`
-	Index   *IndexDefinition  `json:"index,omitempty"`
-	Unique  *UniqueDefinition `json:"unique,omitempty"`
-	Default json.RawMessage   `json:"default,omitempty"`
-	Check   *CheckDefinition  `json:"check,omitempty"`
+	Kind                 string                `json:"kind"`
+	Name                 string                `json:"name,omitempty"`
+	NewName              string                `json:"new_name,omitempty"`
+	Column               *ColumnDefinition     `json:"column,omitempty"`
+	Index                *IndexDefinition      `json:"index,omitempty"`
+	Unique               *UniqueDefinition     `json:"unique,omitempty"`
+	Default              json.RawMessage       `json:"default,omitempty"`
+	Check                *CheckDefinition      `json:"check,omitempty"`
+	ForeignKey           *ForeignKeyDefinition `json:"foreign_key,omitempty"`
+	ReferenceFingerprint string                `json:"reference_fingerprint,omitempty"`
 }
 
 func validFingerprint(value string) bool {
@@ -59,10 +61,23 @@ func BuildMigrationPlan(namespace Namespace, table Table, definition MigrationDe
 	names := map[string]bool{definition.Table: true}
 	plan := make([]string, 0, len(definition.Steps))
 	for _, step := range definition.Steps {
-		if (step.Default != nil && step.Kind != "set_default") || (step.Check != nil && step.Kind != "add_check") {
+		if (step.Default != nil && step.Kind != "set_default") || (step.Check != nil && step.Kind != "add_check") ||
+			((step.ForeignKey != nil || step.ReferenceFingerprint != "") && step.Kind != "add_foreign_key") {
 			return nil, ErrQuery
 		}
 		switch step.Kind {
+		case "add_foreign_key":
+			// A two-table reviewed migration must be independent of other
+			// column or schema changes. Reuse the creation-time key compiler.
+			if len(definition.Steps) != 1 || step.ForeignKey == nil || !validFingerprint(step.ReferenceFingerprint) ||
+				step.Name != "" || step.NewName != "" || step.Column != nil || step.Index != nil || step.Unique != nil {
+				return nil, ErrQuery
+			}
+			constraints, _, err := schemaObjectPlan(namespace, TableDefinition{Name: table.Name, ForeignKeys: []ForeignKeyDefinition{*step.ForeignKey}}, target, allowed)
+			if err != nil {
+				return nil, err
+			}
+			return []string{"ALTER TABLE " + target + " ADD " + constraints[0]}, nil
 		case "set_default", "drop_default", "set_not_null", "drop_not_null":
 			if step.NewName != "" || step.Column != nil || step.Index != nil || step.Unique != nil || step.Name == "id" || !allowed[step.Name] {
 				return nil, ErrQuery

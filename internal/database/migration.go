@@ -155,6 +155,9 @@ func ApplyMigration(ctx context.Context, pool *sql.DB, projectID string, definit
 	if err != nil {
 		return MigrationResult{}, err
 	}
+	if err := validateForeignKeyMigration(ctx, tx, ns, table, policy, before, definition, mode != "preview"); err != nil {
+		return MigrationResult{}, err
+	}
 	result := MigrationResult{Table: table.Name, Version: definition.Version, Fingerprint: before, Statements: plan}
 	if mode == "preview" {
 		return result, nil
@@ -166,6 +169,9 @@ func ApplyMigration(ctx context.Context, pool *sql.DB, projectID string, definit
 		return MigrationResult{}, err
 	}
 	if err := verifyFingerprint(ctx, tx, ns, table.Name); err != nil {
+		return MigrationResult{}, err
+	}
+	if err := validateForeignKeyMigration(ctx, tx, ns, table, policy, before, definition, false); err != nil {
 		return MigrationResult{}, err
 	}
 	for _, statement := range plan {
