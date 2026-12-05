@@ -3,12 +3,24 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `88d43782` — 2026-12-05 20:42:56 +0330 — Merge verified native session management and durable audit
+  Files: 
+- `905c88eb` — 2026-12-05 20:42:22 +0330 — Merge verified offline PostgreSQL session authority migration
+  Files: 
+- `c9a5f2c4` — 2026-12-05 17:03:10 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
+- `9e178dc2` — 2026-12-05 20:32:57 +0330 — feat(database): audit native access-session restrictions through operator policy
+  Files: cmd/brain/database_migration.go,cmd/brain/database_session_audit.go docs/database-redesign.md,internal/admin/postgres_policy.go internal/database/project_session.go,internal/database/project_session_audit.go internal/database/provision.go,internal/plugin/project_policy_session_management.go tests/cli/test_cli.py,tests/database/project_policy_postgres_test.go tests/database/project_session_postgres_test.go,tests/plugin/database_user_routes_postgres_test.go
 - `ed42f58d` — 2026-12-05 20:31:04 +0330 — Merge verified PostgreSQL-authenticated published record routes
   Files: 
 - `1a756b84` — 2026-12-05 20:29:40 +0330 — Merge verified PostgreSQL access-session authority and transaction fencing
   Files: 
+- `ea746e56` — 2026-12-05 20:28:25 +0330 — test(database): grant complete Auth manifest to native user fixture
+  Files: tests/plugin/database_user_routes_postgres_test.go
 - `86018dc3` — 2026-12-05 20:28:19 +0330 — test(database): grant complete Auth manifest to native user fixture
   Files: tests/plugin/database_user_routes_postgres_test.go
+- `f3d5f87d` — 2026-12-05 20:25:04 +0330 — feat(database): migrate legacy project access-session authority offline
+  Files: cmd/brain/database_migration.go,cmd/brain/database_session_seed.go docs/database-redesign.md,internal/plugin/project_policy_session_seed.go tests/cli/test_cli.py,tests/plugin/database_user_routes_postgres_test.go
 - `384ed69f` — 2026-12-05 16:53:54 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
 - `5b0de646` — 2026-12-05 20:22:47 +0330 — feat(database): bind published user record routes to PostgreSQL session authority
@@ -90,16 +102,4 @@ Automatically generated from commits on main.
 - `ab2a64cd` — 2026-12-05 14:09:27 +0330 — fix(database): fence native observation leases and atomic handoff
   Files: docs/database-redesign.md,internal/plugin/database_delivery_policy.go internal/plugin/database_observations.go,internal/plugin/database_watch.go internal/plugin/observation_handoff.go,internal/plugin/server_credential_policy_fence.go tests/plugin/database_watch_postgres_test.go
 - `91b24219` — 2026-12-05 10:38:18 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `5b0eec4a` — 2026-12-05 14:04:42 +0330 — fix(database): fence watch operations against durable policy revocation
-  Files: docs/database-redesign.md,internal/plugin/database_watch.go internal/plugin/database_watch_storage.go,internal/plugin/server_credential_policy_fence.go tests/plugin/database_watch_postgres_test.go
-- `c8228d79` — 2026-12-05 10:29:53 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `343fbbc3` — 2026-12-05 13:58:17 +0330 — Merge verified relational policy fencing
-  Files: docs/database-redesign.md
-- `1eb6fef4` — 2026-12-05 10:27:29 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `ab40c568` — 2026-12-05 13:57:08 +0330 — Merge verified trusted host credential execution
-  Files: 
-- `b84a511e` — 2026-12-05 09:56:25 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
