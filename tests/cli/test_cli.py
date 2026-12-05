@@ -174,6 +174,43 @@ class CLITest(unittest.TestCase):
             self.cli(command, "alpha", "100", "--confirm", expected=1,
                      contains="relational storage unavailable", **env)
 
+    def test_credential_secret_commands_validate_before_mutation(self):
+        issue = "database-migration-credential-issue"
+        rotate = "database-migration-credential-rotate"
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "projects.sqlite"
+            with sqlite3.connect(path) as connection:
+                connection.execute("CREATE TABLE projects (id TEXT PRIMARY KEY, active INTEGER NOT NULL)")
+                connection.executemany("INSERT INTO projects VALUES (?, ?)", [("alpha", 1), ("disabled", 0)])
+            scope = Path(directory) / "scope.json"
+            output = Path(directory) / "bearer"
+            scope.write_text('[{"database":"database","table":"items","operation":"read","read_columns":["id"]}]',
+                             encoding="utf-8")
+            env = dict(PROJECTS_FILE=str(path), BRAIN_DATABASE_MIGRATION_OFFLINE="1",
+                       BRAIN_DATABASE_DSN="", BRAIN_DATABASE_MIGRATION_DSN="")
+            self.cli(issue, "alpha", scope, "3600", output, expected=1, contains="usage:", **env)
+            self.cli(issue, "alpha", scope, "0", output, "--confirm", expected=1,
+                     contains="credential lifetime", **env)
+            self.cli(issue, "disabled", scope, "3600", output, "--confirm", expected=1,
+                     contains="active project required", **env)
+            self.cli(issue, "alpha", scope, "3600", output, "--confirm", expected=1,
+                     contains="relational storage unavailable", **env)
+            self.assertFalse(output.exists())
+            output.write_text("existing", encoding="utf-8")
+            self.cli(issue, "alpha", scope, "3600", output, "--confirm", expected=1,
+                     contains="output must not already exist", **env)
+            self.assertEqual(output.read_text(encoding="utf-8"), "existing")
+            output.unlink()
+            self.cli(rotate, "alpha", "a" * 32, "0", "3600", output, "--confirm",
+                     expected=1, contains="invalid credential generation", **env)
+            self.cli(rotate, "alpha", "a" * 32, "1", "3600", output, "--confirm",
+                     expected=1, contains="relational storage unavailable", **env)
+            scope.write_text('[{"database":"database","table":"items","table":"other","operation":"read"}]',
+                             encoding="utf-8")
+            self.cli(issue, "alpha", scope, "3600", output, "--confirm", expected=1,
+                     contains="invalid credential scope", **env)
+            self.assertFalse(output.exists())
+
     def test_database_migration_validates_before_connecting(self):
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "projects.sqlite"
