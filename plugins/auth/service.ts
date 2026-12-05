@@ -185,10 +185,9 @@ function listAccounts(state: AuthState, projectId: string, after: string) {
       username: session.username, userId: projectUserID(projectId, session.username), guest: true, activeSessions: 1,
     });
   }
-  const matches = [...users.values()].filter(user => user.username > after)
-    .sort((a, b) => a.username < b.username ? -1 : a.username > b.username ? 1 : 0);
-  const rows = matches.slice(0, 50);
-  return { rows, next: matches.length > 50 ? rows[49].username : "" };
+  const matches = [...users.keys()].filter(username => username > after).sort();
+  const rows = matches.slice(0, 50).map(username => users.get(username)!);
+  return { rows, next: matches.length > 50 ? matches[49] : "" };
 }
 
 function revokeSessions(state: AuthState, projectId: string, username: string) {

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { dispatchRequest } from "../../plugins/auth/service.js";
+import { AccountSignup } from "../../plugins/auth/accounts.js";
+import { GuestSessionIssuer } from "../../plugins/auth/sessions.js";
 import { pluginRequest, type PluginContext, type InvocationActor } from "../../plugins/sdk-typescript/src/index.js";
 
 const projectId = "durable-auth";
@@ -131,4 +133,17 @@ test("durable operator session summaries reject inconsistent counts and guest ac
   const guestContext = authContext("auth.admin.accounts.suspend", "auth.admin.manage", guest, operator, events);
   await assert.rejects(async () => dispatchRequest("suspendAccount", durable("auth.admin.accounts.suspend", { username: guest }, {}), guestContext), /registered account required/);
   assert.deepEqual(events, ["account.status.changed"]);
+});
+
+test("durable authentication rejects a successful operation without its required stored effect", async (t) => {
+  // Inject a faulty service result, not a bypass of the durable dispatcher.
+  // A nominal success must not issue an account or session receipt without
+  // the matching state created by the service.
+  t.mock.method(AccountSignup.prototype, "signup", async () => ({ username: "alice", userId: projectId + ":alice" }));
+  await assert.rejects(async () => dispatchRequest("signup", durable("auth.signup", { username: "alice", password: "fixture-password" }, {}), authContext("auth.signup")), /account state missing/);
+  const result = { username: "guest-0123456789abcdef", userId: projectId + ":guest-0123456789abcdef", guest: true };
+  const issue = t.mock.method(GuestSessionIssuer.prototype, "guest", () => result as unknown as ReturnType<GuestSessionIssuer["guest"]>);
+  await assert.rejects(async () => dispatchRequest("guest", durable("auth.guest", {}, {}), authContext("auth.guest")), /session state missing/);
+  issue.mock.mockImplementation(() => ({ ...result, token: "a".repeat(64) }));
+  await assert.rejects(async () => dispatchRequest("guest", durable("auth.guest", {}, {}), authContext("auth.guest")), /session state missing/);
 });

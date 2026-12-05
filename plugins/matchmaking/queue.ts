@@ -72,15 +72,17 @@ export class TicketReader {
 
 export class TicketMatcher {
   constructor(private readonly runtime: QueueRuntime) {}
-  match(projectId: string, scope: string, matchSize: number) {
+  match(projectId: string, scope: string, matchSize: number, beforeCommit?: () => void) {
     validateProjectId(projectId);
     validateIdentifier(scope, "invalid matchmaking scope");
     const key = `${projectId}:${scope}`;
     const queue = this.runtime.queues.get(key) ?? [];
     if (!Number.isSafeInteger(matchSize) || matchSize < 1 || queue.length < matchSize) return [];
-    const matched = queue.slice(0, matchSize);
-    this.runtime.queues.set(key, queue.slice(matchSize));
-    return matched.map((ticket) => ({ ...ticket }));
+    const matched = queue.slice(0, matchSize).map((ticket) => ({ ...ticket }));
+    const remaining = queue.slice(matchSize);
+    beforeCommit?.();
+    this.runtime.queues.set(key, remaining);
+    return matched;
   }
 }
 
@@ -138,10 +140,11 @@ export class AssignmentCreator {
     if (expectedRevision !== this.runtime.lifecycleRevision)
       throw new Error("stale matchmaking lifecycle revision");
     if (!Number.isSafeInteger(matchSize) || matchSize < 1) return null;
-    const tickets = this.matcher.match(projectId, scope, matchSize);
+    const tickets = this.matcher.match(projectId, scope, matchSize, () => {
+      if (expectedRevision !== this.runtime.lifecycleRevision)
+        throw new Error("stale matchmaking lifecycle revision");
+    });
     if (tickets.length !== matchSize) return null;
-    if (expectedRevision !== this.runtime.lifecycleRevision)
-      throw new Error("stale matchmaking lifecycle revision");
     return {
       id: `${projectId}:${scope}:assignment-${++this.runtime.decisionSequence}`,
       projectId,

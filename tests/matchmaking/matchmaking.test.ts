@@ -1,3 +1,6 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { AssignmentCreator, createQueueRuntime, TicketEnqueuer, TicketReader } from "../../plugins/matchmaking/queue.js";
 import {
   MatchmakingConfigReader,
   MatchmakingConfigStatus,
@@ -173,3 +176,24 @@ try {
 pausedQueue.resumeAssignments("dev");
 if (pausedQueue.enqueue("dev", "ranked", "user-14").playerId !== "user-14")
   throw new Error("resumed project rejected a new matchmaking ticket");
+
+test("a lifecycle revision change during matching preserves FIFO tickets and decision sequence", (t) => {
+  const runtime = createQueueRuntime();
+  const enqueuer = new TicketEnqueuer(runtime);
+  const reader = new TicketReader(runtime);
+  const assigner = new AssignmentCreator(runtime);
+  const first = enqueuer.enqueue("dev", "ranked", "first", 1000);
+  const second = enqueuer.enqueue("dev", "ranked", "second", 1100);
+  const originalGet = runtime.queues.get.bind(runtime.queues);
+  const read = t.mock.method(runtime.queues, "get", (key: string) => {
+    runtime.lifecycleRevision++;
+    return originalGet(key);
+  });
+  assert.throws(() => assigner.assign("dev", "ranked", 2, 2000, 0), /stale matchmaking lifecycle revision/);
+  read.mock.restore();
+  assert.deepEqual(reader.peek("dev", "ranked"), [first, second]);
+  assert.equal(runtime.decisionSequence, 0);
+  assert.deepEqual(assigner.assign("dev", "ranked", 2, 2000, 1)?.ticketIds, [first.id, second.id]);
+  assert.deepEqual(reader.peek("dev", "ranked"), []);
+  assert.equal(runtime.decisionSequence, 1);
+});
