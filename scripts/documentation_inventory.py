@@ -17,7 +17,8 @@ def audit(root: Path) -> str:
         routes.add(pattern if " " in pattern else "ANY " + pattern)
     documented_routes = set(re.findall(r'^\| `((?:GET|POST|DELETE|ANY|PUT|PATCH) /[^`]+)` \|', http, re.M))
     route_count = exact("HTTP route documentation", routes, documented_routes)
-    admin_source = (root / "internal/app/admin.go").read_text().split("func requiresAdminConfirmation")[0]
+    router_source = (root / "internal/router/router.go").read_text()
+    admin_source = 'case "project.create":' + router_source.split('case "project.create":', 1)[1].split("default:", 1)[0]
     operations = {op for line in re.findall(r'^\s*case ([^:\n]+):', admin_source, re.M) for op in re.findall(r'"([a-z][a-z.-]+)"', line)}
     admin_doc, function_doc = http.split("## Function commands", 1)
     documented_ops = set(re.findall(r'^\| `([a-z][a-z.-]+)` \|', admin_doc, re.M))

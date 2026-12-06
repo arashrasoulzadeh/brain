@@ -20,6 +20,9 @@ This is the HTTP surface mounted by the current application in [app.go](../inter
 | `GET /_system/admin/neurons` | Operator bearer | Global Cortex connection and capacity snapshot (`configured`, `snapshot`); an unconfigured scheduler is not reported as an empty healthy pool. |
 | `POST /_system/admin/neurons` | Operator bearer | Confirmed Neuron management command (`id`, `action`, `confirmed`); see Neuron management below. |
 | `POST /_system/admin/actions` | Operator bearer | Server-wide lifecycle and project-creation commands. |
+| `GET /_system/router/operations` | Operator bearer | Unified router discovery of system-scoped operations and JSON schemas shared by HTTP, MCP, and CLI. |
+| `POST /_system/router/dispatch` | Operator bearer | Unified router RPC execution for system-scoped operations (`operation`, `input`, `confirmed`). |
+| `POST /_system/mcp` | Operator bearer | Streamable HTTP MCP JSON-RPC 2.0 endpoint exposing system-scoped router operations as MCP tools. |
 | `GET /{project}/admin/plugins` | Operator bearer | Installed plugin catalog within resolved project. |
 | `GET /{project}/admin/functions` | Operator bearer | Function drafts within resolved project. |
 | `POST /{project}/admin/functions` | Operator bearer | Function draft and publication commands. |
@@ -28,6 +31,9 @@ This is the HTTP surface mounted by the current application in [app.go](../inter
 | `POST /{project}/admin/files/blob` | Operator bearer | Confirmed raw file upload; project limit up to 1 GB. |
 | `GET /{project}/admin/files/blob` | Operator bearer | Download an authorized file as a binary attachment. |
 | `POST /{project}/admin/actions` | Operator bearer | Project plugin, grant, invocation and data commands. |
+| `GET /{project}/router/operations` | Public, project user, or operator bearer | Unified router discovery of project-scoped host and manifest-declared plugin operations visible to the caller's auth boundary. |
+| `POST /{project}/router/dispatch` | Public, project user, or operator bearer | Unified router RPC execution for project-scoped host and manifest-declared plugin operations (`operation`, `input`, `confirmed`). |
+| `POST /{project}/mcp` | Public, project user, or operator bearer | Streamable HTTP MCP JSON-RPC 2.0 endpoint exposing project-scoped router operations as MCP tools. |
 | `ANY /{project}/functions/{function_name}` | Anonymous or authorized bearer | Published functions; only their declared GET, POST, PUT or PATCH method is accepted. Missing/private/denied calls return 404; admitted calls with no execution capacity return 503, execution deadlines return 504, and runtime/result failures return 500. |
 | `POST /{project}/ws` | Project user bearer | Request a one-time ticket for a declared socket route. |
 | `GET /{project}/ws` | Project connection ticket | Upgrade to a single project-scoped worker route. |

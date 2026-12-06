@@ -107,6 +107,11 @@ func socketBearer(r *http.Request) string {
 }
 
 func (g *webSocketGateway) issue(w http.ResponseWriter, r *http.Request, projectID, origin string) {
+	token := socketBearer(r)
+	if len(r.Header.Values("Authorization")) > 0 && token == "" {
+		http.Error(w, "user session required", http.StatusUnauthorized)
+		return
+	}
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096))
 	decoder.DisallowUnknownFields()
 	var input struct {
@@ -115,7 +120,15 @@ func (g *webSocketGateway) issue(w http.ResponseWriter, r *http.Request, project
 		Ticket string `json:"ticket,omitempty"`
 		After  string `json:"after,omitempty"`
 	}
-	if decoder.Decode(&input) != nil || decoder.Decode(new(any)) != io.EOF ||
+	if err := decoder.Decode(&input); err != nil {
+		if token == "" {
+			http.Error(w, "user session required", http.StatusUnauthorized)
+			return
+		}
+		http.Error(w, "invalid socket route", http.StatusBadRequest)
+		return
+	}
+	if decoder.Decode(new(any)) != io.EOF ||
 		!strings.HasPrefix(input.Path, "/") || strings.ContainsAny(input.Path, "%\\?#") {
 		http.Error(w, "invalid socket route", http.StatusBadRequest)
 		return
@@ -128,7 +141,6 @@ func (g *webSocketGateway) issue(w http.ResponseWriter, r *http.Request, project
 		http.Error(w, "invalid socket route", http.StatusBadRequest)
 		return
 	}
-	token := socketBearer(r)
 	if token == "" {
 		http.Error(w, "user session required", http.StatusUnauthorized)
 		return
