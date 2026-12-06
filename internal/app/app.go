@@ -7,13 +7,16 @@ import (
 
 	"brain/internal/admin"
 	"brain/internal/cortex"
+	"brain/internal/mcp"
 	"brain/internal/operator"
 	"brain/internal/project"
+	"brain/internal/router"
 )
 
 // Server owns the HTTP routes for the application process.
 type Server struct {
 	mux              *http.ServeMux
+	router           *router.Router
 	readiness        func(context.Context) error
 	projects         *project.Store
 	neuronScheduler  *cortex.Scheduler
@@ -22,6 +25,9 @@ type Server struct {
 	metricsEnabled   bool
 	shutdown         func()
 }
+
+// Router returns the unified operation router backing HTTP, MCP, and CLI surfaces.
+func (s *Server) Router() *router.Router { return s.router }
 
 func newServer() *Server {
 	s := &Server{mux: http.NewServeMux()}
@@ -70,6 +76,7 @@ func NewServerWithAdmin(adminService *admin.LifecycleService) *Server {
 	server := newServer()
 	if adminService != nil {
 		server.projects = adminService.ProjectStore()
+		server.router = router.New(adminService, nil)
 		server.mux.Handle("POST /_system/admin/actions", adminNamespaceHandler(AdminHandler(adminService), true))
 		server.mux.Handle("POST /{project}/admin/actions", ProjectCommandHandler(adminNamespaceHandler(AdminHandler(adminService), false)))
 	}
@@ -82,6 +89,8 @@ func NewServerWithOperatorAdmin(adminService *admin.LifecycleService, sessions *
 		return server
 	}
 	server.projects = adminService.ProjectStore()
+	server.router = router.New(adminService, sessions)
+	mcpServer := mcp.NewServer(server.router)
 	mux := server.mux
 	mux.Handle("POST /_system/admin/session", OperatorSessionHandler(sessions, digest))
 	mux.Handle("DELETE /_system/admin/session", OperatorLogoutHandler(sessions))
@@ -92,6 +101,9 @@ func NewServerWithOperatorAdmin(adminService *admin.LifecycleService, sessions *
 	mux.Handle("GET /_system/admin/neurons", server.neuronStatusHandler(sessions))
 	mux.Handle("POST /_system/admin/neurons", server.neuronControlHandler(sessions))
 	mux.Handle("POST /_system/admin/actions", adminNamespaceHandler(AuthenticatedAdminHandler(adminService, sessions), true))
+	mux.Handle("GET /_system/router/operations", RouterOperationsHandler(server.router, router.ScopeSystem))
+	mux.Handle("POST /_system/router/dispatch", RouterDispatchHandler(server.router, router.ScopeSystem))
+	mux.Handle("POST /_system/mcp", mcpServer.HTTPHandler(router.ScopeSystem))
 
 	mux.Handle("POST /{project}/admin/actions", AuthenticatedProjectCommandHandler(adminNamespaceHandler(AuthenticatedAdminHandler(adminService, sessions), false), sessions))
 	mux.Handle("GET /{project}/admin/plugins", ProjectQueryHandler(AuthenticatedPluginsHandler(adminService, sessions)))
@@ -101,6 +113,9 @@ func NewServerWithOperatorAdmin(adminService *admin.LifecycleService, sessions *
 	mux.Handle("GET /{project}/admin/routes", AuthenticatedProjectRoutesHandler(adminService, sessions))
 	mux.Handle("POST /{project}/admin/files/blob", AuthenticatedFileTransferHandler(adminService, sessions))
 	mux.Handle("GET /{project}/admin/files/blob", AuthenticatedFileTransferHandler(adminService, sessions))
+	mux.Handle("GET /{project}/router/operations", RouterOperationsHandler(server.router, router.ScopeProject))
+	mux.Handle("POST /{project}/router/dispatch", RouterDispatchHandler(server.router, router.ScopeProject))
+	mux.Handle("POST /{project}/mcp", mcpServer.HTTPHandler(router.ScopeProject))
 	mux.Handle("/{project}/functions/{function_name}", PublicFunctionHandler(adminService))
 	socket := adminService.WebSocketHandler()
 	mux.Handle("GET /{project}/ws", socket)

@@ -65,6 +65,11 @@ func withAPIEnvelope(next http.Handler) http.Handler {
 			next.ServeHTTP(w, r)
 			return
 		}
+		// MCP Streamable HTTP speaks native JSON-RPC 2.0 (including 202 Accepted notifications).
+		if r.Method == http.MethodPost && (r.URL.Path == "/_system/mcp" || (strings.Count(r.URL.Path, "/") == 2 && strings.HasSuffix(r.URL.Path, "/mcp"))) {
+			next.ServeHTTP(w, r)
+			return
+		}
 		// Only this reserved authenticated binary download uses the streaming writer.
 		if r.Method == http.MethodGet && strings.Count(r.URL.Path, "/") == 4 && strings.HasSuffix(r.URL.Path, "/admin/files/blob") {
 			next.ServeHTTP(w, r)

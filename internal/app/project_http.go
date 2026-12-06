@@ -10,8 +10,8 @@ import (
 
 	"brain/internal/admin"
 	"brain/internal/operator"
-	"brain/internal/plugin"
 	"brain/internal/project"
+	"brain/internal/router"
 )
 
 func projectIdentity(r *http.Request) (project.Project, bool) {
@@ -140,26 +140,23 @@ func AuthenticatedProjectRoutesHandler(service *admin.LifecycleService, sessions
 			http.NotFound(w, r)
 			return
 		}
-		if _, ok := operatorActorFromRequest(sessions, r); !ok {
-			http.Error(w, "forbidden", http.StatusForbidden)
+		res, err := router.New(service, sessions).Execute(r.Context(), router.Request{
+			Operation: "project.routes.list",
+			Scope:     router.ScopeProject,
+			ProjectID: p.ID,
+			Auth:      routerAuthFromHTTP(r),
+			Surface:   "http",
+		})
+		if err != nil {
+			writeRouterError(w, err)
 			return
 		}
-		w.Header().Set("Content-Type", "application/json")
-		routes := service.ProjectHTTPRoutes(p.ID)
-		namespace := p.Slug
-		if namespace == "" {
-			namespace = p.ID
-		}
-		for i := range routes {
-			routes[i].Path = "/" + namespace + routes[i].Path
-		}
-		_ = json.NewEncoder(w).Encode(routes)
+		writeRouterResponse(w, res)
 	})
 }
 
-// PluginHTTPHandler resolves declared HTTP routes against the current
-// installation snapshot, then delegates authorization and commit guards to
-// the existing isolated worker invocation pipeline.
+// PluginHTTPHandler is the thin HTTP presentation adapter over router.Router
+// for manifest-declared plugin routes under /{project}/{resource...}.
 func PluginHTTPHandler(service *admin.LifecycleService, sessions *operator.Store) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p, ok := projectIdentity(r)
@@ -172,121 +169,41 @@ func PluginHTTPHandler(service *admin.LifecycleService, sessions *operator.Store
 			http.NotFound(w, r)
 			return
 		}
-		route, found := service.MatchHTTPRoute(p.ID, r.Method, "/"+relative)
-		if !found {
-			http.NotFound(w, r)
-			return
-		}
-		credential := ""
-		switch route.Auth {
-		case "operator":
-			actor, authenticated := operatorActorFromRequest(sessions, r)
-			if !authenticated {
-				http.Error(w, "forbidden", http.StatusForbidden)
-				return
-			}
-			credential = actor.ID
-		case "user":
-			token, valid := operatorBearerToken(r)
-			if !valid {
-				http.Error(w, "forbidden", http.StatusForbidden)
-				return
-			}
-			credential = token
-		case "public":
-		default:
-			http.Error(w, "forbidden", http.StatusForbidden)
-			return
-		}
-		if route.PluginID == "auth" {
-			w.Header().Set("Cache-Control", "no-store")
-			if (route.Operation == "auth.resume" || route.Operation == "auth.refresh") && r.URL.RawQuery != "" {
-				http.Error(w, "auth recovery requires a JSON body", http.StatusBadRequest)
-				return
-			}
-		}
-		fields := make(map[string]json.RawMessage)
+		queryParams := make(map[string]string)
 		for key, values := range r.URL.Query() {
 			if len(values) != 1 {
 				http.Error(w, "invalid query", http.StatusBadRequest)
 				return
 			}
-			encoded, _ := json.Marshal(values[0])
-			fields[key] = encoded
+			queryParams[key] = values[0]
 		}
+		var body []byte
 		if r.Method != http.MethodGet {
 			input, err := io.ReadAll(io.LimitReader(r.Body, 1<<20+1))
 			if err != nil || len(input) > 1<<20 {
 				http.Error(w, "invalid request body", http.StatusBadRequest)
 				return
 			}
-			if len(bytes.TrimSpace(input)) > 0 {
-				body, err := parseRequestJSONObject(input)
-				if err != nil {
-					http.Error(w, "invalid JSON object", http.StatusBadRequest)
-					return
-				}
-				for key, value := range body {
-					if _, duplicate := fields[key]; duplicate {
-						http.Error(w, "conflicting request fields", http.StatusBadRequest)
-						return
-					}
-					fields[key] = value
-				}
-			}
+			body = input
 		}
-		for key, value := range route.Params {
-			if supplied, exists := fields[key]; exists {
-				var typed string
-				if json.Unmarshal(supplied, &typed) != nil || typed != value {
-					http.Error(w, "conflicting route parameter", http.StatusBadRequest)
-					return
-				}
-			}
-			encoded, _ := json.Marshal(value)
-			fields[key] = encoded
-		}
-		if !checkedRawIdentity(p, fields) {
-			http.Error(w, "conflicting project identity", http.StatusBadRequest)
-			return
-		}
-		// Client-supplied identity is never forwarded to an isolated worker.
-		delete(fields, "project_id")
-		delete(fields, "projectId")
-		delete(fields, "project")
-		payload, err := json.Marshal(fields)
+		res, err := router.New(service, sessions).Execute(r.Context(), router.Request{
+			Scope:       router.ScopeProject,
+			ProjectID:   p.ID,
+			HTTPMethod:  r.Method,
+			HTTPPath:    "/" + relative,
+			RawQuery:    r.URL.RawQuery,
+			QueryParams: queryParams,
+			Input:       body,
+			Auth:        routerAuthFromHTTP(r),
+			Surface:     "http",
+		})
 		if err != nil {
-			http.Error(w, "invalid payload", http.StatusBadRequest)
-			return
-		}
-		if route.PluginID == "database" && (strings.HasPrefix(route.Operation, "database.published.user.watch.") || strings.HasPrefix(route.Operation, "database.published.public.watch.")) {
-			w.Header().Set("Cache-Control", "no-store")
-		}
-		response, err := service.InvokeHTTPRouteContext(r.Context(), p.ID, route, payload, credential)
-		if err != nil {
-			status := http.StatusForbidden
-			if errors.Is(err, plugin.ErrTableRevision) || errors.Is(err, plugin.ErrModelConflict) {
-				status = http.StatusConflict
+			if res.NoStore {
+				w.Header().Set("Cache-Control", "no-store")
 			}
-			if errors.Is(err, plugin.ErrNotInstalled) || errors.Is(err, plugin.ErrDisabled) || errors.Is(err, plugin.ErrNotReady) || errors.Is(err, plugin.ErrNotRegistered) || errors.Is(err, plugin.ErrProjectInvalid) {
-				status = http.StatusNotFound
-			}
-			http.Error(w, http.StatusText(status), status)
+			writeRouterError(w, err)
 			return
 		}
-		if !response.Success || response.ErrorCode != "" {
-			http.Error(w, "plugin invocation rejected", http.StatusBadRequest)
-			return
-		}
-		if len(response.Payload) > 0 && !json.Valid(response.Payload) {
-			http.Error(w, "invalid plugin response", http.StatusBadGateway)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		if len(response.Payload) == 0 {
-			_, _ = w.Write([]byte("{}"))
-			return
-		}
-		_, _ = w.Write(response.Payload)
+		writeRouterResponse(w, res)
 	})
 }

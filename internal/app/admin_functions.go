@@ -11,6 +11,18 @@ import (
 	"brain/internal/project"
 )
 
+type functionAdminCommand struct {
+	Operation       string          `json:"operation"`
+	ProjectID       string          `json:"project_id"`
+	Name            string          `json:"name"`
+	Source          string          `json:"source"`
+	Input           json.RawMessage `json:"input"`
+	FunctionVersion int             `json:"function_version"`
+	Public          bool            `json:"public"`
+	Permissions     []string        `json:"permissions"`
+	Method          string          `json:"method"`
+}
+
 func publicFunctionURL(r *http.Request, projectID, functionName string) string {
 	scheme := "http"
 	if r.TLS != nil {
@@ -49,7 +61,7 @@ func AuthenticatedFunctionsHandler(service *admin.LifecycleService, sessions *op
 			http.Error(w, http.StatusText(http.StatusNotFound), http.StatusNotFound)
 			return
 		}
-		var command adminCommand
+		var command functionAdminCommand
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20)).Decode(&command); err != nil {
 			http.Error(w, "invalid function request", http.StatusBadRequest)
 			return

@@ -91,3 +91,10 @@ Operator placement pauses are persisted in host SQLite. Offline paused identitie
 ## Relational database release candidate
 
 For trusted project provisioning, operator-only native record operations, and rollout limitations, see [the database rollout guide](database-redesign.md). Keep legacy Tables data and routes until a verified migration and rollback rehearsal completes.
+
+## Unified Router, CLI, and MCP Administration
+
+Operators can run the same audited control-plane and project operations through HTTP API, CLI (`brain ops`, `brain call`), or MCP (`brain mcp` stdio or `POST /_system/mcp` / `POST /{project}/mcp`):
+
+- Every surface enforces the same operator session (`BRAIN_OPERATOR_TOKEN` / `--token` / `Authorization: Bearer`), end-user session separation (`BRAIN_USER_TOKEN` / `--user-token`), project isolation, and explicit confirmation (`--confirm` or `"confirmed": true`) for destructive operations.
+- Use `--server <url>` (or `BRAIN_URL`) to target a running Brain server over HTTP without touching local storage directly.

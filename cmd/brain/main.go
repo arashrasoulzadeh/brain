@@ -26,6 +26,9 @@ import (
 )
 
 func main() {
+	if len(os.Args) > 1 && isRouterCLICommand(os.Args[1]) {
+		os.Exit(runRouterCLI(os.Args[1:]))
+	}
 	if len(os.Args) > 1 && strings.HasPrefix(os.Args[1], "database-") {
 		if err := databaseCommand(os.Args[1:]); err != nil {
 			log.Fatal(err)

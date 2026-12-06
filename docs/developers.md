@@ -246,3 +246,11 @@ The explicitly enrolled Linux Cortex server and Neuron CLI require a matching ru
 ## Relational database release candidate
 
 The opt-in native database plugin is separate from the SQLite Tables compatibility API. See [the rollout guide](database-redesign.md) and [plugin contract](plugin-guides/database.md). Do not use the candidate as a public application data API until exposure and release gates pass.
+
+## Unified Router (HTTP API, MCP, and CLI)
+
+All host control-plane operations and manifest-declared plugin routes execute through one shared transport-neutral router (`internal/router`). Three thin presentation layers share that single router, enforcing identical authentication, project scoping, and explicit confirmation rules:
+
+- **HTTP API (`internal/app`)**: Existing REST endpoints (`/_system/admin/*`, `/{project}/admin/*`, `/{project}/{resource...}`), plus unified router endpoints (`GET/POST /_system/router/{operations,dispatch}`, `GET/POST /{project}/router/{operations,dispatch}`).
+- **MCP (`internal/mcp`)**: JSON-RPC 2.0 (`initialize`, `ping`, `tools/list`, `tools/call`) over both Streamable HTTP (`POST /_system/mcp`, `POST /{project}/mcp`) and stdio (`brain mcp [--project <id>] [--server <url>]`).
+- **CLI (`internal/cli`, `cmd/brain`)**: `brain ops` (operation discovery table or `--json`), `brain call <operation> [--project <id>] [--input '<json>'] [--confirm] [--server <url>]`, and `brain mcp`. Both CLI and MCP support in-process dispatch and remote forwarding via `--server` / `BRAIN_URL`.
