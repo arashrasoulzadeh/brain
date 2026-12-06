@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `2b4f0d05` — 2026-12-06 03:45:03 +0330 — feat(router): unify HTTP API, MCP, and CLI on shared operation router
+  Files: cmd/brain/main.go,cmd/brain/router_cli.go docs/admins.md,docs/developers.md internal/app/admin.go,internal/app/admin_functions.go internal/app/api_response.go,internal/app/app.go internal/app/project_http.go,internal/app/router_http.go internal/cli/cli.go,internal/mcp/http.go internal/mcp/server.go,internal/mcp/stdio.go internal/router/catalog.go,internal/router/remote.go internal/router/router.go,internal/router/types.go tests/router/cross_surface_parity_test.go
+- `c597eef1` — 2026-12-05 23:08:40 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `57396549` — 2026-12-06 02:38:23 +0330 — docs(todo): mark database broker, realtime watches, and durable functions sections verified on PG16
   Files: todo.md
 - `e82af990` — 2026-12-05 23:05:08 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `01358bd0` — 2026-12-05 19:49:52 +0330 — Merge verified PostgreSQL lifecycle restriction and operator adapters
   Files: 
-- `08d996df` — 2026-12-05 19:47:41 +0330 — feat(database): persist declared models under PostgreSQL policy fencing
-  Files: docs/database-redesign.md,internal/database/declared_model.go internal/database/provision.go,internal/database/transaction.go internal/plugin/model_runtime.go,internal/plugin/project_policy_models.go tests/plugin/database_declared_model_postgres_test.go,tests/plugin/database_published_function_postgres_test.go
-- `691ce9ee` — 2026-12-05 19:43:22 +0330 — feat(database): add revision-checked PostgreSQL lifecycle restrictions
-  Files: docs/database-redesign.md,internal/admin/postgres_policy.go internal/plugin/project_policy_lifecycle.go,tests/plugin/database_postgres_credential_policy_test.go
