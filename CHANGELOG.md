@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `51907155` — 2026-12-06 03:51:52 +0330 — fix(docs,ws): document unified router/MCP HTTP routes and restore WS 401 auth order
+  Files: docs/http-api.md,internal/plugin/websocket_gateway.go scripts/documentation_inventory.py
+- `715bc983` — 2026-12-06 00:15:35 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `2b4f0d05` — 2026-12-06 03:45:03 +0330 — feat(router): unify HTTP API, MCP, and CLI on shared operation router
   Files: cmd/brain/main.go,cmd/brain/router_cli.go docs/admins.md,docs/developers.md internal/app/admin.go,internal/app/admin_functions.go internal/app/api_response.go,internal/app/app.go internal/app/project_http.go,internal/app/router_http.go internal/cli/cli.go,internal/mcp/http.go internal/mcp/server.go,internal/mcp/stdio.go internal/router/catalog.go,internal/router/remote.go internal/router/router.go,internal/router/types.go tests/router/cross_surface_parity_test.go
 - `c597eef1` — 2026-12-05 23:08:40 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: 
 - `406ee440` — 2026-12-05 19:55:06 +0330 — feat(database): import declared model snapshots with atomic seed markers
   Files: cmd/brain/database_migration.go,cmd/brain/database_model_seed.go docs/database-redesign.md,internal/database/declared_model_seed.go internal/database/provision.go,internal/plugin/project_policy_model_seed.go internal/plugin/project_policy_models.go,tests/cli/test_cli.py tests/plugin/database_declared_model_postgres_test.go
-- `832ce178` — 2026-12-05 16:21:34 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `01358bd0` — 2026-12-05 19:49:52 +0330 — Merge verified PostgreSQL lifecycle restriction and operator adapters
-  Files: 
