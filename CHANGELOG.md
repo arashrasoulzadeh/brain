@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `c76ea45e` — 2026-12-08 20:17:00 +0330 — feat: complete Functions Studio UI and backend logic (rollback, delete, telemetry, diff, snippets, triggers, router parity)
+  Files: admin-nextjs/app/components/triggers-workflows-panel.tsx,admin-nextjs/app/functions/[name]/view.tsx admin-nextjs/app/functions/function-editor.tsx,admin-nextjs/app/functions/function-publication-panel.tsx admin-nextjs/app/functions/function-runner.tsx,admin-nextjs/app/functions/new/view.tsx admin-nextjs/app/lib/function-inspection.ts,admin-nextjs/app/lib/function-studio.ts admin-nextjs/app/theme.css,docs/admin-pages/function-detail.md docs/admin-pages/function-new.md,docs/http-api.md internal/admin/functions.go,internal/app/admin_functions.go internal/router/catalog.go,internal/router/functions_studio.go internal/router/router.go,tests/admin/function-inspection.test.ts tests/admin/function_studio_lifecycle_test.go,tests/router/functions_studio_test.go
+- `79b6c6f2` — 2026-12-08 16:08:29 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `40ce476e` — 2026-12-08 19:32:31 +0330 — feat: add Zarvan protocol fixture validator and Android/Zarvan quickstarts
   Files: clients/flutter/lib/protocol_fixtures.dart,docs/admins.md docs/android-quickstart.md,docs/browser-quickstart.md docs/flutter-quickstart.md,docs/zarvan-quickstart.md scripts/docs_navigation.py,tests/flutter/protocol_fixture_consumer_test.dart
 - `643393ad` — 2026-12-08 19:31:54 +0330 — feat: add PostgreSQL/workflow admin management UI, router ops, and backend quota/validation hardening
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `2a62035b` — 2026-12-05 20:07:15 +0330 — Merge verified PostgreSQL declared-model seed and migration fence
   Files: 
-- `80a638e0` — 2026-12-05 16:35:23 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `dc7aa1e5` — 2026-12-05 20:05:14 +0330 — feat(database): add PostgreSQL account and access-session transaction fencing
-  Files: docs/database-redesign.md,internal/database/project_session.go internal/database/project_session_seed.go,internal/database/provision.go internal/database/transaction.go,tests/database/project_policy_postgres_test.go tests/database/project_session_postgres_test.go
