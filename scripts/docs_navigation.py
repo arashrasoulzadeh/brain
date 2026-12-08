@@ -3,6 +3,7 @@ from pathlib import PurePosixPath
 
 GROUPS = (
     ("Build", ("developers.md", "browser-quickstart.md", "flutter-quickstart.md",
+               "android-quickstart.md", "zarvan-quickstart.md",
                "clients/", "functions-runtime.md", "playable-arena.md")),
     ("Operate", ("admins.md", "admin-pages/", "runtime-operations.md",
                  "deployment-runbook.md", "restore-runbook.md",

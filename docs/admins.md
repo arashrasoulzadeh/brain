@@ -98,3 +98,13 @@ Operators can run the same audited control-plane and project operations through 
 
 - Every surface enforces the same operator session (`BRAIN_OPERATOR_TOKEN` / `--token` / `Authorization: Bearer`), end-user session separation (`BRAIN_USER_TOKEN` / `--user-token`), project isolation, and explicit confirmation (`--confirm` or `"confirmed": true`) for destructive operations.
 - Use `--server <url>` (or `BRAIN_URL`) to target a running Brain server over HTTP without touching local storage directly.
+
+### PostgreSQL, Triggers, Workflows, Storage & Matchmaking Management
+
+The Admin UI (`PostgresDatabaseWorkspace` under the `database` plugin page and `Triggers & Workflows` under `/{project}/ui/functions`), HTTP (`POST /{project}/router/dispatch`), CLI, and MCP all expose unified project-scoped management operations:
+
+- **PostgreSQL server credentials** (`project.database.credentials.{list,issue,rotate,revoke}`): host-only one-time secrets returned with `Cache-Control: no-store`, scoped table/operation authorization, authoritative recent operator authentication (15-minute window), explicit confirmation, and audited revocation.
+- **Schema, relationships & advanced migrations** (`project.database.schema.inspect`, `project.database.migrations.{preview,audit,suspend,apply,rollback,republish}`): read-only dependency/SQL preview, exposure suspension, destructive apply with verified backup prerequisite and recent operator authentication, rollback, reviewed republishing, and durable migration audit trail.
+- **Scheduled triggers, record triggers, dead-letter jobs & workflows** (`project.functions.schedules.*`, `project.functions.triggers.*`, `project.functions.jobs.dead-letter.*`, `project.workflows.runs.*`, `project.workflows.approvals.*`): UTC cron schedules, filtered record-change triggers, dead-letter requeue, deterministic workflow run start/replay, and distinct-approver approval decisions.
+- **Database watches, imports & health** (`project.database.watches.{list,health,revoke}`, `project.database.imports.list`, `project.database.health`): active subscription inspection, immediate digest-based revocation, resumable SQLite-to-PostgreSQL import checkpoints, and live connection-pool/outbox health metrics.
+- **Quotas, reconciliation & production auth guards**: matchmaking enforces project-wide `maxActiveTickets` capacity and `retentionSeconds` pruning; files enforces cumulative per-project `maxProjectBytes` quota and `project.files.reconcile` orphan-chunk reconciliation; production configuration rejects test-only email/SMS providers and non-HTTPS/local OIDC endpoints; manifest-driven admin inventory covers `auth`, `subscriptions`, and `invites`.

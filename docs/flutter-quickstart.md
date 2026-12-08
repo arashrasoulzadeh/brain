@@ -67,3 +67,5 @@ Use `await player.startGame(matchId)` after Arena startup, `await player.moveGam
 ### Native realtime game recovery
 
 Listen to `player.watchGame(matchId)` and cancel the subscription on screen disposal or app suspension. The read-only stream acquires a fresh one-use ticket for each connection, uses the `brain.v1` subprotocol, suppresses duplicate revisions and rejects regressions, changed same-revision snapshots and changed version/roster. Transient disconnects have five consecutive reconnect attempts; authorization and protocol errors terminate the stream. Submit moves through `moveGame`, never through the watch socket. Recreate the stream with the saved match ID after restart. Real device and packaged backend verification remain required.
+
+See also the [Android and Kotlin quickstart](android-quickstart.md), [Browser quickstart](browser-quickstart.md), and [Zarvan protocol quickstart](zarvan-quickstart.md).
