@@ -72,6 +72,12 @@ admin:
       legacy_route: invitations
       extends: rooms/operations
       extends_slot: tab
+      inventory:
+        kind: state_keys
+        capability: invites.inspect
+        title: Rooms with invitations
+        select_field: roomId
+        operation: invites.inspect
       refresh_on: [invites.created, invites.accepted, invites.cancelled]
       actions:
         - title: List room invitations

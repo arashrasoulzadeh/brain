@@ -35,7 +35,9 @@ extension_points:
 config_schema:
   ticketTtlSeconds: int
   matchSize: int
-public_config: [ticketTtlSeconds, matchSize]
+  maxActiveTickets: int
+  retentionSeconds: int
+public_config: [ticketTtlSeconds, matchSize, maxActiveTickets, retentionSeconds]
 events:
   - name: queued
     fields: {status: string}

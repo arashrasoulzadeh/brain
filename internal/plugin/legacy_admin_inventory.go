@@ -35,6 +35,15 @@ func (p legacyStoragePlanner) adminInventory(projectID, pluginID, kind, capabili
 	case pluginID == "arena" && kind == "state_keys" && capability == "arena.snapshot":
 		query, key = `SELECT state_key, COALESCE(json_extract(value_json,'$.state'),'unknown'), COALESCE(json_array_length(value_json,'$.players'),0) FROM plugin_state WHERE project_id=? AND namespace=? AND state_key>?`, "state_key"
 		args = []any{projectID, pluginID, after}
+	case pluginID == "auth" && kind == "state_keys" && capability == "auth.admin.read":
+		query, key = `SELECT state_key, CASE WHEN COALESCE(json_extract(value_json,'$.suspended'),0)=1 THEN 'suspended' ELSE 'active' END FROM plugin_state WHERE project_id=? AND namespace=? AND state_key>?`, "state_key"
+		args = []any{projectID, authAccountsNamespace, after}
+	case pluginID == "subscriptions" && kind == "state_keys" && capability == "subscriptions.inspect":
+		query, key = `SELECT state_key, 'active' FROM plugin_state WHERE project_id=? AND namespace=? AND state_key>?`, "state_key"
+		args = []any{projectID, subscriptionStreams, after}
+	case pluginID == "invites" && kind == "state_keys" && capability == "invites.inspect":
+		query, key = `SELECT DISTINCT json_extract(value_json,'$.roomId') AS room_id FROM plugin_state WHERE project_id=? AND namespace=? AND json_extract(value_json,'$.roomId') IS NOT NULL AND json_extract(value_json,'$.roomId')>?`, "json_extract(value_json,'$.roomId')"
+		args = []any{projectID, inviteNamespace, after}
 	case pluginID == "files" && kind == "file_keys" && capability == "files.metadata":
 		query, key = `SELECT file_key,length(CAST(data AS BLOB)),published,metadata_json FROM plugin_file_rows WHERE project_id=? AND file_key>?`, "file_key"
 		args = []any{projectID, after}
@@ -100,7 +109,7 @@ func (p legacyStoragePlanner) adminInventory(projectID, pluginID, kind, capabili
 			var count int
 			err = rows.Scan(&row.Key, &row.Status, &count)
 			row.MemberCount = &count
-		} else if pluginID == "matchmaking" && kind == "state_keys" {
+		} else if (pluginID == "matchmaking" || pluginID == "auth" || pluginID == "subscriptions") && kind == "state_keys" {
 			err = rows.Scan(&row.Key, &row.Status)
 		} else {
 			err = rows.Scan(&row.Key)

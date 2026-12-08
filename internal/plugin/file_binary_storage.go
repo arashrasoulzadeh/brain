@@ -150,6 +150,12 @@ func (r *Registry) UploadFileAsOperator(ctx context.Context, projectID, version,
 	if size > currentLimit {
 		return FileMetadata{}, ErrFileTooLarge
 	}
+	var projectQuota int64
+	if inst, ok := r.installations[projectID+":files@"+version]; ok {
+		if q, ok := configuredFileProjectQuota(inst.Config); ok {
+			projectQuota = q
+		}
+	}
 	if guard != nil {
 		if err := guard(); err != nil {
 			return FileMetadata{}, err
@@ -168,6 +174,11 @@ func (r *Registry) UploadFileAsOperator(ctx context.Context, projectID, version,
 		return FileMetadata{}, err
 	}
 	defer tx.Rollback()
+	if projectQuota > 0 {
+		if err := checkProjectFileQuota(tx, projectID, key, size, projectQuota); err != nil {
+			return FileMetadata{}, err
+		}
+	}
 	if _, err := tx.ExecContext(ctx, "DELETE FROM plugin_file_chunks WHERE project_id=? AND file_key=?", projectID, key); err != nil {
 		return FileMetadata{}, err
 	}
@@ -253,4 +264,95 @@ func (r *Registry) DownloadFileAsOperator(ctx context.Context, projectID, versio
 		return io.ErrUnexpectedEOF
 	}
 	return nil
+}
+
+// FileReconciliationReport summarizes an authoritative host reconciliation pass
+// over project file metadata and binary chunk storage.
+type FileReconciliationReport struct {
+	ProjectID           string   `json:"project_id"`
+	FileCount           int      `json:"file_count"`
+	TotalStoredBytes    int64    `json:"total_stored_bytes"`
+	OrphanChunksRemoved int64    `json:"orphan_chunks_removed"`
+	MismatchedKeys      []string `json:"mismatched_keys,omitempty"`
+}
+
+// ReconcileFileStorage removes orphan binary chunks whose metadata row no
+// longer exists, recomputes authoritative per-project stored bytes, and reports
+// any binary files whose chunk total disagrees with stored metadata.
+func (s *SQLiteStorage) ReconcileFileStorage(ctx context.Context, projectID string) (FileReconciliationReport, error) {
+	if s == nil || s.db == nil {
+		return FileReconciliationReport{}, ErrLifecycleStorage
+	}
+	report := FileReconciliationReport{ProjectID: projectID}
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return report, err
+	}
+	defer tx.Rollback()
+
+	deleted, err := tx.ExecContext(ctx, `DELETE FROM plugin_file_chunks
+		WHERE project_id=? AND NOT EXISTS (
+			SELECT 1 FROM plugin_file_rows r
+			WHERE r.project_id=plugin_file_chunks.project_id
+			  AND r.file_key=plugin_file_chunks.file_key
+		)`, projectID)
+	if err != nil {
+		return report, err
+	}
+	if n, err := deleted.RowsAffected(); err == nil {
+		report.OrphanChunksRemoved = n
+	}
+
+	rows, err := tx.QueryContext(ctx, `SELECT r.file_key, r.data, r.metadata_json,
+		COALESCE((SELECT SUM(length(c.data)) FROM plugin_file_chunks c WHERE c.project_id=r.project_id AND c.file_key=r.file_key), 0)
+		FROM plugin_file_rows r WHERE r.project_id=? ORDER BY r.file_key`, projectID)
+	if err != nil {
+		return report, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var key, data, metaJSON string
+		var chunkBytes int64
+		if err := rows.Scan(&key, &data, &metaJSON, &chunkBytes); err != nil {
+			return report, err
+		}
+		report.FileCount++
+		var meta FileMetadata
+		if metaJSON != "" {
+			_ = json.Unmarshal([]byte(metaJSON), &meta)
+		}
+		if meta.Encoding == "binary" {
+			report.TotalStoredBytes += chunkBytes
+			if chunkBytes != meta.SizeBytes {
+				report.MismatchedKeys = append(report.MismatchedKeys, key)
+			}
+		} else if meta.StoredBytes > 0 {
+			report.TotalStoredBytes += meta.StoredBytes
+		} else {
+			report.TotalStoredBytes += int64(len(data))
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return report, err
+	}
+	if err := tx.Commit(); err != nil {
+		return report, err
+	}
+	return report, nil
+}
+
+// ReconcileFileStorageAsOperator verifies operator authorization for the files
+// installation and runs a consistent storage reconciliation pass.
+func (r *Registry) ReconcileFileStorageAsOperator(ctx context.Context, projectID, version, actorID string) (FileReconciliationReport, error) {
+	request, err := r.fileTransferRequest(projectID, version, "*", "files.metadata", actorID)
+	if err != nil {
+		return FileReconciliationReport{}, err
+	}
+	_, unlock := r.lockStorageInvocation(request)
+	defer unlock()
+	storage, _, err := r.fileTransferAdmission(request)
+	if err != nil {
+		return FileReconciliationReport{}, err
+	}
+	return storage.ReconcileFileStorage(ctx, projectID)
 }

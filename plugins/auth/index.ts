@@ -36,6 +36,7 @@ export { OIDCConfigWriter } from "./oidc.js";
 export { OIDCConfigReader } from "./oidc.js";
 
 export { validateOIDCToken } from "./oidc.js";
+export { validateProductionOIDCConfig } from "./oidc.js";
 export { requireRecentAuthentication } from "./sessions.js";
 export { publicAuthError } from "./accounts.js";
 export { validateDeliveryConfig } from "./delivery.js";

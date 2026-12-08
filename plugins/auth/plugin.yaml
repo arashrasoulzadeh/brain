@@ -151,6 +151,12 @@ admin:
     - id: accounts
       title: Accounts and sessions
       legacy_route: auth
+      inventory:
+        kind: state_keys
+        capability: auth.admin.read
+        title: Accounts
+        select_field: username
+        operation: auth.admin.sessions.inspect
       refresh_on: [auth.account.created, auth.session.established, auth.sessions.revoked, auth.account.status.changed]
       actions:
         - title: List accounts

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { AdminPageFrame } from "../components/admin-chrome";
 import { AdminProgress } from "../components/admin-dialog";
 import { PluginManageLink } from "../components/plugin-manage-link";
+import { TriggersWorkflowsPanel } from "../components/triggers-workflows-panel";
 import { adminHeaders, readAdminSession, preferredAdminProject, projectAdminURL, systemAdminURL, projectUIURL, adminUIContext, ADMIN_SESSION_CHANGED, ADMIN_PROJECT_CHANGED } from "../lib/admin-api";
 import { readyAdminInstallations, type AdminCatalog } from "../lib/admin-registry";
 import { projectFunctionRecords, functionCatalogSummary, functionCatalogRows, functionCatalogPage, type FunctionCatalogRecord, type FunctionCatalogFilters, type FunctionCatalogSort } from "../lib/function-inspection";
@@ -38,6 +39,7 @@ function FunctionCatalog({ namespace }: { namespace?: string }) {
   const [refresh, setRefresh] = useState(0);
   const [filters, setFilters] = useState(defaultFilters);
   const [requestedPage, setRequestedPage] = useState(0);
+  const [activeSection, setActiveSection] = useState<"catalog" | "automation">("catalog");
 
   useEffect(() => {
     const controller = new AbortController();
@@ -92,6 +94,11 @@ function FunctionCatalog({ namespace }: { namespace?: string }) {
   const hasFilters = Boolean(filters.query || filters.visibility || filters.publication || filters.method || filters.sort !== "name");
 
   return <div className="function-catalog">
+    <div role="tablist" aria-label="Functions workspace sections" className="lifecycle-actions">
+      <button type="button" role="tab" className={activeSection === "catalog" ? undefined : "secondary"} aria-selected={activeSection === "catalog"} onClick={() => setActiveSection("catalog")}>Function catalog</button>
+      <button type="button" role="tab" className={activeSection === "automation" ? undefined : "secondary"} aria-selected={activeSection === "automation"} onClick={() => setActiveSection("automation")}>Triggers &amp; Workflows</button>
+    </div>
+    {activeSection === "automation" ? <TriggersWorkflowsPanel projectID={catalog.project} /> : <>
     <section className="section" aria-label="Function overview">
       <div className="section-heading">
         <div><h2>Function catalog</h2><p className="muted">Project-scoped serverless functions · {catalog.project}</p></div>
@@ -140,6 +147,7 @@ function FunctionCatalog({ namespace }: { namespace?: string }) {
         <div className="function-catalog-actions">{catalog.versions.map(version => <div key={version} className="function-catalog-actions"><span>Plugin v{version}</span><PluginManageLink projectID={catalog.project} pluginID="functions" version={version} /></div>)}</div>
       </div>
     </section>
+    </>}
   </div>;
 }
 

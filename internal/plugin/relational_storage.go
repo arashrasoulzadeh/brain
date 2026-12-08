@@ -38,6 +38,19 @@ func (r *Registry) BindRelationalStorage(store *database.Store) error {
 	return nil
 }
 
+// RelationalStore returns the host-bound PostgreSQL store when configured.
+func (r *Registry) RelationalStore() *database.Store {
+	if r == nil {
+		return nil
+	}
+	r.storagePlannerMu.RLock()
+	defer r.storagePlannerMu.RUnlock()
+	if planner, ok := r.storagePlanner.(relationalStoragePlanner); ok {
+		return planner.relational
+	}
+	return nil
+}
+
 func (p relationalStoragePlanner) Supports(pluginID string) bool {
 	return pluginID == "database" || p.legacyStoragePlanner.Supports(pluginID)
 }

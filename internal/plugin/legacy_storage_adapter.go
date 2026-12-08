@@ -180,8 +180,19 @@ func prepareLegacyStorageEffect(storage *SQLiteStorage, request WorkerRequest) (
 			if meta.CreatedAt == "" {
 				meta.CreatedAt = meta.UpdatedAt
 			}
+			var projectQuota int64
+			if request.HostContext != nil {
+				if q, ok := configuredFileProjectQuota(request.HostContext.Config); ok {
+					projectQuota = q
+				}
+			}
 			payload["data"], payload["metadata"] = data, meta
 			commit = func(db sqliteExecutor) error {
+				if projectQuota > 0 {
+					if err := checkProjectFileQuota(db, request.ProjectID, key, meta.StoredBytes, projectQuota); err != nil {
+						return err
+					}
+				}
 				return putSQLiteFileMetadata(db, request.ProjectID, key, data, false, meta)
 			}
 		} else {
@@ -276,6 +287,7 @@ func prepareLegacyStorageEffect(storage *SQLiteStorage, request WorkerRequest) (
 			if state["status"] != "queued" {
 				return request, nil, ErrModelConflict
 			}
+			state["updatedAt"] = time.Now().UnixMilli()
 			if request.Operation == "matchmaking.cancel" || request.Operation == "matchmaking.player.cancel" {
 				state["status"] = "cancelled"
 			} else {
@@ -283,6 +295,14 @@ func prepareLegacyStorageEffect(storage *SQLiteStorage, request WorkerRequest) (
 			}
 		}
 		if request.Operation != "matchmaking.status" && request.Operation != "matchmaking.player.status" {
+			maxActive, err := matchmakingMaxActiveTickets(request)
+			if err != nil {
+				return request, nil, err
+			}
+			retention, err := matchmakingRetention(request)
+			if err != nil {
+				return request, nil, err
+			}
 			next, err := json.Marshal(state)
 			if err != nil {
 				return request, nil, err
@@ -292,8 +312,16 @@ func prepareLegacyStorageEffect(storage *SQLiteStorage, request WorkerRequest) (
 				if deadline != 0 && now >= deadline {
 					return ErrModelConflict
 				}
+				if request.Operation == "matchmaking.player.queue" || request.Operation == "matchmaking.queue" {
+					if err := pruneExpiredMatchmakingTickets(db, request.ProjectID, now, retention); err != nil {
+						return err
+					}
+				}
 				if request.Operation == "matchmaking.player.queue" {
-					return insertActiveMatchmakingTicket(db, request.ProjectID, key, owner, string(next), now)
+					return insertActiveMatchmakingTicket(db, request.ProjectID, key, owner, string(next), now, maxActive)
+				}
+				if request.Operation == "matchmaking.queue" {
+					return insertOperatorMatchmakingTicket(db, request.ProjectID, key, string(next), now, maxActive)
 				}
 				return compareAndSwapPluginState(db, request.ProjectID, "matchmaking", key, previous, exists, string(next))
 			}

@@ -109,6 +109,41 @@ export class OIDCConfigWriter {
   }
 }
 
+function isLocalOrTestHost(rawUrl: string): boolean {
+  try {
+    const host = new URL(rawUrl).hostname.toLowerCase();
+    return (
+      host === "localhost" ||
+      host === "127.0.0.1" ||
+      host === "::1" ||
+      host === "[::1]" ||
+      host.endsWith(".local") ||
+      host.endsWith(".test") ||
+      host.endsWith(".example")
+    );
+  } catch {
+    return true;
+  }
+}
+
+export function validateProductionOIDCConfig(environment: string, config: OIDCConfig): void {
+  const env = environment.trim().toLowerCase();
+  if (
+    !config.audience.trim() ||
+    !config.clientId.trim() ||
+    !/^https:\/\//.test(config.issuer) ||
+    !/^https:\/\//.test(config.redirectUri)
+  ) {
+    throw new Error("invalid OIDC configuration");
+  }
+  if (
+    (env === "production" || env === "prod") &&
+    (isLocalOrTestHost(config.issuer) || isLocalOrTestHost(config.redirectUri))
+  ) {
+    throw new Error("local or test OIDC endpoints forbidden in production");
+  }
+}
+
 export type OIDCState = { projectId: string; clientId: string; redirectUri: string };
 export class OIDCStateIssuer {
   constructor(private readonly states: Map<string, OIDCState>) {}

@@ -1,11 +1,13 @@
 package admin
 
 import (
+	"brain/internal/database"
 	"brain/internal/deploy"
 	"brain/internal/operator"
 	"brain/internal/plugin"
 	"brain/internal/project"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"net/http"
@@ -28,6 +30,7 @@ type LifecycleService struct {
 	registry          *plugin.Registry
 	projects          *project.Store
 	functionExecution *functionExecution
+	migrationPool     *sql.DB
 }
 
 func NewLifecycleService(operators *operator.Store, registry *plugin.Registry) *LifecycleService {
@@ -492,4 +495,49 @@ func (s *LifecycleService) ConfigureProject(actor operator.Actor, id, name, slug
 // WebSocketHandler constructs the trusted transport before serving requests.
 func (s *LifecycleService) WebSocketHandler() http.Handler {
 	return plugin.NewWebSocketGateway(s.registry)
+}
+
+// RelationalStore returns the host-bound PostgreSQL store when configured.
+func (s *LifecycleService) RelationalStore() *database.Store {
+	if s == nil || s.registry == nil {
+		return nil
+	}
+	return s.registry.RelationalStore()
+}
+
+// BindMigrationPool attaches the dedicated schema-owner PostgreSQL pool used
+// for audited destructive migrations and migration audit reads.
+func (s *LifecycleService) BindMigrationPool(pool *sql.DB) {
+	if s != nil {
+		s.migrationPool = pool
+	}
+}
+
+// MigrationPool returns the dedicated schema-owner pool if configured, falling
+// back to nil so migration operations fail closed without a migration pool.
+func (s *LifecycleService) MigrationPool() *sql.DB {
+	if s == nil {
+		return nil
+	}
+	return s.migrationPool
+}
+
+// RunAuditedOperatorAction runs a project-scoped operator action inside the
+// service's standard operator audit boundary.
+func (s *LifecycleService) RunAuditedOperatorAction(actor operator.Actor, projectID, action string, fn func() error) error {
+	return s.executeProjectLifecycle(actor, projectID, "", "", action, fn)
+}
+
+// ReconcileFileStorage audits and reconciles project file metadata and chunks.
+func (s *LifecycleService) ReconcileFileStorage(ctx context.Context, actor operator.Actor, projectID, version string) (plugin.FileReconciliationReport, error) {
+	var report plugin.FileReconciliationReport
+	err := s.executeProjectLifecycle(actor, projectID, "files", version, "files.reconcile", func() error {
+		if s.registry == nil {
+			return operator.ErrInvalidOperatorAction
+		}
+		var recErr error
+		report, recErr = s.registry.ReconcileFileStorageAsOperator(ctx, projectID, version, actor.ID)
+		return recErr
+	})
+	return report, err
 }

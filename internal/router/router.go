@@ -199,14 +199,23 @@ func (r *Router) executeBuiltin(ctx context.Context, spec Operation, req Request
 	}
 
 	var cmd adminActionInput
-	if len(bytes.TrimSpace(req.Input)) > 0 {
+	confirmed := req.Confirmed
+	if isDatabaseOrWorkflowOp(spec.Name) {
+		if rawConf, ok := rawFields["confirmed"]; ok {
+			var flag bool
+			if json.Unmarshal(rawConf, &flag) != nil {
+				return Response{}, newError(http.StatusBadRequest, "bad_request", "invalid confirmation field")
+			}
+			confirmed = confirmed || flag
+		}
+	} else if len(bytes.TrimSpace(req.Input)) > 0 {
 		dec := json.NewDecoder(bytes.NewReader(req.Input))
 		dec.UseNumber()
 		if err := dec.Decode(&cmd); err != nil {
 			return Response{}, newError(http.StatusBadRequest, "bad_request", "invalid admin command")
 		}
+		confirmed = confirmed || cmd.Confirmed
 	}
-	confirmed := req.Confirmed || cmd.Confirmed
 	if spec.RequiresConfirmation && !confirmed {
 		return Response{}, newError(http.StatusBadRequest, "confirmation_required", "explicit confirmation required")
 	}
@@ -288,7 +297,13 @@ func (r *Router) executeBuiltin(ctx context.Context, spec Operation, req Request
 			return Response{}, newError(http.StatusForbidden, "forbidden", err.Error())
 		}
 		return Response{Data: logs}, nil
+	}
 
+	if resp, handled, dbErr := r.executeDatabaseAndWorkflowAdmin(ctx, spec, actor, boundProject, req.Input, confirmed); handled {
+		return resp, dbErr
+	}
+
+	switch spec.Name {
 	case "project.create":
 		if cmd.Name != "" || cmd.Slug != "" || cmd.Values != nil {
 			err = r.service.CreateProjectWithDetails(actor, cmd.ProjectID, cmd.Name, cmd.Slug, cmd.Values)

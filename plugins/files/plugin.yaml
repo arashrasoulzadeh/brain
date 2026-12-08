@@ -31,7 +31,8 @@ extension_points:
 config_schema:
   bucket: string
   maxUploadBytes: int
-public_config: [maxUploadBytes]
+  maxProjectBytes: int
+public_config: [maxUploadBytes, maxProjectBytes]
 events:
   - name: uploaded
     fields: {size: number}

@@ -3,6 +3,8 @@ export type MatchmakingConfig = {
   scope: string;
   matchSize: number;
   ticketTtlSeconds: number;
+  maxActiveTickets?: number;
+  retentionSeconds?: number;
   enabled: boolean;
 };
 export type MatchmakingTicket = {

@@ -110,6 +110,12 @@ admin:
     - id: channels
       title: Realtime subscriptions
       legacy_route: subscriptions
+      inventory:
+        kind: state_keys
+        capability: subscriptions.inspect
+        title: Channels
+        select_field: channel
+        operation: subscriptions.inspect
       refresh_on: [subscriptions.opened, subscriptions.closed, rooms.connected]
       actions:
         - title: Inspect channel

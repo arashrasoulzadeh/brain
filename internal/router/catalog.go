@@ -367,6 +367,256 @@ var builtinOperations = []Operation{
 			"confirmed": boolProp("Explicit confirmation required"),
 		}, "plugin_id", "key", "confirmed"),
 	},
+	// --- PostgreSQL Credentials ---
+	{
+		Name: "project.database.credentials.list", Scope: ScopeProject, Auth: AuthOperator, ReadOnly: true,
+		Summary: "List host-managed PostgreSQL server credentials (non-secret metadata only)",
+		InputSchema: objSchema(map[string]any{
+			"after": strProp("Pagination cursor credential ID"),
+			"limit": intProp("Page size (1..100)"),
+		}),
+	},
+	{
+		Name: "project.database.credentials.issue", Scope: ScopeProject, Auth: AuthOperator, RequiresConfirmation: true,
+		Summary: "Issue a new scoped PostgreSQL server credential (host-only secret shown once; requires recent auth and confirmation)",
+		InputSchema: objSchema(map[string]any{
+			"scope":       map[string]any{"type": "array", "description": "Scoped table/operation grants"},
+			"ttl_seconds": intProp("Credential lifetime in seconds"),
+			"confirmed":   boolProp("Explicit confirmation required"),
+		}, "scope", "confirmed"),
+	},
+	{
+		Name: "project.database.credentials.rotate", Scope: ScopeProject, Auth: AuthOperator, RequiresConfirmation: true,
+		Summary: "Rotate an active PostgreSQL server credential (invalidates previous secret; requires recent auth and confirmation)",
+		InputSchema: objSchema(map[string]any{
+			"id":          strProp("Credential ID"),
+			"generation":  intProp("Expected current generation"),
+			"ttl_seconds": intProp("New lifetime in seconds"),
+			"confirmed":   boolProp("Explicit confirmation required"),
+		}, "id", "generation", "confirmed"),
+	},
+	{
+		Name: "project.database.credentials.revoke", Scope: ScopeProject, Auth: AuthOperator, RequiresConfirmation: true,
+		Summary: "Revoke a PostgreSQL server credential immediately (requires recent auth and confirmation)",
+		InputSchema: objSchema(map[string]any{
+			"id":        strProp("Credential ID"),
+			"confirmed": boolProp("Explicit confirmation required"),
+		}, "id", "confirmed"),
+	},
+	// --- Advanced Migrations & Relationships ---
+	{
+		Name: "project.database.schema.inspect", Scope: ScopeProject, Auth: AuthOperator, ReadOnly: true,
+		Summary:     "Inspect PostgreSQL table schema, indexes, foreign keys, constraints, and read-exposure status",
+		InputSchema: objSchema(map[string]any{"table": strProp("Table name")}, "table"),
+	},
+	{
+		Name: "project.database.migrations.preview", Scope: ScopeProject, Auth: AuthOperator, ReadOnly: true,
+		Summary:     "Preview SQL plan and dependency impact of a schema or destructive migration without mutating data",
+		InputSchema: objSchema(map[string]any{"definition": anyObjProp("Migration definition")}, "definition"),
+	},
+	{
+		Name: "project.database.migrations.audit", Scope: ScopeProject, Auth: AuthOperator, ReadOnly: true,
+		Summary: "Review durable PostgreSQL migration audit events for a table",
+		InputSchema: objSchema(map[string]any{
+			"table":     strProp("Optional table name filter"),
+			"after_seq": intProp("Optional sequence cursor"),
+			"limit":     intProp("Page size"),
+		}),
+	},
+	{
+		Name: "project.database.migrations.suspend", Scope: ScopeProject, Auth: AuthOperator, RequiresConfirmation: true,
+		Summary: "Suspend table read/write exposure prior to destructive migration (requires recent auth and confirmation)",
+		InputSchema: objSchema(map[string]any{
+			"table":     strProp("Table name"),
+			"confirmed": boolProp("Explicit confirmation required"),
+		}, "table", "confirmed"),
+	},
+	{
+		Name: "project.database.migrations.apply", Scope: ScopeProject, Auth: AuthOperator, RequiresConfirmation: true,
+		Summary: "Apply a reviewed destructive or type-changing migration with verified backup prerequisite (requires recent auth and confirmation)",
+		InputSchema: objSchema(map[string]any{
+			"definition": anyObjProp("Migration definition"),
+			"mode":       strProp("Execution mode (apply)"),
+			"backup":     anyObjProp("Verified backup prerequisite (backup_id, digest, verified_at)"),
+			"confirmed":  boolProp("Explicit confirmation required"),
+		}, "definition", "backup", "confirmed"),
+	},
+	{
+		Name: "project.database.migrations.rollback", Scope: ScopeProject, Auth: AuthOperator, RequiresConfirmation: true,
+		Summary: "Roll back suspended exposure for a table (requires recent auth and confirmation)",
+		InputSchema: objSchema(map[string]any{
+			"table":                strProp("Table name"),
+			"expected_fingerprint": strProp("Expected schema fingerprint"),
+			"confirmed":            boolProp("Explicit confirmation required"),
+		}, "table", "expected_fingerprint", "confirmed"),
+	},
+	{
+		Name: "project.database.migrations.republish", Scope: ScopeProject, Auth: AuthOperator, RequiresConfirmation: true,
+		Summary: "Republish a suspended table with reviewed read exposure after migration (requires recent auth and confirmation)",
+		InputSchema: objSchema(map[string]any{
+			"table":                strProp("Table name"),
+			"migration_id":         strProp("Completed migration ID"),
+			"expected_version":     intProp("Expected schema version"),
+			"expected_fingerprint": strProp("Expected schema fingerprint"),
+			"exposure":             anyObjProp("Reviewed ReadExposure policy"),
+			"confirmed":            boolProp("Explicit confirmation required"),
+		}, "table", "migration_id", "expected_version", "expected_fingerprint", "exposure", "confirmed"),
+	},
+	// --- Scheduled & Record-Change Triggers + Durable Workflows ---
+	{
+		Name: "project.functions.schedules.list", Scope: ScopeProject, Auth: AuthOperator, ReadOnly: true,
+		Summary:     "List UTC cron function schedules in the project",
+		InputSchema: objSchema(map[string]any{"limit": intProp("Page size")}),
+	},
+	{
+		Name: "project.functions.schedules.upsert", Scope: ScopeProject, Auth: AuthOperator,
+		Summary: "Create or update a UTC cron schedule for a published function",
+		InputSchema: objSchema(map[string]any{
+			"schedule_id":       strProp("Schedule ID"),
+			"function_name":     strProp("Published function name"),
+			"published_version": intProp("Pinned published function version"),
+			"cron_expr":         strProp("5-field UTC cron expression"),
+			"enabled":           boolProp("Whether the schedule is enabled"),
+		}, "schedule_id", "function_name", "published_version", "cron_expr"),
+	},
+	{
+		Name: "project.functions.schedules.delete", Scope: ScopeProject, Auth: AuthOperator, RequiresConfirmation: true,
+		Summary: "Delete a function schedule (requires explicit confirmation)",
+		InputSchema: objSchema(map[string]any{
+			"schedule_id": strProp("Schedule ID"),
+			"confirmed":   boolProp("Explicit confirmation required"),
+		}, "schedule_id", "confirmed"),
+	},
+	{
+		Name: "project.functions.triggers.list", Scope: ScopeProject, Auth: AuthOperator, ReadOnly: true,
+		Summary:     "List record-change function triggers in the project",
+		InputSchema: objSchema(map[string]any{"limit": intProp("Page size")}),
+	},
+	{
+		Name: "project.functions.triggers.upsert", Scope: ScopeProject, Auth: AuthOperator,
+		Summary: "Create or update a record-change trigger for a published function",
+		InputSchema: objSchema(map[string]any{
+			"trigger_id":        strProp("Trigger ID"),
+			"table_name":        strProp("Target table name"),
+			"operations":        arrStrProp("Operations (insert, update, delete)"),
+			"filter":            anyObjProp("Optional equality filter map"),
+			"function_name":     strProp("Published function name"),
+			"published_version": intProp("Pinned published function version"),
+			"enabled":           boolProp("Whether the trigger is enabled"),
+			"max_fanout":        intProp("Maximum fan-out (1..16)"),
+		}, "trigger_id", "table_name", "operations", "function_name", "published_version"),
+	},
+	{
+		Name: "project.functions.triggers.delete", Scope: ScopeProject, Auth: AuthOperator, RequiresConfirmation: true,
+		Summary: "Delete a record-change trigger (requires explicit confirmation)",
+		InputSchema: objSchema(map[string]any{
+			"trigger_id": strProp("Trigger ID"),
+			"confirmed":  boolProp("Explicit confirmation required"),
+		}, "trigger_id", "confirmed"),
+	},
+	{
+		Name: "project.functions.jobs.dead-letter.list", Scope: ScopeProject, Auth: AuthOperator, ReadOnly: true,
+		Summary:     "List dead-letter durable function jobs",
+		InputSchema: objSchema(map[string]any{"limit": intProp("Page size")}),
+	},
+	{
+		Name: "project.functions.jobs.dead-letter.requeue", Scope: ScopeProject, Auth: AuthOperator, RequiresConfirmation: true,
+		Summary: "Requeue a dead-letter function job for retry (requires explicit confirmation)",
+		InputSchema: objSchema(map[string]any{
+			"job_id":    strProp("Dead-letter job ID"),
+			"confirmed": boolProp("Explicit confirmation required"),
+		}, "job_id", "confirmed"),
+	},
+	{
+		Name: "project.workflows.runs.list", Scope: ScopeProject, Auth: AuthOperator, ReadOnly: true,
+		Summary: "List durable workflow runs in the project",
+		InputSchema: objSchema(map[string]any{
+			"workflow_name": strProp("Optional workflow name filter"),
+			"limit":         intProp("Page size"),
+		}),
+	},
+	{
+		Name: "project.workflows.runs.get", Scope: ScopeProject, Auth: AuthOperator, ReadOnly: true,
+		Summary:     "Inspect one durable workflow run and its step ledger",
+		InputSchema: objSchema(map[string]any{"run_id": strProp("Workflow run ID")}, "run_id"),
+	},
+	{
+		Name: "project.workflows.runs.start", Scope: ScopeProject, Auth: AuthOperator,
+		Summary: "Start a durable workflow run",
+		InputSchema: objSchema(map[string]any{
+			"workflow_name":   strProp("Workflow name"),
+			"version":         intProp("Workflow version"),
+			"idempotency_key": strProp("Idempotency key"),
+			"input":           anyObjProp("Initial workflow JSON input"),
+		}, "workflow_name", "version", "idempotency_key"),
+	},
+	{
+		Name: "project.workflows.runs.replay", Scope: ScopeProject, Auth: AuthOperator, RequiresConfirmation: true,
+		Summary: "Reset a failed durable workflow run for deterministic replay (requires explicit confirmation)",
+		InputSchema: objSchema(map[string]any{
+			"run_id":    strProp("Workflow run ID"),
+			"confirmed": boolProp("Explicit confirmation required"),
+		}, "run_id", "confirmed"),
+	},
+	{
+		Name: "project.workflows.approvals.list", Scope: ScopeProject, Auth: AuthOperator, ReadOnly: true,
+		Summary: "List workflow approvals (pending or historical)",
+		InputSchema: objSchema(map[string]any{
+			"pending_only": boolProp("Filter to pending approvals only"),
+			"limit":        intProp("Page size"),
+		}),
+	},
+	{
+		Name: "project.workflows.approvals.decide", Scope: ScopeProject, Auth: AuthOperator, RequiresConfirmation: true,
+		Summary: "Approve or reject a pending workflow approval step (distinct approver and explicit confirmation required)",
+		InputSchema: objSchema(map[string]any{
+			"approval_id": strProp("Approval ID"),
+			"decision":    strProp("approved or rejected"),
+			"reason":      strProp("Audit reason for decision"),
+			"confirmed":   boolProp("Explicit confirmation required"),
+		}, "approval_id", "decision", "confirmed"),
+	},
+	// --- Database Watch Subscriptions ---
+	{
+		Name: "project.database.watches.list", Scope: ScopeProject, Auth: AuthOperator, ReadOnly: true,
+		Summary: "List authorized database watch subscriptions in the project",
+		InputSchema: objSchema(map[string]any{
+			"table": strProp("Optional table name filter"),
+			"limit": intProp("Page size"),
+		}),
+	},
+	{
+		Name: "project.database.watches.health", Scope: ScopeProject, Auth: AuthOperator, ReadOnly: true,
+		Summary:     "Inspect aggregate health metrics for project database watch subscriptions",
+		InputSchema: objSchema(map[string]any{}),
+	},
+	{
+		Name: "project.database.watches.revoke", Scope: ScopeProject, Auth: AuthOperator, RequiresConfirmation: true,
+		Summary: "Revoke an active database watch subscription immediately (requires explicit confirmation)",
+		InputSchema: objSchema(map[string]any{
+			"ticket_digest": strProp("64-hex watch ticket digest"),
+			"confirmed":     boolProp("Explicit confirmation required"),
+		}, "ticket_digest", "confirmed"),
+	},
+	// --- Database Health, Imports & File Reconciliation ---
+	{
+		Name: "project.database.health", Scope: ScopeProject, Auth: AuthOperator, ReadOnly: true,
+		Summary:     "Inspect live PostgreSQL pool, table, watch, job, approval, and import health metrics",
+		InputSchema: objSchema(map[string]any{}),
+	},
+	{
+		Name: "project.database.imports.list", Scope: ScopeProject, Auth: AuthOperator, ReadOnly: true,
+		Summary:     "List resumable SQLite-to-PostgreSQL import checkpoints and verification status",
+		InputSchema: objSchema(map[string]any{"limit": intProp("Page size")}),
+	},
+	{
+		Name: "project.files.reconcile", Scope: ScopeProject, Auth: AuthOperator, RequiresConfirmation: true,
+		Summary: "Reconcile project file metadata and clean orphan binary chunks (requires explicit confirmation)",
+		InputSchema: objSchema(map[string]any{
+			"version":   strProp("Files plugin version (default 0.1.0)"),
+			"confirmed": boolProp("Explicit confirmation required"),
+		}, "confirmed"),
+	},
 }
 
 var builtinIndex = func() map[string]Operation {

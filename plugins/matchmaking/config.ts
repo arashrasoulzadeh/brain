@@ -32,6 +32,20 @@ export function validateConfig(config: MatchmakingConfig): void {
     config.ticketTtlSeconds > 3600
   )
     throw new Error("invalid matchmaking config");
+  if (
+    config.maxActiveTickets !== undefined &&
+    (!Number.isInteger(config.maxActiveTickets) ||
+      config.maxActiveTickets < 1 ||
+      config.maxActiveTickets > 100_000)
+  )
+    throw new Error("invalid matchmaking capacity");
+  if (
+    config.retentionSeconds !== undefined &&
+    (!Number.isInteger(config.retentionSeconds) ||
+      config.retentionSeconds < 60 ||
+      config.retentionSeconds > 2_592_000)
+  )
+    throw new Error("invalid matchmaking retention");
 }
 
 export class MatchmakingConfigWriter {

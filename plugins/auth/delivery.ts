@@ -13,8 +13,22 @@ export class DeliveryReader {
   }
 }
 
+const TEST_ONLY_DELIVERY_PROVIDERS = new Set([
+  "local",
+  "fake",
+  "test",
+  "memory",
+  "mock",
+  "stub",
+  "noop",
+  "console",
+  "dev",
+]);
+
 export function validateDeliveryConfig(environment: string, provider: string): void {
-  if (environment === "production" && ["local", "fake", "test"].includes(provider))
+  const env = environment.trim().toLowerCase();
+  const normalized = provider.trim().toLowerCase();
+  if (!env || !normalized) throw new Error("invalid delivery configuration");
+  if ((env === "production" || env === "prod") && TEST_ONLY_DELIVERY_PROVIDERS.has(normalized))
     throw new Error("fake delivery forbidden in production");
-  if (!environment || !provider) throw new Error("invalid delivery configuration");
 }
