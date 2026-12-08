@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `40ce476e` — 2026-12-08 19:32:31 +0330 — feat: add Zarvan protocol fixture validator and Android/Zarvan quickstarts
+  Files: clients/flutter/lib/protocol_fixtures.dart,docs/admins.md docs/android-quickstart.md,docs/browser-quickstart.md docs/flutter-quickstart.md,docs/zarvan-quickstart.md scripts/docs_navigation.py,tests/flutter/protocol_fixture_consumer_test.dart
+- `643393ad` — 2026-12-08 19:31:54 +0330 — feat: add PostgreSQL/workflow admin management UI, router ops, and backend quota/validation hardening
+  Files: admin-nextjs/app/components/admin-renderer.tsx,admin-nextjs/app/components/postgres-database-workspace.tsx admin-nextjs/app/components/triggers-workflows-panel.tsx,admin-nextjs/app/functions/view.tsx admin-nextjs/app/lib/router-api.ts,internal/admin/lifecycle.go internal/config/config.go,internal/database/admin_ops.go internal/plugin/file_binary_storage.go,internal/plugin/file_upload_limit.go internal/plugin/legacy_admin_inventory.go,internal/plugin/legacy_matchmaking_storage.go internal/plugin/legacy_storage_adapter.go,internal/plugin/relational_storage.go internal/router/catalog.go,internal/router/database_admin.go internal/router/router.go,plugins/auth/delivery.ts plugins/auth/index.ts,plugins/auth/oidc.ts plugins/auth/plugin.yaml,plugins/files/plugin.yaml plugins/invites/plugin.yaml,plugins/matchmaking/config.ts plugins/matchmaking/plugin.yaml,plugins/matchmaking/types.ts plugins/subscriptions/plugin.yaml
+- `9f886733` — 2026-12-06 00:22:21 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `51907155` — 2026-12-06 03:51:52 +0330 — fix(docs,ws): document unified router/MCP HTTP routes and restore WS 401 auth order
   Files: docs/http-api.md,internal/plugin/websocket_gateway.go scripts/documentation_inventory.py
 - `715bc983` — 2026-12-06 00:15:35 +0000 — docs: update changelog [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `dc7aa1e5` — 2026-12-05 20:05:14 +0330 — feat(database): add PostgreSQL account and access-session transaction fencing
   Files: docs/database-redesign.md,internal/database/project_session.go internal/database/project_session_seed.go,internal/database/provision.go internal/database/transaction.go,tests/database/project_policy_postgres_test.go tests/database/project_session_postgres_test.go
-- `c597c2e2` — 2026-12-05 19:59:19 +0330 — feat(database): fence native operator and public database routes with PostgreSQL policy
-  Files: docs/database-redesign.md,internal/plugin/project_policy_database.go internal/plugin/relational_storage.go,tests/plugin/database_policy_routes_postgres_test.go tests/plugin/database_published_function_postgres_test.go
-- `222b87c2` — 2026-12-05 19:56:36 +0330 — Merge verified PostgreSQL declared-model persistence
-  Files: 
-- `406ee440` — 2026-12-05 19:55:06 +0330 — feat(database): import declared model snapshots with atomic seed markers
-  Files: cmd/brain/database_migration.go,cmd/brain/database_model_seed.go docs/database-redesign.md,internal/database/declared_model_seed.go internal/database/provision.go,internal/plugin/project_policy_model_seed.go internal/plugin/project_policy_models.go,tests/cli/test_cli.py tests/plugin/database_declared_model_postgres_test.go
