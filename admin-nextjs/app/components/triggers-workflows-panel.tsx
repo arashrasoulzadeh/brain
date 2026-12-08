@@ -57,7 +57,15 @@ type WorkflowApprovalItem = {
   reason?: string;
 };
 
-export function TriggersWorkflowsPanel({ projectID }: { projectID: string }) {
+export function TriggersWorkflowsPanel({
+  projectID,
+  functionName,
+  publishedVersion,
+}: {
+  projectID: string;
+  functionName?: string;
+  publishedVersion?: number;
+}) {
   const [subTab, setSubTab] = useState<SubTab>("schedules");
   const [schedules, setSchedules] = useState<ScheduleItem[]>([]);
   const [triggers, setTriggers] = useState<RecordTriggerItem[]>([]);
@@ -70,8 +78,8 @@ export function TriggersWorkflowsPanel({ projectID }: { projectID: string }) {
 
   // Schedule form state
   const [schedID, setSchedID] = useState("");
-  const [schedFn, setSchedFn] = useState("");
-  const [schedVer, setSchedVer] = useState("1");
+  const [schedFn, setSchedFn] = useState(functionName ?? "");
+  const [schedVer, setSchedVer] = useState(String(publishedVersion ?? 1));
   const [schedCron, setSchedCron] = useState("*/5 * * * *");
 
   // Record trigger form state
@@ -79,8 +87,8 @@ export function TriggersWorkflowsPanel({ projectID }: { projectID: string }) {
   const [trigTable, setTrigTable] = useState("");
   const [trigOps, setTrigOps] = useState("insert,update");
   const [trigFilter, setTrigFilter] = useState("{}");
-  const [trigFn, setTrigFn] = useState("");
-  const [trigVer, setTrigVer] = useState("1");
+  const [trigFn, setTrigFn] = useState(functionName ?? "");
+  const [trigVer, setTrigVer] = useState(String(publishedVersion ?? 1));
 
   // Approval dialog state
   const [approvalTarget, setApprovalTarget] = useState<{ item: WorkflowApprovalItem; decision: "approved" | "rejected" } | null>(null);
@@ -94,13 +102,16 @@ export function TriggersWorkflowsPanel({ projectID }: { projectID: string }) {
       const token = readAdminSession();
       if (subTab === "schedules") {
         const res = await dispatchProjectRouter<{ schedules: ScheduleItem[] }>(token, projectID, "project.functions.schedules.list", { limit: 50 });
-        setSchedules(res?.schedules ?? []);
+        const all = res?.schedules ?? [];
+        setSchedules(functionName ? all.filter(item => item.function_name === functionName) : all);
       } else if (subTab === "triggers") {
         const res = await dispatchProjectRouter<{ triggers: RecordTriggerItem[] }>(token, projectID, "project.functions.triggers.list", { limit: 50 });
-        setTriggers(res?.triggers ?? []);
+        const all = res?.triggers ?? [];
+        setTriggers(functionName ? all.filter(item => item.function_name === functionName) : all);
       } else if (subTab === "jobs") {
         const res = await dispatchProjectRouter<{ jobs: DeadLetterJob[] }>(token, projectID, "project.functions.jobs.dead-letter.list", { limit: 50 });
-        setDeadJobs(res?.jobs ?? []);
+        const all = res?.jobs ?? [];
+        setDeadJobs(functionName ? all.filter(item => item.function_name === functionName) : all);
       } else {
         const [r, a] = await Promise.all([
           dispatchProjectRouter<{ runs: WorkflowRunItem[] }>(token, projectID, "project.workflows.runs.list", { limit: 50 }),
@@ -114,7 +125,7 @@ export function TriggersWorkflowsPanel({ projectID }: { projectID: string }) {
     } finally {
       setBusy(false);
     }
-  }, [projectID, subTab]);
+  }, [projectID, subTab, functionName]);
 
   useEffect(() => {
     void load();

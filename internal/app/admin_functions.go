@@ -118,6 +118,25 @@ func AuthenticatedFunctionsHandler(service *admin.LifecycleService, sessions *op
 			_ = json.NewEncoder(w).Encode(map[string]any{"published": true, "project_id": command.ProjectID, "name": command.Name, "version": draft.Version, "method": draft.Method, "published_at": draft.PublishedAt, "route": publicFunctionURL(r, service.ProjectURLNamespace(command.ProjectID), command.Name)})
 			return
 		}
+		if command.Operation == "functions.rollback" {
+			draft, err := service.RollbackFunction(actor, command.ProjectID, command.Name, command.FunctionVersion)
+			if err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]any{"rolled_back": true, "project_id": command.ProjectID, "name": command.Name, "version": draft.ActivePublication, "method": draft.Method, "published_at": draft.PublishedAt, "route": publicFunctionURL(r, service.ProjectURLNamespace(command.ProjectID), command.Name)})
+			return
+		}
+		if command.Operation == "functions.delete" {
+			if err := service.DeleteFunctionDraft(actor, command.ProjectID, command.Name); err != nil {
+				http.Error(w, err.Error(), http.StatusBadRequest)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]any{"deleted": true, "project_id": command.ProjectID, "name": command.Name})
+			return
+		}
 		if command.Operation != "functions.create" {
 			http.Error(w, "unsupported function operation", http.StatusBadRequest)
 			return

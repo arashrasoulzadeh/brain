@@ -200,7 +200,7 @@ func (r *Router) executeBuiltin(ctx context.Context, spec Operation, req Request
 
 	var cmd adminActionInput
 	confirmed := req.Confirmed
-	if isDatabaseOrWorkflowOp(spec.Name) {
+	if isDatabaseOrWorkflowOp(spec.Name) || isStudioFunctionOp(spec.Name) {
 		if rawConf, ok := rawFields["confirmed"]; ok {
 			var flag bool
 			if json.Unmarshal(rawConf, &flag) != nil {
@@ -301,6 +301,9 @@ func (r *Router) executeBuiltin(ctx context.Context, spec Operation, req Request
 
 	if resp, handled, dbErr := r.executeDatabaseAndWorkflowAdmin(ctx, spec, actor, boundProject, req.Input, confirmed); handled {
 		return resp, dbErr
+	}
+	if resp, handled, fnErr := r.executeStudioFunctionOp(ctx, spec, actor, boundProject, req.Input); handled {
+		return resp, fnErr
 	}
 
 	switch spec.Name {

@@ -24,6 +24,34 @@ export function functionLogMetrics(logs: readonly FunctionLog[]) {
   return { successful, average: durations.length ? Math.round(durations.reduce((sum, value) => sum + value, 0) / durations.length) : null,
     p95: durations.length ? durations[Math.ceil(durations.length * 0.95) - 1] : null };
 }
+
+export function functionLogDistribution(logs: readonly FunctionLog[]) {
+  const durations = logs.map(log => log.duration_ms).filter(value => Number.isFinite(value) && value >= 0).sort((a, b) => a - b);
+  const total = logs.length;
+  const successful = logs.filter(log => log.status.toLowerCase() === "success").length;
+  const failed = total - successful;
+  return {
+    total,
+    successful,
+    failed,
+    min: durations.length ? durations[0] : null,
+    p50: durations.length ? durations[Math.ceil(durations.length * 0.5) - 1] : null,
+    p95: durations.length ? durations[Math.ceil(durations.length * 0.95) - 1] : null,
+    max: durations.length ? durations[durations.length - 1] : null,
+  };
+}
+
+export function failureReasonSummary(logs: readonly FunctionLog[]): { reason: string; count: number }[] {
+  const counts = new Map<string, number>();
+  for (const log of logs) {
+    if (log.status.toLowerCase() === "success") continue;
+    const label = (log.reason || log.error || log.message || "Execution failed").trim() || "Execution failed";
+    counts.set(label, (counts.get(label) ?? 0) + 1);
+  }
+  return [...counts.entries()]
+    .map(([reason, count]) => ({ reason, count }))
+    .sort((a, b) => b.count - a.count || a.reason.localeCompare(b.reason));
+}
 export function filterFunctionDrafts<T extends { name: string; public?: boolean; published_at?: string }>(drafts: readonly T[], query: string, visibility: string, publication: string): T[] {
   const needle = query.trim().toLowerCase();
   return drafts.filter(draft => draft.name.toLowerCase().includes(needle) &&

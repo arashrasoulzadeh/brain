@@ -1,15 +1,17 @@
 "use client";
 import { adminHeaders, readAdminSession, preferredAdminProject, projectAdminURL, systemAdminURL, projectUIURL, systemUIURL, adminUIContext, ADMIN_SESSION_CHANGED, ADMIN_PROJECT_CHANGED } from "../../lib/admin-api";
 import { useEffect, useRef, useState } from "react";
-import { useParams, usePathname } from "next/navigation";
+import { useParams, usePathname, useRouter } from "next/navigation";
 import Link from "next/link";
 import { AdminDialog, AdminProgress } from "../../components/admin-dialog";
 import { AdminPageFrame } from "../../components/admin-chrome";
+import { TriggersWorkflowsPanel } from "../../components/triggers-workflows-panel";
 import { FunctionEditor } from "../function-editor";
+import { FunctionPublicationPanel } from "../function-publication-panel";
 import { FunctionRunner } from "../function-runner";
 import { FunctionWorkspace } from "../function-workspace";
 import { functionPermissions, functionVersion, publishedDatabasePermissions } from "../../lib/function-studio";
-import { filterFunctionLogs, functionLogMetrics, latencyRows, stepMillis, logMillis, type FunctionLog as Log, type LogOutcome } from "../../lib/function-inspection";
+import { failureReasonSummary, filterFunctionLogs, functionLogDistribution, functionLogMetrics, latencyRows, stepMillis, logMillis, type FunctionLog as Log, type LogOutcome } from "../../lib/function-inspection";
 type Draft = {
   project_id: string;
   name: string;
@@ -37,6 +39,7 @@ export default function FunctionDetailPage() {
   return <AdminPageFrame key={scope} activePage="functions" title={name} requiredPluginID="functions"><FunctionDetail key={scope} name={name} requestedProject={requestedProject} /></AdminPageFrame>;
 }
 function FunctionDetail({ name, requestedProject }: { name: string; requestedProject?: string }) {
+  const router = useRouter();
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState("");
   const [logError, setLogError] = useState("");
@@ -73,6 +76,7 @@ function FunctionDetail({ name, requestedProject }: { name: string; requestedPro
   const [logQuery, setLogQuery] = useState("");
   const [logOutcome, setLogOutcome] = useState<LogOutcome>("all");
   const [logRefresh, setLogRefresh] = useState(0);
+  const [liveLogs, setLiveLogs] = useState(true);
   const [selectedLog, setSelectedLog] = useState<Log | null>(null);
   const lifetime = useRef<AbortController | null>(null);
   async function refresh(token: string, preserveSource?: string) {
@@ -118,11 +122,11 @@ function FunctionDetail({ name, requestedProject }: { name: string; requestedPro
         const rows = (await response.json() as Log[] | null) ?? [];
         if (!controller.signal.aborted && readAdminSession() === session) { setLogs(rows); setLogsLoaded(true); setLogError(""); setLogPage(page => Math.min(page, Math.max(0, Math.ceil(rows.length / 10) - 1))); }
       } catch (reason) { if (!controller.signal.aborted) { setLogs([]); setLogsLoaded(false); setSelectedLog(null); setLogError(String(reason)); } }
-      finally { if (!controller.signal.aborted) timer = setTimeout(() => void poll(), 5000); }
+      finally { if (!controller.signal.aborted && liveLogs) timer = setTimeout(() => void poll(), 5000); }
     }
     void poll();
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [project, session, name, logRefresh, Boolean(draft)]);
+  }, [project, session, name, logRefresh, liveLogs, Boolean(draft)]);
   async function savePermissions(permissions: string[], publicRoute: boolean) {
     if (!draft || publishing || validating || readAdminSession() !== session || lifetime.current?.signal.aborted !== false) return;
     setPublishing(true); report("");
@@ -265,12 +269,85 @@ function FunctionDetail({ name, requestedProject }: { name: string; requestedPro
       setPublishing(false);
     }
   }
+  async function rollbackPublication(targetVersion: number) {
+    if (publishing || validating || !draft || !project || !session || readAdminSession() !== session || lifetime.current?.signal.aborted !== false) {
+      report("Select an active project and sign in before rolling back.", true);
+      return;
+    }
+    setPublishing(true);
+    report("Rolling back active publication…");
+    try {
+      const response = await fetch(projectAdminURL(project, "functions"), {
+        method: "POST",
+        headers: adminHeaders(session, { "content-type": "application/json" }),
+        signal: lifetime.current?.signal,
+        body: JSON.stringify({
+          operation: "functions.rollback",
+          project_id: project,
+          name: draft.name,
+          function_version: targetVersion,
+        }),
+      });
+      const body = await response.text();
+      if (lifetime.current?.signal.aborted !== false || readAdminSession() !== session) return;
+      if (!response.ok) {
+        report("Rollback failed: " + (body || String(response.status)), true);
+        return;
+      }
+      report("Rolled back active publication to version " + targetVersion + ".");
+      await refresh(session, draft.source).catch(reason => report("Rolled back; refresh failed: " + String(reason), true));
+    } catch (reason) {
+      report(reason instanceof Error ? reason.message : "Rollback request failed.", true);
+    } finally {
+      setPublishing(false);
+    }
+  }
+  async function deleteFunction() {
+    if (publishing || validating || !draft || !project || !session || readAdminSession() !== session || lifetime.current?.signal.aborted !== false) {
+      report("Select an active project and sign in before deleting.", true);
+      return;
+    }
+    setPublishing(true);
+    report("Deleting function…");
+    try {
+      const response = await fetch(projectAdminURL(project, "functions"), {
+        method: "POST",
+        headers: adminHeaders(session, { "content-type": "application/json" }),
+        signal: lifetime.current?.signal,
+        body: JSON.stringify({
+          operation: "functions.delete",
+          project_id: project,
+          name: draft.name,
+        }),
+      });
+      const body = await response.text();
+      if (lifetime.current?.signal.aborted !== false || readAdminSession() !== session) return;
+      if (!response.ok) {
+        report("Delete failed: " + (body || String(response.status)), true);
+        return;
+      }
+      router.push(projectUIURL(project, "functions"));
+    } catch (reason) {
+      report(reason instanceof Error ? reason.message : "Delete request failed.", true);
+    } finally {
+      setPublishing(false);
+    }
+  }
+  function copyText(value: string, successLabel: string) {
+    if (!navigator.clipboard) {
+      report("Clipboard unavailable", true);
+      return;
+    }
+    void navigator.clipboard.writeText(value).then(() => report(successLabel), () => report("Could not copy to clipboard", true));
+  }
   if (loading) return <AdminProgress label="Loading function…" />;
   if (loadError) return <section className="section"><p role="alert">{loadError}</p><button type="button" className="secondary" onClick={() => setReload(value => value + 1)}>Retry</button></section>;
   if (!draft) return <><p role="status">Function not found.</p>{project && <Link href={projectUIURL(project, "functions")}>Back to functions</Link>}</>;
   const permissions = draft.permissions ?? [];
   const databasePermissions = publishedDatabasePermissions(permissions, draft.published_versions?.[String(draft.active_publication)]?.database_grants);
   const { successful, average, p95 } = functionLogMetrics(logs);
+  const distribution = functionLogDistribution(logs);
+  const failureSummary = failureReasonSummary(logs);
   const orderedLogs = filterFunctionLogs(logs, logQuery, logOutcome);
   const logPageCount = Math.max(1, Math.ceil(orderedLogs.length / 10));
   const currentLogPage = Math.min(logPage, logPageCount - 1);
@@ -286,6 +363,7 @@ function FunctionDetail({ name, requestedProject }: { name: string; requestedPro
           ["editor", "Editor"],
           ["test", "Test"],
           ["deployments", "Publication"],
+          ["triggers", "Triggers"],
           ["analytics", "Analytics"],
           ["logs", "Logs"],
         ].map(([value, label]) => (
@@ -351,37 +429,92 @@ function FunctionDetail({ name, requestedProject }: { name: string; requestedPro
         runner={<FunctionRunner project={project} name={name} source={draft.source} disabled={publishing || validating} onComplete={() => setLogRefresh(value => value + 1)} />}
       />
       {tab === "deployments" && (
-        <section className="section">
-          <h2>Current publication</h2>
-          <p className="muted">The published source, method and database scope are pinned independently of the editable draft. A new publication never overwrites an existing version.</p>
-          {draft.published_at ? <div className="table-wrap"><table><tbody>
-            <tr><th scope="row">Last published</th><td><time dateTime={draft.published_at}>{new Date(draft.published_at).toLocaleString()}</time></td></tr>
-            <tr><th scope="row">Current saved source version</th><td>{savedVersion}</td></tr>
-            <tr><th scope="row">Active published version</th><td>{draft.active_publication ?? "—"}</td></tr>
-            <tr><th scope="row">Published method</th><td>{draft.published_versions?.[String(draft.active_publication)]?.method ?? "—"}</td></tr>
-            <tr><th scope="row">Configured visibility</th><td>{draft.public ? "Public" : "Private"}</td></tr>
-            <tr><th scope="row">Route</th><td><code>{route}</code> <button type="button" className="secondary" onClick={() => { if (!navigator.clipboard) { report("Clipboard unavailable", true); return; } void navigator.clipboard.writeText(route).then(() => report("URL copied"), () => report("Could not copy URL", true)); }}>Copy URL</button></td></tr>
-          </tbody></table></div> : <div className="empty-panel">No publication recorded. Publish from the editor when ready.</div>}
-        </section>
+        <FunctionPublicationPanel
+          project={project}
+          name={name}
+          draftSource={draft.source}
+          savedVersion={savedVersion}
+          activePublication={draft.active_publication}
+          publishedAt={draft.published_at}
+          isPublic={Boolean(draft.public)}
+          route={route}
+          publishedVersions={draft.published_versions}
+          busy={publishing || validating}
+          onCopy={copyText}
+          onRollback={rollbackPublication}
+          onDelete={deleteFunction}
+          onLoadToEditor={(source, version) => {
+            setDraft(previous => previous ? { ...previous, source } : previous);
+            setValidationMessage("");
+            setValidationOK(false);
+            setTab("editor");
+            report(`Loaded source from published v${version} into the editor (unsaved).`);
+          }}
+        />
+      )}
+      {tab === "triggers" && (
+        <TriggersWorkflowsPanel projectID={project} functionName={name} publishedVersion={draft.active_publication ?? savedVersion} />
       )}
       {(tab === "analytics" || tab === "logs") && !logError && !logsLoaded && <AdminProgress label="Loading execution logs…" />}
       {tab === "analytics" && !logError && logsLoaded && (
-        <div className="metric-grid">
-          <article>
-            <strong>{logs.length}</strong>
-            <span>Requests</span>
-          </article>
-          <article>
-            <strong>
-              {logs.length ? `${Math.round((successful / logs.length) * 100)}%` : "—"}
-            </strong>
-            <span>Success rate</span>
-          </article>
-          <article>
-            <strong>{average === null ? "—" : `${average} ms`}</strong>
-            <span>Average latency</span>
-          </article>
-          <article><strong>{p95 === null ? "—" : `${p95} ms`}</strong><span>p95 latency (loaded logs)</span></article>
+        <div className="studio-analytics">
+          <div className="section-heading">
+            <div><h2>Execution analytics</h2><p className="muted">Computed from currently loaded execution logs (draft tests and published invocations).</p></div>
+            <div className="function-catalog-actions">
+              <label className="checkbox-label"><input type="checkbox" checked={liveLogs} onChange={event => setLiveLogs(event.target.checked)} /> Live refresh</label>
+              <button type="button" className="secondary" onClick={() => setLogRefresh(value => value + 1)}>Refresh logs</button>
+            </div>
+          </div>
+          <div className="metric-grid">
+            <article>
+              <strong>{logs.length}</strong>
+              <span>Requests</span>
+            </article>
+            <article>
+              <strong>
+                {logs.length ? `${Math.round((successful / logs.length) * 100)}%` : "—"}
+              </strong>
+              <span>Success rate</span>
+            </article>
+            <article>
+              <strong>{average === null ? "—" : `${average} ms`}</strong>
+              <span>Average latency</span>
+            </article>
+            <article><strong>{p95 === null ? "—" : `${p95} ms`}</strong><span>p95 latency (loaded logs)</span></article>
+            <article><strong>{distribution.p50 === null ? "—" : `${distribution.p50} ms`}</strong><span>p50 median latency</span></article>
+            <article><strong>{distribution.min === null ? "—" : `${distribution.min} / ${distribution.max} ms`}</strong><span>Min / Max latency</span></article>
+          </div>
+          <section className="section">
+            <h3>Outcome breakdown</h3>
+            {distribution.total ? (
+              <>
+                <div className="studio-outcome-bar" role="img" aria-label={`${distribution.successful} successful, ${distribution.failed} failed`}>
+                  <span style={{ width: `${(distribution.successful / distribution.total) * 100}%` }} />
+                </div>
+                <div className="function-catalog-actions">
+                  <span className="status-pill is-success">{distribution.successful} successful</span>
+                  <span className="status-pill is-inactive">{distribution.failed} failed</span>
+                </div>
+              </>
+            ) : (
+              <p className="muted">No execution records available yet.</p>
+            )}
+          </section>
+          {failureSummary.length > 0 && (
+            <section className="section">
+              <h3>Failure reasons</h3>
+              <div className="table-wrap">
+                <table>
+                  <thead><tr><th scope="col">Reason</th><th scope="col">Occurrences</th></tr></thead>
+                  <tbody>
+                    {failureSummary.map(item => (
+                      <tr key={item.reason}><td><code>{item.reason}</code></td><td>{item.count}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
         </div>
       )}
       {tab === "logs" && !logError && logsLoaded && (

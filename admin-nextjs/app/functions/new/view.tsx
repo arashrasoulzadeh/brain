@@ -8,7 +8,7 @@ import { AdminDialog, AdminProgress } from "../../components/admin-dialog";
 import { AdminPageFrame } from "../../components/admin-chrome";
 import { FunctionEditor } from "../function-editor";
 import { FunctionRunner } from "../function-runner";
-import { functionTemplate, functionMethods, functionNameError, functionVersion, functionPermissions, type FunctionTemplate, type FunctionMethod } from "../../lib/function-studio";
+import { functionTemplate, functionTemplateCatalog, functionMethods, functionNameError, functionVersion, functionPermissions, type FunctionTemplate, type FunctionMethod } from "../../lib/function-studio";
 
 export default function NewFunctionPage() {
   const { namespace } = adminUIContext(usePathname());
@@ -131,7 +131,7 @@ function NewFunctionStudio({ namespace }: { namespace?: string }) {
       </section>
       <section className="section">
         <div className="section-heading"><h2>Source</h2><div className="function-catalog-actions">
-          <label>Starter template<select disabled={locked} value={template} onChange={event => setTemplate(event.target.value as FunctionTemplate)}><option value="echo">Echo JSON</option><option value="health">Health check</option><option value="transform">Array transform</option></select></label>
+          <label>Starter template<select disabled={locked} value={template} onChange={event => setTemplate(event.target.value as FunctionTemplate)}>{functionTemplateCatalog.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}</select></label>
           <label>Template method<select disabled={locked} value={method} onChange={event => setMethod(event.target.value as FunctionMethod)}>{functionMethods.map(value => <option key={value}>{value}</option>)}</select></label>
           <button type="button" className="secondary" disabled={locked} onClick={() => setReplacePending(true)}>Apply template</button>
         </div></div>

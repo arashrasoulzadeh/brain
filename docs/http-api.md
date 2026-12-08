@@ -117,6 +117,8 @@ Send to `POST /{project}/admin/functions` (up to 1 MiB of JSON). All commands in
 | `functions.run` | source, input | Sandbox result or error and execution log. |
 | `functions.permissions` | permissions, public | Save settings. |
 | `functions.publish` | method (source config authoritative) | Publication version, method, timestamp and route. If the saved version is already pinned to different bytes, the host atomically allocates a new version above the highest retained publication; use the returned version. |
+| `functions.rollback` | function_version | Switch the active publication pointer to an existing immutable published version after verifying its stored digest and HTTP method contract. |
+| `functions.delete` | (none beyond project_id, name) | Delete a private (non-public) function draft; fails closed if public route visibility is still enabled. |
 
 See [function development and publication](functions-runtime.md) for valid source, execution limits, authentication and examples. See [admin page contracts](admin-pages/README.md) for screens and [plugin communication](plugin-communication.md) for the internal RPC contract.
 

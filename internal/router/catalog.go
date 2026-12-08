@@ -617,6 +617,86 @@ var builtinOperations = []Operation{
 			"confirmed": boolProp("Explicit confirmation required"),
 		}, "confirmed"),
 	},
+	// --- Functions Studio Authoring & Lifecycle ---
+	{
+		Name: "project.functions.get", Scope: ScopeProject, Auth: AuthOperator, ReadOnly: true,
+		Summary: "Inspect one function draft and its pinned immutable published versions",
+		InputSchema: objSchema(map[string]any{
+			"name": strProp("Function name"),
+		}, "name"),
+	},
+	{
+		Name: "project.functions.create", Scope: ScopeProject, Auth: AuthOperator,
+		Summary: "Create a project-scoped function draft",
+		InputSchema: objSchema(map[string]any{
+			"name":             strProp("Function name"),
+			"source":           strProp("JavaScript module source"),
+			"function_version": intProp("Initial version (default 1)"),
+			"public":           boolProp("Configure public route visibility"),
+			"permissions":      arrStrProp("Configured capability/resource permissions"),
+			"method":           strProp("Optional HTTP method (source config is authoritative)"),
+		}, "name", "source"),
+	},
+	{
+		Name: "project.functions.update", Scope: ScopeProject, Auth: AuthOperator,
+		Summary: "Save updated source code and draft version for an existing function",
+		InputSchema: objSchema(map[string]any{
+			"name":             strProp("Function name"),
+			"source":           strProp("JavaScript module source"),
+			"function_version": intProp("Positive draft version number"),
+		}, "name", "source", "function_version"),
+	},
+	{
+		Name: "project.functions.permissions", Scope: ScopeProject, Auth: AuthOperator,
+		Summary: "Update configured permissions and public visibility for a function",
+		InputSchema: objSchema(map[string]any{
+			"name":        strProp("Function name"),
+			"permissions": arrStrProp("Configured capability/resource permissions"),
+			"public":      boolProp("Public route enabled flag"),
+		}, "name"),
+	},
+	{
+		Name: "project.functions.test", Scope: ScopeProject, Auth: AuthOperator, ReadOnly: true,
+		Summary: "Run host preflight validation on function source without saving or executing",
+		InputSchema: objSchema(map[string]any{
+			"name":   strProp("Function name"),
+			"source": strProp("JavaScript module source"),
+		}, "name", "source"),
+	},
+	{
+		Name: "project.functions.run", Scope: ScopeProject, Auth: AuthOperator,
+		Summary: "Execute function source in an isolated operator-authorized sandbox with JSON input",
+		InputSchema: objSchema(map[string]any{
+			"name":   strProp("Function name"),
+			"source": strProp("JavaScript module source"),
+			"input":  map[string]any{"description": "JSON input payload"},
+		}, "name", "source"),
+	},
+	{
+		Name: "project.functions.publish", Scope: ScopeProject, Auth: AuthOperator,
+		Summary: "Pin and activate an immutable published version of a saved function draft",
+		InputSchema: objSchema(map[string]any{
+			"name":   strProp("Function name"),
+			"method": strProp("Optional method hint (source config is authoritative)"),
+		}, "name"),
+	},
+	{
+		Name: "project.functions.rollback", Scope: ScopeProject, Auth: AuthOperator, RequiresConfirmation: true,
+		Summary: "Roll back the active published function pointer to a previously pinned immutable version (requires explicit confirmation)",
+		InputSchema: objSchema(map[string]any{
+			"name":             strProp("Function name"),
+			"function_version": intProp("Previously published version to activate"),
+			"confirmed":        boolProp("Explicit confirmation required"),
+		}, "name", "function_version", "confirmed"),
+	},
+	{
+		Name: "project.functions.delete", Scope: ScopeProject, Auth: AuthOperator, RequiresConfirmation: true,
+		Summary: "Delete an unpublished (private) function draft (requires explicit confirmation)",
+		InputSchema: objSchema(map[string]any{
+			"name":      strProp("Function name"),
+			"confirmed": boolProp("Explicit confirmation required"),
+		}, "name", "confirmed"),
+	},
 }
 
 var builtinIndex = func() map[string]Operation {

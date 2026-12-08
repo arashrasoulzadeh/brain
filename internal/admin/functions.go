@@ -24,6 +24,8 @@ import (
 var ErrFunctionDraftInvalid = errors.New("function draft requires a name and source")
 var ErrFunctionSourceInvalid = errors.New("function source must export a handler and may not use host or network access")
 var ErrFunctionMethodNotAllowed = errors.New("function method not allowed")
+var ErrFunctionVersionNotFound = errors.New("published function version not found")
+var ErrFunctionPublicDeleteDenied = errors.New("disable public visibility before deleting a function")
 
 var functionExportPattern = regexp.MustCompile(`(?m)\bexport\s+default\b`)
 var functionUnsafePattern = regexp.MustCompile(`(?m)\b(import|require|process|child_process|fs|net|fetch|Deno)\b`)
@@ -343,6 +345,89 @@ func persistPublishedFunction(projectID, name string) (FunctionDraft, error) {
 		return FunctionDraft{}, err
 	}
 	return draft, nil
+}
+
+// RollbackFunction switches ActivePublication to a previously pinned immutable
+// version after verifying its stored digest and HTTP method contract.
+func (s *LifecycleService) RollbackFunction(actor operator.Actor, projectID, name string, targetVersion int) (FunctionDraft, error) {
+	trimmedName := strings.TrimSpace(name)
+	if actor.Kind != operator.ActorOperator || strings.TrimSpace(projectID) == "" || !functionNamePattern.MatchString(trimmedName) || targetVersion < 1 {
+		return FunctionDraft{}, ErrFunctionDraftInvalid
+	}
+	if err := s.authorizeFunction(actor, projectID, "functions.publish", trimmedName); err != nil {
+		return FunctionDraft{}, err
+	}
+	if s.projects != nil {
+		if _, err := s.projects.Resolve(projectID); err != nil {
+			return FunctionDraft{}, err
+		}
+	}
+	functionDrafts.Lock()
+	loadFunctionDraftsLocked()
+	key := projectID + ":" + trimmedName
+	draft, ok := functionDrafts.items[key]
+	if !ok {
+		functionDrafts.Unlock()
+		return FunctionDraft{}, ErrFunctionDraftInvalid
+	}
+	draft = adoptLegacyPublication(draft)
+	publication, exists := draft.PublishedVersions[targetVersion]
+	if !exists || publication.Version != targetVersion {
+		functionDrafts.Unlock()
+		return FunctionDraft{}, ErrFunctionVersionNotFound
+	}
+	method, err := functionMethodFromSource(publication.Source)
+	if err != nil || method != publication.Method || publication.Digest != execution.ArtifactDigest([]byte(publication.Source)) {
+		functionDrafts.Unlock()
+		return FunctionDraft{}, ErrFunctionSourceInvalid
+	}
+	now := time.Now().UTC()
+	draft.ActivePublication = targetVersion
+	draft.Method = publication.Method
+	draft.PublishedAt = &now
+	if err := saveFunctionDraftLocked(draft); err != nil {
+		functionDrafts.Unlock()
+		return FunctionDraft{}, err
+	}
+	functionDrafts.Unlock()
+	if s.registry != nil {
+		s.registry.PublishHostObservationAs(projectID, "functions", "published", "operator:"+actor.ID, map[string]any{"name": draft.Name, "version": draft.ActivePublication, "rollback": true})
+	}
+	return draft, nil
+}
+
+// DeleteFunctionDraft removes an unpublished (non-public) function draft from
+// the project. Public routes must be disabled before deletion is permitted.
+func (s *LifecycleService) DeleteFunctionDraft(actor operator.Actor, projectID, name string) error {
+	trimmedName := strings.TrimSpace(name)
+	if actor.Kind != operator.ActorOperator || strings.TrimSpace(projectID) == "" || !functionNamePattern.MatchString(trimmedName) {
+		return ErrFunctionDraftInvalid
+	}
+	if err := s.authorizeFunction(actor, projectID, "functions.publish", trimmedName); err != nil {
+		return err
+	}
+	if s.projects != nil {
+		if _, err := s.projects.Resolve(projectID); err != nil {
+			return err
+		}
+	}
+	functionDrafts.Lock()
+	defer functionDrafts.Unlock()
+	loadFunctionDraftsLocked()
+	key := projectID + ":" + trimmedName
+	previous, ok := functionDrafts.items[key]
+	if !ok {
+		return ErrFunctionDraftInvalid
+	}
+	if previous.Public {
+		return ErrFunctionPublicDeleteDenied
+	}
+	delete(functionDrafts.items, key)
+	if err := persistFunctionDraftsLocked(); err != nil {
+		functionDrafts.items[key] = previous
+		return err
+	}
+	return nil
 }
 
 func (s *LifecycleService) PublicInvokeFunction(projectID, name, method string, input json.RawMessage) (map[string]any, error) {
@@ -736,11 +821,25 @@ process.stdout.write(JSON.stringify({result:result??null,timings:{compile_ms:com
 			addStep("database transaction", "success", "published owner mutation committed", commitStarted, nil)
 		}
 	}
+	elapsedMs, _ := functionLogElapsed(started)
 	writeLog("success", "function completed successfully")
 	if s.registry != nil {
 		s.registry.PublishHostObservationAs(projectID, "functions", "invoked", principal, map[string]any{"name": name, "executionId": requestID})
 	}
-	response := map[string]any{"valid": true, "project_id": projectID, "name": name, "result": result}
+	response := map[string]any{
+		"valid":       true,
+		"project_id":  projectID,
+		"name":        name,
+		"result":      result,
+		"request_id":  requestID,
+		"duration_ms": elapsedMs,
+		"timings": map[string]float64{
+			"compile_ms":  envelope.Timings.CompileMs,
+			"evaluate_ms": envelope.Timings.EvaluateMs,
+			"invoke_ms":   envelope.Timings.InvokeMs,
+		},
+		"steps": steps,
+	}
 	if databaseReceipt != nil {
 		response["database_transaction"] = databaseReceipt
 	}
