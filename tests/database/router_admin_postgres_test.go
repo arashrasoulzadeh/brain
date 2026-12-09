@@ -100,6 +100,24 @@ func verifyRouterDatabaseAdmin(t *testing.T, ctx context.Context, store *databas
 		list(beta, 0)
 		rotateInput := map[string]any{"id": id, "generation": 1, "ttl_seconds": 3600}
 		revokeInput := map[string]any{"id": id}
+		for _, seconds := range []int64{-1, 7776001, 1 << 55, (1 << 55) + 1, 1<<63 - 1} {
+			issueInput["ttl_seconds"] = seconds
+			rotateInput["ttl_seconds"] = seconds
+			for _, tc := range []struct {
+				name string
+				in   any
+			}{{"issue", issueInput}, {"rotate", rotateInput}} {
+				res, err := call(alpha, prefix+tc.name, tc.in)
+				if typed, ok := router.AsError(err); !ok || typed.Status != http.StatusBadRequest || typed.Code != "bad_request" || res.Data != nil {
+					t.Fatalf("invalid lifetime %d accepted for %s: %v", seconds, tc.name, err)
+				}
+			}
+		}
+		issueInput["ttl_seconds"] = 3600
+		rotateInput["ttl_seconds"] = 3600
+		if rows := list(alpha, 1); rows[0].Generation != 1 || !rows[0].Active {
+			t.Fatal("invalid lifetime changed the credential inventory")
+		}
 		now = now.Add(operator.DefaultRecentAuthWindow + time.Second)
 		for _, tc := range []struct {
 			name string

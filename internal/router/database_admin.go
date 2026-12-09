@@ -16,6 +16,17 @@ import (
 
 const recentAdminAuthWindow = 15 * time.Minute
 
+// Validate seconds before converting: time.Duration multiplication can overflow.
+func parseCredentialTTL(seconds int64) (time.Duration, bool) {
+	if seconds == 0 {
+		return 24 * time.Hour, true
+	}
+	if seconds < 1 || seconds > 90*24*60*60 {
+		return 0, false
+	}
+	return time.Duration(seconds) * time.Second, true
+}
+
 func isDatabaseOrWorkflowOp(name string) bool {
 	return strings.HasPrefix(name, "project.database.") ||
 		strings.HasPrefix(name, "project.functions.schedules.") ||
@@ -153,7 +164,7 @@ func (r *Router) executeDatabaseAndWorkflowAdmin(ctx context.Context, spec Opera
 		}
 		var in struct {
 			Scope      []database.ServerCredentialGrant `json:"scope"`
-			TTLSeconds int                              `json:"ttl_seconds"`
+			TTLSeconds int64                            `json:"ttl_seconds"`
 		}
 		if err := decodeStrictJSON(rawInput, &in); err != nil {
 			return Response{}, true, err
@@ -161,9 +172,9 @@ func (r *Router) executeDatabaseAndWorkflowAdmin(ctx context.Context, spec Opera
 		if len(in.Scope) == 0 {
 			return Response{}, true, newError(http.StatusBadRequest, "bad_request", "at least one credential scope grant is required")
 		}
-		ttl := time.Duration(in.TTLSeconds) * time.Second
-		if ttl == 0 {
-			ttl = 24 * time.Hour
+		ttl, ok := parseCredentialTTL(in.TTLSeconds)
+		if !ok {
+			return Response{}, true, newError(http.StatusBadRequest, "bad_request", "credential lifetime must be between 1 second and 90 days")
 		}
 		var binding database.ServerCredentialBinding
 		var secret string
@@ -199,7 +210,7 @@ func (r *Router) executeDatabaseAndWorkflowAdmin(ctx context.Context, spec Opera
 		var in struct {
 			ID         string `json:"id"`
 			Generation int64  `json:"generation"`
-			TTLSeconds int    `json:"ttl_seconds"`
+			TTLSeconds int64  `json:"ttl_seconds"`
 		}
 		if err := decodeStrictJSON(rawInput, &in); err != nil {
 			return Response{}, true, err
@@ -207,9 +218,9 @@ func (r *Router) executeDatabaseAndWorkflowAdmin(ctx context.Context, spec Opera
 		if in.ID == "" || in.Generation <= 0 {
 			return Response{}, true, newError(http.StatusBadRequest, "bad_request", "id and positive generation are required")
 		}
-		ttl := time.Duration(in.TTLSeconds) * time.Second
-		if ttl == 0 {
-			ttl = 24 * time.Hour
+		ttl, ok := parseCredentialTTL(in.TTLSeconds)
+		if !ok {
+			return Response{}, true, newError(http.StatusBadRequest, "bad_request", "credential lifetime must be between 1 second and 90 days")
 		}
 		var binding database.ServerCredentialBinding
 		var secret string
