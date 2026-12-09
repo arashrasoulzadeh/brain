@@ -3,6 +3,14 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `f9345f73` — 2026-12-09 19:39:19 +0330 — test(router): cover database admin authorization and unavailable storage boundaries
+  Files: tests/router/database_admin_boundary_test.go
+- `18d1847c` — 2026-12-09 19:38:45 +0330 — fix(router): reject ambiguous HTTP dispatch envelope fields
+  Files: internal/app/router_http.go,tests/router/http_dispatch_envelope_test.go
+- `4bc7b063` — 2026-12-09 16:06:25 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
+- `f1d1ff6e` — 2026-12-09 19:36:20 +0330 — fix(router): reject malformed remote dispatch responses
+  Files: internal/router/remote.go,tests/router/remote_json_test.go
 - `9af6c94d` — 2026-12-09 19:35:04 +0330 — fix(router): reject ambiguous remote URLs and unknown scopes
   Files: internal/router/remote.go,tests/router/remote_namespace_test.go
 - `a38d4f1d` — 2026-12-09 15:57:17 +0000 — docs: update changelog [skip ci]
@@ -95,11 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `9e178dc2` — 2026-12-05 20:32:57 +0330 — feat(database): audit native access-session restrictions through operator policy
   Files: cmd/brain/database_migration.go,cmd/brain/database_session_audit.go docs/database-redesign.md,internal/admin/postgres_policy.go internal/database/project_session.go,internal/database/project_session_audit.go internal/database/provision.go,internal/plugin/project_policy_session_management.go tests/cli/test_cli.py,tests/database/project_policy_postgres_test.go tests/database/project_session_postgres_test.go,tests/plugin/database_user_routes_postgres_test.go
-- `ed42f58d` — 2026-12-05 20:31:04 +0330 — Merge verified PostgreSQL-authenticated published record routes
-  Files: 
-- `1a756b84` — 2026-12-05 20:29:40 +0330 — Merge verified PostgreSQL access-session authority and transaction fencing
-  Files: 
-- `ea746e56` — 2026-12-05 20:28:25 +0330 — test(database): grant complete Auth manifest to native user fixture
-  Files: tests/plugin/database_user_routes_postgres_test.go
-- `86018dc3` — 2026-12-05 20:28:19 +0330 — test(database): grant complete Auth manifest to native user fixture
-  Files: tests/plugin/database_user_routes_postgres_test.go
