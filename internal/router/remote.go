@@ -22,7 +22,8 @@ type RemoteClient struct {
 var _ Dispatcher = (*RemoteClient)(nil)
 
 func NewRemoteClient(baseURL string, client *http.Client) (*RemoteClient, error) {
-	u, err := url.Parse(strings.TrimSpace(baseURL))
+	baseURL = strings.TrimSpace(baseURL)
+	u, err := url.Parse(baseURL)
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
 		return nil, newError(http.StatusBadRequest, "bad_request", "invalid remote server URL")
 	}
