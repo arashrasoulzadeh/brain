@@ -24,7 +24,7 @@ var _ Dispatcher = (*RemoteClient)(nil)
 func NewRemoteClient(baseURL string, client *http.Client) (*RemoteClient, error) {
 	baseURL = strings.TrimSpace(baseURL)
 	u, err := url.Parse(baseURL)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" || u.User != nil || u.ForceQuery || u.RawQuery != "" || strings.Contains(baseURL, "#") {
 		return nil, newError(http.StatusBadRequest, "bad_request", "invalid remote server URL")
 	}
 	if client == nil {
@@ -44,6 +44,9 @@ func (c *RemoteClient) applyAuthHeader(req *http.Request, auth Auth) {
 func (c *RemoteClient) endpoint(scope Scope, projectID, suffix string) (string, error) {
 	if scope == ScopeSystem {
 		return c.BaseURL + "/_system/router/" + suffix, nil
+	}
+	if scope != ScopeProject {
+		return "", newError(http.StatusBadRequest, "bad_request", "invalid router scope")
 	}
 	if projectID == "" {
 		return "", newError(http.StatusBadRequest, "bad_request", "project_id required for project scope")
