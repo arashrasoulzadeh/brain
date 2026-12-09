@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `10d52464` — 2026-12-09 19:25:56 +0330 — fix(router): normalize remote URL and exercise transport boundaries
+  Files: internal/router/remote.go,tests/router/remote_transport_test.go
+- `0597c116` — 2026-12-09 19:24:29 +0330 — fix(router): reject oversized discovery responses and test remote errors
+  Files: internal/router/remote.go,tests/router/remote_response_test.go
+- `83fddc0e` — 2026-12-09 15:52:25 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `1b74492c` — 2026-12-09 19:21:20 +0330 — docs: record latest measured coverage gaps and retain release gates
   Files: todo.md
 - `ace5634a` — 2026-12-08 16:48:18 +0000 — docs: update changelog [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: cmd/brain/database_migration.go,cmd/brain/database_session_seed.go docs/database-redesign.md,internal/plugin/project_policy_session_seed.go tests/cli/test_cli.py,tests/plugin/database_user_routes_postgres_test.go
 - `384ed69f` — 2026-12-05 16:53:54 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
-- `5b0de646` — 2026-12-05 20:22:47 +0330 — feat(database): bind published user record routes to PostgreSQL session authority
-  Files: docs/database-redesign.md,internal/plugin/project_policy_database.go internal/plugin/published_database_read.go,internal/plugin/relational_storage.go internal/plugin/worker.go,tests/plugin/database_published_function_postgres_test.go tests/plugin/database_user_routes_postgres_test.go
-- `bee82b3b` — 2026-12-05 20:20:46 +0330 — fix(database): format session seed declaration
-  Files: internal/database/project_session_seed.go
-- `2ac12da4` — 2026-12-05 20:20:27 +0330 — Merge verified PostgreSQL operator and public database routes
-  Files: 
