@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `9af6c94d` — 2026-12-09 19:35:04 +0330 — fix(router): reject ambiguous remote URLs and unknown scopes
+  Files: internal/router/remote.go,tests/router/remote_namespace_test.go
+- `a38d4f1d` — 2026-12-09 15:57:17 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `10d52464` — 2026-12-09 19:25:56 +0330 — fix(router): normalize remote URL and exercise transport boundaries
   Files: internal/router/remote.go,tests/router/remote_transport_test.go
 - `0597c116` — 2026-12-09 19:24:29 +0330 — fix(router): reject oversized discovery responses and test remote errors
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: tests/plugin/database_user_routes_postgres_test.go
 - `86018dc3` — 2026-12-05 20:28:19 +0330 — test(database): grant complete Auth manifest to native user fixture
   Files: tests/plugin/database_user_routes_postgres_test.go
-- `f3d5f87d` — 2026-12-05 20:25:04 +0330 — feat(database): migrate legacy project access-session authority offline
-  Files: cmd/brain/database_migration.go,cmd/brain/database_session_seed.go docs/database-redesign.md,internal/plugin/project_policy_session_seed.go tests/cli/test_cli.py,tests/plugin/database_user_routes_postgres_test.go
-- `384ed69f` — 2026-12-05 16:53:54 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
