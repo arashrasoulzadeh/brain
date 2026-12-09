@@ -134,6 +134,9 @@ func (c *RemoteClient) Execute(ctx context.Context, req Request) (Response, erro
 	if httpResp.StatusCode == http.StatusNoContent || len(bytes.TrimSpace(body)) == 0 {
 		return Response{NoContent: true}, nil
 	}
+	if !json.Valid(body) {
+		return Response{}, newError(http.StatusBadGateway, "bad_gateway", "invalid dispatch response")
+	}
 	return Response{RawJSON: body}, nil
 }
 
