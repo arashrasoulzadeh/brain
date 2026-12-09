@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `c82f924a` — 2026-12-09 20:08:46 +0330 — fix(database): validate credential lifetime before duration conversion
+  Files: internal/router/database_admin.go,tests/database/router_admin_postgres_test.go
+- `ddd3bff8` — 2026-12-09 16:30:15 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `09b6490d` — 2026-12-09 19:54:37 +0330 — fix(database): fence router admin transactions with operator and project authorization
   Files: internal/database/admin_ops.go,internal/router/database_admin.go tests/database/postgres_test.go,tests/database/router_admin_postgres_test.go
 - `e44e772a` — 2026-12-09 16:17:54 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: docs/database-redesign.md,internal/database/cascade.go internal/database/command.go,internal/database/migration.go internal/database/migration_plan.go,internal/database/provision.go internal/database/schema.go,internal/database/schema_inspection.go internal/database/schema_objects.go,internal/database/schema_values.go internal/database/server_credential_command.go,internal/plugin/relational_storage.go tests/database/composite_cascades_postgres_test.go,tests/database/composite_cascades_test.go tests/database/postgres_test.go,tests/plugin/database_cascade_postgres_test.go tests/plugin/database_published_function_postgres_test.go
 - `92581c40` — 2026-12-05 17:16:38 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
-- `88d43782` — 2026-12-05 20:42:56 +0330 — Merge verified native session management and durable audit
-  Files: 
-- `905c88eb` — 2026-12-05 20:42:22 +0330 — Merge verified offline PostgreSQL session authority migration
-  Files: 
