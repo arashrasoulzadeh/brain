@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `1b74492c` — 2026-12-09 19:21:20 +0330 — docs: record latest measured coverage gaps and retain release gates
+  Files: todo.md
+- `ace5634a` — 2026-12-08 16:48:18 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `c76ea45e` — 2026-12-08 20:17:00 +0330 — feat: complete Functions Studio UI and backend logic (rollback, delete, telemetry, diff, snippets, triggers, router parity)
   Files: admin-nextjs/app/components/triggers-workflows-panel.tsx,admin-nextjs/app/functions/[name]/view.tsx admin-nextjs/app/functions/function-editor.tsx,admin-nextjs/app/functions/function-publication-panel.tsx admin-nextjs/app/functions/function-runner.tsx,admin-nextjs/app/functions/new/view.tsx admin-nextjs/app/lib/function-inspection.ts,admin-nextjs/app/lib/function-studio.ts admin-nextjs/app/theme.css,docs/admin-pages/function-detail.md docs/admin-pages/function-new.md,docs/http-api.md internal/admin/functions.go,internal/app/admin_functions.go internal/router/catalog.go,internal/router/functions_studio.go internal/router/router.go,tests/admin/function-inspection.test.ts tests/admin/function_studio_lifecycle_test.go,tests/router/functions_studio_test.go
 - `79b6c6f2` — 2026-12-08 16:08:29 +0000 — docs: update changelog [skip ci]
@@ -98,8 +102,4 @@ Automatically generated from commits on main.
 - `bee82b3b` — 2026-12-05 20:20:46 +0330 — fix(database): format session seed declaration
   Files: internal/database/project_session_seed.go
 - `2ac12da4` — 2026-12-05 20:20:27 +0330 — Merge verified PostgreSQL operator and public database routes
-  Files: 
-- `d3b086e5` — 2026-12-05 16:37:50 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `2a62035b` — 2026-12-05 20:07:15 +0330 — Merge verified PostgreSQL declared-model seed and migration fence
   Files: 
