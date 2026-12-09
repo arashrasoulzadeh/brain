@@ -65,9 +65,9 @@ func (c *RemoteClient) ListOperations(ctx context.Context, scope Scope, projectI
 		return nil, newError(http.StatusBadGateway, "bad_gateway", err.Error())
 	}
 	defer httpResp.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(httpResp.Body, maxRouterInputBytes))
-	if err != nil {
-		return nil, newError(http.StatusBadGateway, "bad_gateway", err.Error())
+	body, err := io.ReadAll(io.LimitReader(httpResp.Body, maxRouterInputBytes+1))
+	if err != nil || len(body) > maxRouterInputBytes {
+		return nil, newError(http.StatusBadGateway, "bad_gateway", "remote response unavailable")
 	}
 	if httpResp.StatusCode >= http.StatusBadRequest {
 		return nil, decodeRemoteError(httpResp.StatusCode, body)
