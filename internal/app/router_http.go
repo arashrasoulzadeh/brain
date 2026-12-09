@@ -107,6 +107,21 @@ func RouterDispatchHandler(rt *router.Router, scope router.Scope) http.Handler {
 			http.Error(w, "invalid request body", http.StatusBadRequest)
 			return
 		}
+		fields, err := router.ParseJSONObject(raw)
+		if err != nil {
+			http.Error(w, "invalid router dispatch request", http.StatusBadRequest)
+			return
+		}
+		// Use the canonical wire names only. encoding/json otherwise accepts
+		// case-insensitive aliases and silently overwrites duplicate fields.
+		for key := range fields {
+			switch key {
+			case "operation", "input", "confirmed":
+			default:
+				http.Error(w, "invalid router dispatch request", http.StatusBadRequest)
+				return
+			}
+		}
 		var payload struct {
 			Operation string          `json:"operation"`
 			Input     json.RawMessage `json:"input"`
