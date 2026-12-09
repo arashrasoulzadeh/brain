@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `09b6490d` — 2026-12-09 19:54:37 +0330 — fix(database): fence router admin transactions with operator and project authorization
+  Files: internal/database/admin_ops.go,internal/router/database_admin.go tests/database/postgres_test.go,tests/database/router_admin_postgres_test.go
+- `e44e772a` — 2026-12-09 16:17:54 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `f9345f73` — 2026-12-09 19:39:19 +0330 — test(router): cover database admin authorization and unavailable storage boundaries
   Files: tests/router/database_admin_boundary_test.go
 - `18d1847c` — 2026-12-09 19:38:45 +0330 — fix(router): reject ambiguous HTTP dispatch envelope fields
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: 
 - `905c88eb` — 2026-12-05 20:42:22 +0330 — Merge verified offline PostgreSQL session authority migration
   Files: 
-- `c9a5f2c4` — 2026-12-05 17:03:10 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `9e178dc2` — 2026-12-05 20:32:57 +0330 — feat(database): audit native access-session restrictions through operator policy
-  Files: cmd/brain/database_migration.go,cmd/brain/database_session_audit.go docs/database-redesign.md,internal/admin/postgres_policy.go internal/database/project_session.go,internal/database/project_session_audit.go internal/database/provision.go,internal/plugin/project_policy_session_management.go tests/cli/test_cli.py,tests/database/project_policy_postgres_test.go tests/database/project_session_postgres_test.go,tests/plugin/database_user_routes_postgres_test.go
