@@ -29,6 +29,9 @@ func (s *Store) ListServerCredentials(ctx context.Context, after string, limit i
 	}
 	var out []ServerCredentialSummary
 	err := s.withServerCredentials(ctx, true, guard, func(ctx context.Context, tx *sql.Tx, table string) error {
+		// The credential read is repeated after the commit guard; replace
+		// the earlier snapshot rather than appending duplicate entries.
+		out = out[:0]
 		rows, err := tx.QueryContext(ctx,
 			"SELECT id, generation, scope, expires_at, revoked FROM "+table+" WHERE id > $1 ORDER BY id LIMIT $2",
 			after, limit)

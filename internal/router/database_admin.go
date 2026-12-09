@@ -100,6 +100,28 @@ func mapDatabaseError(err error) error {
 }
 
 func (r *Router) executeDatabaseAndWorkflowAdmin(ctx context.Context, spec Operation, actor operator.Actor, boundProject project.Project, rawInput []byte, confirmed bool) (Response, bool, error) {
+	// Storage primitives require a non-nil commit guard. Revalidate the
+	// original operator session and authoritative project at that boundary.
+	guard := func() error {
+		if r.sessions == nil || r.sessions.AuthorizeAction(actor, spec.Name) != nil {
+			return newError(http.StatusForbidden, "forbidden", "operator authentication required")
+		}
+		projects := r.service.ProjectStore()
+		if projects == nil {
+			return newError(http.StatusForbidden, "forbidden", "project unavailable")
+		}
+		if current, err := projects.Resolve(boundProject.ID); err != nil || !current.Active {
+			return newError(http.StatusForbidden, "forbidden", "project unavailable")
+		}
+		return nil
+	}
+	recentGuard := func() error {
+		if err := guard(); err != nil {
+			return err
+		}
+		_, err := r.requireRecentOperatorAuth(actor)
+		return err
+	}
 	switch spec.Name {
 	// --- PostgreSQL Server Credential Management ---
 	case "project.database.credentials.list":
@@ -115,7 +137,7 @@ func (r *Router) executeDatabaseAndWorkflowAdmin(ctx context.Context, spec Opera
 			return Response{}, true, err
 		}
 		pgCtx := project.WithCaller(ctx, boundProject.ID, database.ServerCredentialPrincipal)
-		items, err := store.ListServerCredentials(pgCtx, in.After, in.Limit, nil)
+		items, err := store.ListServerCredentials(pgCtx, in.After, in.Limit, guard)
 		if err != nil {
 			return Response{}, true, mapDatabaseError(err)
 		}
@@ -148,7 +170,7 @@ func (r *Router) executeDatabaseAndWorkflowAdmin(ctx context.Context, spec Opera
 		err = r.service.RunAuditedOperatorAction(actor, boundProject.ID, "database.credentials.issue", func() error {
 			pgCtx := project.WithCaller(ctx, boundProject.ID, database.ServerCredentialPrincipal)
 			var issueErr error
-			binding, secret, issueErr = store.IssueServerCredential(pgCtx, in.Scope, ttl, nil)
+			binding, secret, issueErr = store.IssueServerCredential(pgCtx, in.Scope, ttl, recentGuard)
 			return issueErr
 		})
 		if err != nil {
@@ -198,7 +220,7 @@ func (r *Router) executeDatabaseAndWorkflowAdmin(ctx context.Context, spec Opera
 				ProjectID:  boundProject.ID,
 				ID:         in.ID,
 				Generation: in.Generation,
-			}, ttl, nil)
+			}, ttl, recentGuard)
 			return rotErr
 		})
 		if err != nil {
@@ -234,7 +256,7 @@ func (r *Router) executeDatabaseAndWorkflowAdmin(ctx context.Context, spec Opera
 		}
 		err = r.service.RunAuditedOperatorAction(actor, boundProject.ID, "database.credentials.revoke", func() error {
 			pgCtx := project.WithCaller(ctx, boundProject.ID, database.ServerCredentialPrincipal)
-			return store.RevokeServerCredential(pgCtx, in.ID, nil)
+			return store.RevokeServerCredential(pgCtx, in.ID, recentGuard)
 		})
 		if err != nil {
 			return Response{}, true, mapDatabaseError(err)
@@ -257,7 +279,7 @@ func (r *Router) executeDatabaseAndWorkflowAdmin(ctx context.Context, spec Opera
 			return Response{}, true, newError(http.StatusBadRequest, "bad_request", "table is required")
 		}
 		pgCtx := project.WithCaller(ctx, boundProject.ID, "operator:"+actor.ID)
-		res, err := store.InspectTableSchemaAndExposure(pgCtx, strings.TrimSpace(in.Table), nil)
+		res, err := store.InspectTableSchemaAndExposure(pgCtx, strings.TrimSpace(in.Table), guard)
 		if err != nil {
 			return Response{}, true, mapDatabaseError(err)
 		}
@@ -275,7 +297,7 @@ func (r *Router) executeDatabaseAndWorkflowAdmin(ctx context.Context, spec Opera
 			return Response{}, true, err
 		}
 		pgCtx := project.WithCaller(ctx, boundProject.ID, "operator:"+actor.ID)
-		preview, err := store.PreviewDestructiveMigration(pgCtx, in.Definition, nil)
+		preview, err := store.PreviewDestructiveMigration(pgCtx, in.Definition, guard)
 		if err != nil {
 			return Response{}, true, mapDatabaseError(err)
 		}
@@ -455,7 +477,7 @@ func (r *Router) executeDatabaseAndWorkflowAdmin(ctx context.Context, spec Opera
 			return Response{}, true, err
 		}
 		pgCtx := project.WithCaller(ctx, boundProject.ID, database.FunctionTriggerPrincipal)
-		items, err := store.ListFunctionSchedules(pgCtx, in.Limit, nil)
+		items, err := store.ListFunctionSchedules(pgCtx, in.Limit, guard)
 		if err != nil {
 			return Response{}, true, mapDatabaseError(err)
 		}
@@ -472,7 +494,7 @@ func (r *Router) executeDatabaseAndWorkflowAdmin(ctx context.Context, spec Opera
 		}
 		err = r.service.RunAuditedOperatorAction(actor, boundProject.ID, "functions.schedules.upsert", func() error {
 			pgCtx := project.WithCaller(ctx, boundProject.ID, database.FunctionTriggerPrincipal)
-			return store.UpsertFunctionSchedule(pgCtx, in, nil)
+			return store.UpsertFunctionSchedule(pgCtx, in, guard)
 		})
 		if err != nil {
 			return Response{}, true, mapDatabaseError(err)
@@ -494,7 +516,7 @@ func (r *Router) executeDatabaseAndWorkflowAdmin(ctx context.Context, spec Opera
 		err = r.service.RunAuditedOperatorAction(actor, boundProject.ID, "functions.schedules.delete", func() error {
 			pgCtx := project.WithCaller(ctx, boundProject.ID, database.FunctionTriggerPrincipal)
 			var delErr error
-			removed, delErr = store.DeleteFunctionSchedule(pgCtx, in.ScheduleID, nil)
+			removed, delErr = store.DeleteFunctionSchedule(pgCtx, in.ScheduleID, guard)
 			return delErr
 		})
 		if err != nil {
@@ -514,7 +536,7 @@ func (r *Router) executeDatabaseAndWorkflowAdmin(ctx context.Context, spec Opera
 			return Response{}, true, err
 		}
 		pgCtx := project.WithCaller(ctx, boundProject.ID, database.FunctionTriggerPrincipal)
-		items, err := store.ListRecordTriggers(pgCtx, in.Limit, nil)
+		items, err := store.ListRecordTriggers(pgCtx, in.Limit, guard)
 		if err != nil {
 			return Response{}, true, mapDatabaseError(err)
 		}
@@ -531,7 +553,7 @@ func (r *Router) executeDatabaseAndWorkflowAdmin(ctx context.Context, spec Opera
 		}
 		err = r.service.RunAuditedOperatorAction(actor, boundProject.ID, "functions.triggers.upsert", func() error {
 			pgCtx := project.WithCaller(ctx, boundProject.ID, database.FunctionTriggerPrincipal)
-			return store.UpsertRecordTrigger(pgCtx, in, nil)
+			return store.UpsertRecordTrigger(pgCtx, in, guard)
 		})
 		if err != nil {
 			return Response{}, true, mapDatabaseError(err)
@@ -553,7 +575,7 @@ func (r *Router) executeDatabaseAndWorkflowAdmin(ctx context.Context, spec Opera
 		err = r.service.RunAuditedOperatorAction(actor, boundProject.ID, "functions.triggers.delete", func() error {
 			pgCtx := project.WithCaller(ctx, boundProject.ID, database.FunctionTriggerPrincipal)
 			var delErr error
-			removed, delErr = store.DeleteRecordTrigger(pgCtx, in.TriggerID, nil)
+			removed, delErr = store.DeleteRecordTrigger(pgCtx, in.TriggerID, guard)
 			return delErr
 		})
 		if err != nil {
@@ -573,7 +595,7 @@ func (r *Router) executeDatabaseAndWorkflowAdmin(ctx context.Context, spec Opera
 			return Response{}, true, err
 		}
 		pgCtx := project.WithCaller(ctx, boundProject.ID, database.FunctionTriggerPrincipal)
-		jobs, err := store.ListDeadLetterFunctionJobs(pgCtx, in.Limit, nil)
+		jobs, err := store.ListDeadLetterFunctionJobs(pgCtx, in.Limit, guard)
 		if err != nil {
 			return Response{}, true, mapDatabaseError(err)
 		}
@@ -592,7 +614,7 @@ func (r *Router) executeDatabaseAndWorkflowAdmin(ctx context.Context, spec Opera
 		}
 		err = r.service.RunAuditedOperatorAction(actor, boundProject.ID, "functions.jobs.requeue", func() error {
 			pgCtx := project.WithCaller(ctx, boundProject.ID, database.FunctionTriggerPrincipal)
-			return store.RequeueDeadLetterFunctionJob(pgCtx, in.JobID, nil)
+			return store.RequeueDeadLetterFunctionJob(pgCtx, in.JobID, guard)
 		})
 		if err != nil {
 			return Response{}, true, mapDatabaseError(err)
@@ -612,7 +634,7 @@ func (r *Router) executeDatabaseAndWorkflowAdmin(ctx context.Context, spec Opera
 			return Response{}, true, err
 		}
 		pgCtx := project.WithCaller(ctx, boundProject.ID, database.FunctionTriggerPrincipal)
-		runs, err := store.ListWorkflowRuns(pgCtx, in.WorkflowName, in.Limit, nil)
+		runs, err := store.ListWorkflowRuns(pgCtx, in.WorkflowName, in.Limit, guard)
 		if err != nil {
 			return Response{}, true, mapDatabaseError(err)
 		}
@@ -630,7 +652,7 @@ func (r *Router) executeDatabaseAndWorkflowAdmin(ctx context.Context, spec Opera
 			return Response{}, true, err
 		}
 		pgCtx := project.WithCaller(ctx, boundProject.ID, database.FunctionTriggerPrincipal)
-		run, steps, err := store.GetWorkflowRun(pgCtx, in.RunID, nil)
+		run, steps, err := store.GetWorkflowRun(pgCtx, in.RunID, guard)
 		if err != nil {
 			return Response{}, true, mapDatabaseError(err)
 		}
@@ -657,7 +679,7 @@ func (r *Router) executeDatabaseAndWorkflowAdmin(ctx context.Context, spec Opera
 		err = r.service.RunAuditedOperatorAction(actor, boundProject.ID, "workflows.runs.start", func() error {
 			pgCtx := project.WithCaller(ctx, boundProject.ID, database.FunctionTriggerPrincipal)
 			var startErr error
-			run, startErr = store.StartWorkflowRun(pgCtx, in.WorkflowName, in.Version, "operator:"+actor.ID, in.IdempotencyKey, in.Input, nil)
+			run, startErr = store.StartWorkflowRun(pgCtx, in.WorkflowName, in.Version, "operator:"+actor.ID, in.IdempotencyKey, in.Input, guard)
 			return startErr
 		})
 		if err != nil {
@@ -678,7 +700,7 @@ func (r *Router) executeDatabaseAndWorkflowAdmin(ctx context.Context, spec Opera
 		}
 		err = r.service.RunAuditedOperatorAction(actor, boundProject.ID, "workflows.runs.replay", func() error {
 			pgCtx := project.WithCaller(ctx, boundProject.ID, database.FunctionTriggerPrincipal)
-			return store.ResetFailedWorkflowRunForReplay(pgCtx, in.RunID, nil)
+			return store.ResetFailedWorkflowRunForReplay(pgCtx, in.RunID, guard)
 		})
 		if err != nil {
 			return Response{}, true, mapDatabaseError(err)
@@ -698,7 +720,7 @@ func (r *Router) executeDatabaseAndWorkflowAdmin(ctx context.Context, spec Opera
 			return Response{}, true, err
 		}
 		pgCtx := project.WithCaller(ctx, boundProject.ID, database.FunctionTriggerPrincipal)
-		items, err := store.ListWorkflowApprovals(pgCtx, in.PendingOnly, in.Limit, nil)
+		items, err := store.ListWorkflowApprovals(pgCtx, in.PendingOnly, in.Limit, guard)
 		if err != nil {
 			return Response{}, true, mapDatabaseError(err)
 		}
@@ -721,7 +743,7 @@ func (r *Router) executeDatabaseAndWorkflowAdmin(ctx context.Context, spec Opera
 		err = r.service.RunAuditedOperatorAction(actor, boundProject.ID, "workflows.approvals.decide", func() error {
 			pgCtx := project.WithCaller(ctx, boundProject.ID, database.FunctionTriggerPrincipal)
 			var decideErr error
-			decided, decideErr = store.DecideWorkflowApproval(pgCtx, in.ApprovalID, "operator:"+actor.ID, in.Decision, in.Reason, nil)
+			decided, decideErr = store.DecideWorkflowApproval(pgCtx, in.ApprovalID, "operator:"+actor.ID, in.Decision, in.Reason, guard)
 			return decideErr
 		})
 		if err != nil {
@@ -743,7 +765,7 @@ func (r *Router) executeDatabaseAndWorkflowAdmin(ctx context.Context, spec Opera
 			return Response{}, true, err
 		}
 		pgCtx := project.WithCaller(ctx, boundProject.ID, database.WatchStorePrincipal)
-		watches, err := store.ListDatabaseWatches(pgCtx, in.Table, in.Limit, nil)
+		watches, err := store.ListDatabaseWatches(pgCtx, in.Table, in.Limit, guard)
 		if err != nil {
 			return Response{}, true, mapDatabaseError(err)
 		}
@@ -755,7 +777,7 @@ func (r *Router) executeDatabaseAndWorkflowAdmin(ctx context.Context, spec Opera
 			return Response{}, true, err
 		}
 		pgCtx := project.WithCaller(ctx, boundProject.ID, database.WatchStorePrincipal)
-		snap, err := store.DatabaseWatchHealth(pgCtx, nil)
+		snap, err := store.DatabaseWatchHealth(pgCtx, guard)
 		if err != nil {
 			return Response{}, true, mapDatabaseError(err)
 		}
@@ -776,7 +798,7 @@ func (r *Router) executeDatabaseAndWorkflowAdmin(ctx context.Context, spec Opera
 		err = r.service.RunAuditedOperatorAction(actor, boundProject.ID, "database.watches.revoke", func() error {
 			pgCtx := project.WithCaller(ctx, boundProject.ID, database.WatchStorePrincipal)
 			var revErr error
-			removed, revErr = store.RevokeDatabaseWatchByDigest(pgCtx, in.TicketDigest, nil)
+			removed, revErr = store.RevokeDatabaseWatchByDigest(pgCtx, in.TicketDigest, guard)
 			return revErr
 		})
 		if err != nil {
@@ -791,7 +813,7 @@ func (r *Router) executeDatabaseAndWorkflowAdmin(ctx context.Context, spec Opera
 			return Response{}, true, err
 		}
 		pgCtx := project.WithCaller(ctx, boundProject.ID, database.WatchStorePrincipal)
-		snap, err := store.DatabaseHealth(pgCtx, nil)
+		snap, err := store.DatabaseHealth(pgCtx, guard)
 		if err != nil {
 			return Response{}, true, mapDatabaseError(err)
 		}
@@ -809,7 +831,7 @@ func (r *Router) executeDatabaseAndWorkflowAdmin(ctx context.Context, spec Opera
 			return Response{}, true, err
 		}
 		pgCtx := project.WithCaller(ctx, boundProject.ID, "operator:"+actor.ID)
-		items, err := store.ListImportCheckpoints(pgCtx, in.Limit, nil)
+		items, err := store.ListImportCheckpoints(pgCtx, in.Limit, guard)
 		if err != nil {
 			return Response{}, true, mapDatabaseError(err)
 		}
