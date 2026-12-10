@@ -606,9 +606,15 @@ func (r *Router) executeDatabaseAndWorkflowAdmin(ctx context.Context, spec Opera
 			return Response{}, true, err
 		}
 		pgCtx := project.WithCaller(ctx, boundProject.ID, database.FunctionTriggerPrincipal)
+		if in.Limit == 0 {
+			in.Limit = 50
+		}
 		jobs, err := store.ListDeadLetterFunctionJobs(pgCtx, in.Limit, guard)
 		if err != nil {
 			return Response{}, true, mapDatabaseError(err)
+		}
+		if jobs == nil {
+			jobs = []database.FunctionJob{}
 		}
 		return Response{Data: map[string]any{"jobs": jobs}}, true, nil
 
