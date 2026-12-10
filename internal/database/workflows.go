@@ -255,13 +255,18 @@ func (s *Store) StartWorkflowRun(ctx context.Context, workflowName string, versi
 		}
 		var inputText string
 		var outText, errCode sql.NullString
-		err = tx.QueryRowContext(ctx, `INSERT INTO `+runs+`
+		err = tx.QueryRowContext(ctx, `INSERT INTO `+runs+` AS existing
  (run_id,workflow_name,workflow_version,requester,idempotency_key,state,current_step,input_json)
  VALUES ($1,$2,$3,$4,$5,'running',0,$6::jsonb)
  ON CONFLICT (idempotency_key) DO UPDATE SET idempotency_key=EXCLUDED.idempotency_key
+ WHERE existing.workflow_name=EXCLUDED.workflow_name AND existing.workflow_version=EXCLUDED.workflow_version
+   AND existing.requester=EXCLUDED.requester AND existing.input_json=EXCLUDED.input_json
  RETURNING run_id,workflow_name,workflow_version,requester,idempotency_key,state,current_step,input_json::text,output_json::text,error_code`,
 			runID, workflowName, version, requester, idempotencyKey, string(input)).
 			Scan(&out.RunID, &out.WorkflowName, &out.WorkflowVersion, &out.Requester, &out.IdempotencyKey, &out.State, &out.CurrentStep, &inputText, &outText, &errCode)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrIdempotency
+		}
 		if err != nil {
 			return err
 		}
