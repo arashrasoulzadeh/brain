@@ -39,7 +39,9 @@ func verifyRouterDatabaseAdmin(t *testing.T, ctx context.Context, migration *sql
 		if err := registry.BindRelationalStorage(store); err != nil {
 			t.Fatal(err)
 		}
-		now := time.Now().UTC()
+		// Advance the fixture clock to wall time before testing migrations,
+		// whose backup and authentication freshness checks use wall time.
+		now := time.Now().UTC().Add(-operator.DefaultRecentAuthWindow - time.Second)
 		sessions := operator.NewStoreWithClock(func() time.Time { return now })
 		digest := func(secret string) string {
 			sum := sha256.Sum256([]byte(secret))
