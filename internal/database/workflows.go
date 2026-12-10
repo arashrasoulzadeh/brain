@@ -353,7 +353,10 @@ func (s *Store) GetWorkflowRun(ctx context.Context, runID string, guard func() e
 		}
 		return rows.Err()
 	}, guard)
-	return run, steps, err
+	if err != nil {
+		return WorkflowRun{}, nil, err
+	}
+	return run, steps, nil
 }
 
 // RecordWorkflowStepResult persists an idempotent workflow step outcome in the
@@ -440,10 +443,16 @@ func (s *Store) RequestWorkflowApproval(ctx context.Context, runID string, stepI
 		if err != nil {
 			return err
 		}
+		if out.Decision != "pending" {
+			return ErrApprovalConflict
+		}
 		_, err = tx.ExecContext(ctx, "UPDATE "+runs+" SET state='awaiting_approval', current_step=$2, updated_at=pg_catalog.clock_timestamp() WHERE run_id=$1", runID, stepIndex)
 		return err
 	}, guard)
-	return out, err
+	if err != nil {
+		return WorkflowApproval{}, err
+	}
+	return out, nil
 }
 
 // DecideWorkflowApproval approves or rejects a pending workflow approval step.
@@ -507,7 +516,10 @@ func (s *Store) DecideWorkflowApproval(ctx context.Context, approvalID, approver
 		_, err = tx.ExecContext(ctx, `UPDATE `+runs+` SET state='rejected', error_code='approval_rejected', updated_at=pg_catalog.clock_timestamp() WHERE run_id=$1`, out.RunID)
 		return err
 	}, guard)
-	return out, err
+	if err != nil {
+		return WorkflowApproval{}, err
+	}
+	return out, nil
 }
 
 // ResetFailedWorkflowRunForReplay transitions a failed run back to 'running'
