@@ -353,8 +353,9 @@ func (r *Router) executeDatabaseAndWorkflowAdmin(ctx context.Context, spec Opera
 			return Response{}, true, err
 		}
 		approval := database.DestructiveMigrationApproval{
-			OperatorID:      actor.ID,
+			OperatorID:      "operator:" + actor.ID,
 			AuthenticatedAt: authAt,
+			AuthorizeCommit: recentGuard,
 			Confirmed:       confirmed,
 		}
 		var result database.MigrationResult
@@ -392,8 +393,9 @@ func (r *Router) executeDatabaseAndWorkflowAdmin(ctx context.Context, spec Opera
 			in.Mode = "apply"
 		}
 		approval := database.DestructiveMigrationApproval{
-			OperatorID:      actor.ID,
+			OperatorID:      "operator:" + actor.ID,
 			AuthenticatedAt: authAt,
+			AuthorizeCommit: recentGuard,
 			Backup:          in.Backup,
 			Confirmed:       confirmed,
 		}
@@ -425,8 +427,9 @@ func (r *Router) executeDatabaseAndWorkflowAdmin(ctx context.Context, spec Opera
 			return Response{}, true, err
 		}
 		approval := database.DestructiveMigrationApproval{
-			OperatorID:      actor.ID,
+			OperatorID:      "operator:" + actor.ID,
 			AuthenticatedAt: authAt,
+			AuthorizeCommit: recentGuard,
 			Confirmed:       confirmed,
 		}
 		var result database.MigrationResult
@@ -460,8 +463,9 @@ func (r *Router) executeDatabaseAndWorkflowAdmin(ctx context.Context, spec Opera
 			return Response{}, true, err
 		}
 		approval := database.DestructiveMigrationApproval{
-			OperatorID:      actor.ID,
+			OperatorID:      "operator:" + actor.ID,
 			AuthenticatedAt: authAt,
+			AuthorizeCommit: recentGuard,
 			Confirmed:       confirmed,
 		}
 		var result database.MigrationResult

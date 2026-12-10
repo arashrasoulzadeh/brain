@@ -52,7 +52,9 @@ func verifyRouterDatabaseAdmin(t *testing.T, ctx context.Context, migration *sql
 		if err != nil {
 			t.Fatal(err)
 		}
-		rt := router.New(admin.NewLifecycleServiceWithProjects(sessions, registry, projects), sessions)
+		service := admin.NewLifecycleServiceWithProjects(sessions, registry, projects)
+		service.BindMigrationPool(migration)
+		rt := router.New(service, sessions)
 		call := func(pid, name string, input any) (router.Response, error) {
 			t.Helper()
 			raw, err := json.Marshal(input)
@@ -190,6 +192,7 @@ func verifyRouterDatabaseAdmin(t *testing.T, ctx context.Context, migration *sql
 		verifyRouterWorkflowApprovals(t, ctx, store, alpha, beta, call)
 		verifyRouterSchedulesAndTriggers(t, alpha, beta, call)
 		verifyRouterWatchManagement(t, ctx, store, alpha, beta, call)
+		verifyRouterMigrationIdentity(t, ctx, migration, beta, call)
 		for _, name := range []string{
 			"project.functions.schedules.list",
 			"project.functions.triggers.list",

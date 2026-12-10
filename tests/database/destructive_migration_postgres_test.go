@@ -89,6 +89,16 @@ func verifyDestructiveMigrations(t *testing.T, ctx context.Context, admin *sql.D
 			t.Fatalf("expected ErrExposureNotPaused on live table, got %v", err)
 		}
 
+		denied := errors.New("fixture operator session revoked")
+		deniedApproval := approval
+		deniedApproval.AuthorizeCommit = func() error { return denied }
+		if _, err := database.SuspendTableExposure(ctx, admin, projectID, tbl.Name, deniedApproval); !errors.Is(err, denied) {
+			t.Fatalf("suspension ignored commit authorization: %v", err)
+		}
+		if _, err := store.ReadPublished(pubCtx, listCmd, allow); err != nil {
+			t.Fatalf("denied suspension changed exposure: %v", err)
+		}
+
 		// 2. Suspend exposure -> public reads immediately fail closed!
 		suspRes, err := database.SuspendTableExposure(ctx, admin, projectID, tbl.Name, approval)
 		if err != nil {
@@ -99,6 +109,12 @@ func verifyDestructiveMigrations(t *testing.T, ctx context.Context, admin *sql.D
 		}
 
 		// 3. Rollback suspension restores public reads cleanly, then re-suspend for DDL.
+		if _, err := database.RollbackSuspendedExposure(ctx, admin, projectID, tbl.Name, suspRes.Fingerprint, deniedApproval); !errors.Is(err, denied) {
+			t.Fatalf("rollback ignored commit authorization: %v", err)
+		}
+		if _, err := store.ReadPublished(pubCtx, listCmd, allow); !errors.Is(err, database.ErrSchemaDrift) {
+			t.Fatalf("denied rollback restored exposure: %v", err)
+		}
 		if _, err := database.RollbackSuspendedExposure(ctx, admin, projectID, tbl.Name, suspRes.Fingerprint, approval); err != nil {
 			t.Fatalf("rollback suspension failed: %v", err)
 		}
@@ -134,6 +150,9 @@ func verifyDestructiveMigrations(t *testing.T, ctx context.Context, admin *sql.D
 		if err != nil || !dryRes.DryRun {
 			t.Fatalf("destructive dry-run failed: %#v %v", dryRes, err)
 		}
+		if _, err := database.ApplyDestructiveMigration(ctx, admin, projectID, validDestr, "apply", deniedApproval); !errors.Is(err, denied) {
+			t.Fatalf("DDL ignored commit authorization: %v", err)
+		}
 		applied, err := database.ApplyDestructiveMigration(ctx, admin, projectID, validDestr, "apply", approval)
 		if err != nil || applied.Version != 2 {
 			t.Fatalf("destructive apply failed: %#v %v", applied, err)
@@ -148,6 +167,9 @@ func verifyDestructiveMigrations(t *testing.T, ctx context.Context, admin *sql.D
 		reviewedPolicy := database.ReadExposure{
 			Mode:        "public",
 			ReadColumns: []string{"id", "code", "qty"},
+		}
+		if _, err := database.RepublishSuspendedTable(ctx, admin, projectID, tbl.Name, "mig-republish", 3, applied.Fingerprint, reviewedPolicy, deniedApproval); !errors.Is(err, denied) {
+			t.Fatalf("republish ignored commit authorization: %v", err)
 		}
 		if _, err := database.RepublishSuspendedTable(ctx, admin, projectID, tbl.Name, "mig-republish", 3, applied.Fingerprint, reviewedPolicy, approval); err != nil {
 			t.Fatalf("republish suspended table failed: %v", err)

@@ -47,6 +47,7 @@ type DestructiveMigrationApproval struct {
 	Backup          BackupPrerequisite `json:"backup"`
 	Confirmed       bool               `json:"confirmed"`
 	Now             func() time.Time   `json:"-"`
+	AuthorizeCommit func() error       `json:"-"`
 }
 
 type MigrationAuditEvent struct {
@@ -450,6 +451,23 @@ func recordMigrationAuditStandalone(ctx context.Context, pool *sql.DB, projectID
 	}
 }
 
+// recheckMigrationApproval verifies authority again before returning a successful
+// result or committing schema changes. The optional host callback binds the
+// approval to a live operator session for router-driven operations.
+func recheckMigrationApproval(projectID string, approval DestructiveMigrationApproval) error {
+	if projectID != "" {
+		if err := ValidateDestructiveApproval(projectID, approval); err != nil {
+			return err
+		}
+	} else if err := validateOperatorAuthApproval(approval); err != nil {
+		return err
+	}
+	if approval.AuthorizeCommit != nil {
+		return approval.AuthorizeCommit()
+	}
+	return nil
+}
+
 // SuspendTableExposure fails closed on all published/server policies for table,
 // preserving the previous exposure for potential rollback before destructive DDL.
 func SuspendTableExposure(ctx context.Context, pool *sql.DB, projectID, tableName string, approval DestructiveMigrationApproval) (MigrationResult, error) {
@@ -476,6 +494,9 @@ func SuspendTableExposure(ctx context.Context, pool *sql.DB, projectID, tableNam
 		return MigrationResult{}, ErrSchemaDrift
 	}
 	if alreadySuspended {
+		if err := recheckMigrationApproval("", approval); err != nil {
+			return MigrationResult{}, err
+		}
 		return MigrationResult{Table: table.Name, Version: version, Fingerprint: before}, nil
 	}
 	target, _ := qualifiedRelation(ns, table.Name)
@@ -507,6 +528,9 @@ func SuspendTableExposure(ctx context.Context, pool *sql.DB, projectID, tableNam
 		BackupID: approval.Backup.BackupID, BackupDigest: approval.Backup.Digest,
 		Outcome: "applied",
 	}); err != nil {
+		return MigrationResult{}, err
+	}
+	if err := recheckMigrationApproval("", approval); err != nil {
 		return MigrationResult{}, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -572,6 +596,9 @@ func ApplyDestructiveMigration(ctx context.Context, pool *sql.DB, projectID stri
 		if savedDigest != digest || savedTable != definition.Table || savedVersion != definition.Version {
 			return MigrationResult{}, ErrMigrationConflict
 		}
+		if err := recheckMigrationApproval(projectID, approval); err != nil {
+			return MigrationResult{}, err
+		}
 		return MigrationResult{Table: savedTable, Version: savedVersion, Fingerprint: savedAfter, Replayed: true}, nil
 	}
 	if !errors.Is(err, sql.ErrNoRows) {
@@ -597,6 +624,9 @@ func ApplyDestructiveMigration(ctx context.Context, pool *sql.DB, projectID stri
 	}
 	result := MigrationResult{Table: table.Name, Version: definition.Version, Fingerprint: before, Statements: plan}
 	if mode == "preview" {
+		if err := recheckMigrationApproval(projectID, approval); err != nil {
+			return MigrationResult{}, err
+		}
 		return result, nil
 	}
 	target, _ := qualifiedRelation(ns, table.Name)
@@ -656,6 +686,9 @@ func ApplyDestructiveMigration(ctx context.Context, pool *sql.DB, projectID stri
 	}
 	if mode == "dry-run" {
 		result.DryRun = true
+		if err := recheckMigrationApproval(projectID, approval); err != nil {
+			return MigrationResult{}, err
+		}
 		return result, nil
 	}
 	if err := recordMigrationAuditTx(ctx, tx, ns, MigrationAuditEvent{
@@ -664,6 +697,9 @@ func ApplyDestructiveMigration(ctx context.Context, pool *sql.DB, projectID stri
 		BackupID: approval.Backup.BackupID, BackupDigest: approval.Backup.Digest,
 		Outcome: "applied",
 	}); err != nil {
+		return MigrationResult{}, err
+	}
+	if err := recheckMigrationApproval(projectID, approval); err != nil {
 		return MigrationResult{}, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -738,6 +774,9 @@ func RollbackSuspendedExposure(ctx context.Context, pool *sql.DB, projectID, tab
 		OperatorID: approval.OperatorID, AuthAt: approval.AuthenticatedAt,
 		Outcome: "applied",
 	}); err != nil {
+		return MigrationResult{}, err
+	}
+	if err := recheckMigrationApproval("", approval); err != nil {
 		return MigrationResult{}, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -822,6 +861,9 @@ func RepublishSuspendedTable(ctx context.Context, pool *sql.DB, projectID, table
 		OperatorID: approval.OperatorID, AuthAt: approval.AuthenticatedAt,
 		Outcome: "applied",
 	}); err != nil {
+		return MigrationResult{}, err
+	}
+	if err := recheckMigrationApproval("", approval); err != nil {
 		return MigrationResult{}, err
 	}
 	if err := tx.Commit(); err != nil {
