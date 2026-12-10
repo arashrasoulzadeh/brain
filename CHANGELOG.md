@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `140d030b` — 2026-12-10 12:17:12 +0330 — fix(database): bind workflow idempotency keys to original request identity
+  Files: internal/database/workflows.go,tests/database/router_admin_postgres_test.go tests/database/router_workflow_postgres_test.go
+- `c90423de` — 2026-12-10 08:47:04 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `86b2ae0d` — 2026-12-10 12:15:51 +0330 — fix(router): default dead-letter inventory pagination and preserve empty arrays
   Files: internal/router/database_admin.go,tests/database/router_admin_postgres_test.go tests/database/router_dead_letter_postgres_test.go
 - `2f4e7aad` — 2026-12-09 16:40:55 +0000 — docs: update changelog [skip ci]
@@ -98,8 +102,4 @@ Automatically generated from commits on main.
 - `efe1c0af` — 2026-12-06 01:28:22 +0330 — feat(database): add realtime WebSocket database watches, public/renew routes, and cross-host watch store
   Files: docs/database-redesign.md,internal/app/project_http.go internal/database/provision.go,internal/database/watch.go internal/database/watch_store.go,internal/plugin/access_management.go internal/plugin/database_observations.go,internal/plugin/database_watch.go internal/plugin/database_watch_storage.go,internal/plugin/published_database_read.go internal/plugin/websocket_database_watch.go,internal/plugin/websocket_gateway.go internal/plugin/websocket_registry.go,internal/plugin/websocket_ticket.go plugins/database/plugin.yaml,plugins/sdk-typescript/src/manifest-operations.generated.d.ts tests/database/postgres_test.go,tests/database/watch_public_test.go tests/database/watch_store_postgres_test.go,tests/plugin/database_watch_websocket_postgres_test.go tests/plugin/database_watch_websocket_test.go,todo.md
 - `b24da524` — 2026-12-05 21:47:20 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `4788c132` — 2026-12-06 01:16:48 +0330 — feat(database): add restricted destructive and type-change migrations with recent auth, backup, suspension, and audit
-  Files: docs/database-redesign.md,internal/admin/postgres_migration.go internal/database/exposure_store.go,internal/database/fingerprint.go internal/database/migration_destructive.go,internal/database/migration_plan.go internal/operator/operator.go,internal/operator/session.go tests/admin/destructive_migration_test.go,tests/database/destructive_migration_postgres_test.go tests/database/destructive_migration_test.go,tests/database/postgres_test.go tests/operator/recent_auth_test.go,tests/plugin/database_cascade_postgres_test.go tests/plugin/database_published_function_postgres_test.go,tests/plugin/database_relationships_postgres_test.go
-- `0fa92725` — 2026-12-05 21:35:33 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
