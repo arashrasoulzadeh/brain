@@ -39,7 +39,7 @@ func verifyRouterWorkflowReplay(t *testing.T, ctx context.Context, store *databa
 		input := map[string]any{
 			"workflow_name": "router_workflow", "version": 1,
 			"idempotency_key": "router-start-key",
-			"input": map[string]any{"count": 7, "name": "first"},
+			"input":           map[string]any{"count": 7, "name": "first"},
 		}
 		res, err := call(beta, start, input)
 		if err != nil {
