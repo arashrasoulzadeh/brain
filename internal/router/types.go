@@ -133,12 +133,12 @@ const maxRouterInputBytes = 1 << 20
 // ParseJSONObject strictly decodes a JSON object, rejecting duplicate keys,
 // non-objects, oversized inputs, and trailing tokens while preserving exact numbers.
 func ParseJSONObject(data []byte) (map[string]json.RawMessage, error) {
+	if len(data) > maxRouterInputBytes {
+		return nil, newError(http.StatusBadRequest, "bad_request", "request payload too large")
+	}
 	trimmed := bytes.TrimSpace(data)
 	if len(trimmed) == 0 {
 		return map[string]json.RawMessage{}, nil
-	}
-	if len(trimmed) > maxRouterInputBytes {
-		return nil, newError(http.StatusBadRequest, "bad_request", "request payload too large")
 	}
 	decoder := json.NewDecoder(bytes.NewReader(trimmed))
 	start, err := decoder.Token()
