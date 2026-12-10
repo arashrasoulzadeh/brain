@@ -2,6 +2,7 @@ package database
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
 	"encoding/json"
 	"strings"
@@ -169,7 +170,7 @@ func (s *Store) DatabaseWatchHealth(ctx context.Context, guard func() error) (Da
 
 // RevokeDatabaseWatchByDigest immediately revokes a durable watch subscription.
 func (s *Store) RevokeDatabaseWatchByDigest(ctx context.Context, ticketDigest string, guard func() error) (bool, error) {
-	if !validCredentialHex(ticketDigest, 64) {
+	if !validCredentialHex(ticketDigest, sha256.Size) {
 		return false, ErrQuery
 	}
 	var removed bool

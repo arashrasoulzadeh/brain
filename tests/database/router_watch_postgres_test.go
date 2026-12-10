@@ -78,9 +78,11 @@ func verifyRouterWatchManagement(t *testing.T, ctx context.Context, store *datab
 		if err != nil || res.Data.(map[string]any)["revoked"] != false {
 			t.Fatalf("foreign project could revoke watch: %v", err)
 		}
-		res, err = call(beta, prefix+"revoke", map[string]any{"ticket_digest": "invalid"})
-		if typed, ok := router.AsError(err); !ok || typed.Status != http.StatusBadRequest || res.Data != nil {
-			t.Fatalf("invalid digest accepted: %v", err)
+		for _, invalid := range []string{"invalid", strings.Repeat("a", 128), strings.Repeat("A", 64), strings.Repeat("g", 64)} {
+			res, err = call(beta, prefix+"revoke", map[string]any{"ticket_digest": invalid})
+			if typed, ok := router.AsError(err); !ok || typed.Status != http.StatusBadRequest || res.Data != nil {
+				t.Fatalf("invalid digest accepted: %v", err)
+			}
 		}
 		res, err = call(beta, prefix+"revoke", in)
 		if err != nil || res.Data.(map[string]any)["revoked"] != true {
