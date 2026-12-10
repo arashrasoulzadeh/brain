@@ -1,6 +1,7 @@
 package database
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
@@ -223,17 +224,26 @@ func (s *Store) GetWorkflowDefinition(ctx context.Context, name string, version 
 	return out, err
 }
 
+func normalizeWorkflowInput(input json.RawMessage) (json.RawMessage, error) {
+	if len(input) == 0 {
+		return json.RawMessage(`{}`), nil
+	}
+	trimmed := bytes.TrimSpace(input)
+	if len(input) > 65536 || len(trimmed) == 0 || trimmed[0] != '{' || !json.Valid(trimmed) {
+		return nil, ErrWorkflowInvalid
+	}
+	return input, nil
+}
+
 // StartWorkflowRun starts or idempotently returns a durable workflow run.
 func (s *Store) StartWorkflowRun(ctx context.Context, workflowName string, version int, requester, idempotencyKey string, input json.RawMessage, guard func() error) (WorkflowRun, error) {
 	if !functionTriggerContext(ctx) || guard == nil || !keyPattern.MatchString(workflowName) || version < 1 ||
 		strings.TrimSpace(requester) == "" || idempotencyKey == "" || len(idempotencyKey) > 160 {
 		return WorkflowRun{}, ErrWorkflowInvalid
 	}
-	if len(input) == 0 {
-		input = json.RawMessage(`{}`)
-	}
-	if !json.Valid(input) || len(input) > 65536 {
-		return WorkflowRun{}, ErrWorkflowInvalid
+	input, err := normalizeWorkflowInput(input)
+	if err != nil {
+		return WorkflowRun{}, err
 	}
 	runID, err := newBulkRecordID()
 	if err != nil {
@@ -279,7 +289,10 @@ func (s *Store) StartWorkflowRun(ctx context.Context, workflowName string, versi
 		}
 		return nil
 	}, guard)
-	return out, err
+	if err != nil {
+		return WorkflowRun{}, err
+	}
+	return out, nil
 }
 
 func (s *Store) GetWorkflowRun(ctx context.Context, runID string, guard func() error) (WorkflowRun, []WorkflowStepRecord, error) {

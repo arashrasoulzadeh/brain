@@ -41,6 +41,22 @@ func verifyRouterWorkflowReplay(t *testing.T, ctx context.Context, store *databa
 			"idempotency_key": "router-start-key",
 			"input":           map[string]any{"count": 7, "name": "first"},
 		}
+		for _, invalid := range []json.RawMessage{
+			json.RawMessage(`[]`), json.RawMessage(`null`), json.RawMessage(`42`),
+			json.RawMessage(`true`), json.RawMessage(`"text"`),
+		} {
+			bad, err := store.StartWorkflowRun(caller, "router_workflow", 1, "operator:integration", "invalid-input", invalid, allow)
+			if !errors.Is(err, database.ErrWorkflowInvalid) || bad.RunID != "" {
+				t.Fatalf("non-object workflow input was not rejected by storage: %v", err)
+			}
+			original := input["input"]
+			input["input"] = invalid
+			res, err := call(beta, start, input)
+			input["input"] = original
+			if typed, ok := router.AsError(err); !ok || typed.Status != http.StatusBadRequest || typed.Message != database.ErrWorkflowInvalid.Error() || res.Data != nil {
+				t.Fatalf("invalid workflow input returned unexpected response: %v", err)
+			}
+		}
 		res, err := call(beta, start, input)
 		if err != nil {
 			t.Fatal(err)
@@ -77,6 +93,13 @@ func verifyRouterWorkflowReplay(t *testing.T, ctx context.Context, store *databa
 		foreign, err := store.StartWorkflowRun(caller, "router_workflow", 1, "operator:other", run.IdempotencyKey, run.Input, allow)
 		if !errors.Is(err, database.ErrIdempotency) || foreign.RunID != "" {
 			t.Fatalf("another requester could replay the original run: %v", err)
+		}
+		denied := errors.New("fixture commit denied")
+		uncommitted, err := store.StartWorkflowRun(caller, "router_workflow", 1, run.Requester, "denied-start", nil, func() error {
+			return denied
+		})
+		if !errors.Is(err, denied) || uncommitted.RunID != "" || uncommitted.Input != nil {
+			t.Fatalf("denied commit exposed an uncommitted workflow: %v", err)
 		}
 		res, err = call(beta, list, map[string]any{"workflow_name": "router_workflow"})
 		if err != nil {
