@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/http"
 	"strings"
 
 	"brain/internal/router"
@@ -205,7 +206,10 @@ func (s *Server) HandleJSONRPC(ctx context.Context, raw []byte, scope router.Sco
 
 func successToolResult(res router.Response) mcpCallToolResult {
 	raw, err := res.MarshalJSONBytes()
-	if err != nil || len(bytes.TrimSpace(raw)) == 0 {
+	if err != nil {
+		return errorToolResult(&router.Error{Code: "bad_gateway", Status: http.StatusBadGateway, Message: "invalid dispatch response"})
+	}
+	if len(bytes.TrimSpace(raw)) == 0 {
 		structured := map[string]any{"status": "success"}
 		text, _ := json.Marshal(structured)
 		return mcpCallToolResult{
@@ -213,11 +217,14 @@ func successToolResult(res router.Response) mcpCallToolResult {
 			StructuredContent: structured,
 		}
 	}
-	var structured any
-	_ = json.Unmarshal(raw, &structured)
+	if !json.Valid(raw) {
+		return errorToolResult(&router.Error{Code: "bad_gateway", Status: http.StatusBadGateway, Message: "invalid dispatch response"})
+	}
+	// Keep the canonical router JSON intact: decoding to interface{} rounds
+	// integers and decimals through float64 before re-encoding structured output.
 	return mcpCallToolResult{
 		Content:           []mcpTextContent{{Type: "text", Text: string(raw)}},
-		StructuredContent: structured,
+		StructuredContent: json.RawMessage(raw),
 	}
 }
 
