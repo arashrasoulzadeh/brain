@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `91fb5ab1` — 2026-12-10 13:01:58 +0330 — fix(database): validate workflow object inputs and suppress uncommitted runs
+  Files: internal/database/workflows.go,tests/database/router_workflow_postgres_test.go
+- `b0452985` — 2026-12-10 09:31:02 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `c9fbf733` — 2026-12-10 13:00:33 +0330 — style: format workflow replay regression test
   Files: tests/database/router_workflow_postgres_test.go
 - `bfa5e4dc` — 2026-12-10 08:49:52 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `a38c3b7b` — 2026-12-06 02:01:33 +0330 — feat(runtime): wire multi-host observation handoff, external workers, model migration, and sandboxed extensions
   Files: docs/database-redesign.md,internal/database/declared_model.go internal/database/declared_model_migrate.go,internal/database/declared_model_seed.go internal/database/observation_queue_schema.go,internal/database/observation_reclaim.go internal/database/server_credential_batch.go,internal/plugin/admin_manifest.go internal/plugin/deployment_scope.go,internal/plugin/external_worker.go internal/plugin/manifest.go,internal/plugin/plugin_call.go internal/plugin/postgres_observation_dispatcher.go,internal/plugin/registry_catalog.go internal/plugin/worker.go,tests/database/postgres_test.go tests/database/principal_pool_isolation_postgres_test.go,tests/database/step6_postgres_test.go tests/plugin/custom_view_deployment_scope_test.go,tests/plugin/database_published_function_postgres_test.go tests/plugin/effectful_plugin_call_test.go,tests/plugin/external_worker_test.go tests/plugin/postgres_observation_dispatcher_postgres_test.go
-- `7f7ee893` — 2026-12-05 22:07:15 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `237d02e3` — 2026-12-06 01:37:00 +0330 — feat(database): add server-credential batch/tx execution, online management, HTTP boundary, and pool isolation
-  Files: docs/database-redesign.md,internal/admin/postgres_credentials.go internal/app/server_credential_http.go,internal/database/server_credential_batch.go internal/plugin/server_credential_database.go,tests/admin/postgres_credentials_test.go tests/app/server_credential_http_test.go,tests/database/postgres_test.go tests/database/principal_pool_isolation_postgres_test.go,tests/plugin/database_watch_websocket_postgres_test.go tests/plugin/server_credential_database_test.go
