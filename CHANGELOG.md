@@ -3,6 +3,40 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `74d54085` — 2026-12-10 13:55:05 +0330 — fix(database): validate watch ticket digest using SHA-256 byte length
+  Files: internal/database/admin_ops.go,tests/database/router_watch_postgres_test.go
+- `09c484b6` — 2026-12-10 13:53:37 +0330 — fix(mcp): preserve exact structured response numbers and reject invalid results
+  Files: internal/mcp/server.go,tests/router/mcp_response_test.go
+- `99b790b8` — 2026-12-10 13:51:04 +0330 — test(router): verify dual credential parity across HTTP CLI and MCP
+  Files: tests/router/dual_auth_parity_test.go
+- `fcfa4c1a` — 2026-12-10 13:49:54 +0330 — fix(router): preserve dual credentials and block cross-origin credential redirects
+  Files: internal/router/remote.go,tests/router/remote_dual_auth_test.go
+- `fa51298e` — 2026-12-10 13:24:43 +0330 — test(router): cover response error and project identity contracts
+  Files: tests/router/contracts_test.go
+- `86505320` — 2026-12-10 13:23:12 +0330 — fix(router): enforce raw JSON payload limit before trimming
+  Files: internal/router/types.go,tests/router/json_object_test.go
+- `b20a9e2e` — 2026-12-10 13:19:00 +0330 — docs: record verified December 10 coverage and platform results [skip ci]
+  Files: todo.md
+- `173ee385` — 2026-12-10 13:17:40 +0330 — test(database): exercise malformed typed input across admin dispatcher
+  Files: tests/database/router_admin_malformed_postgres_test.go,tests/database/router_admin_postgres_test.go
+- `7be0eb59` — 2026-12-10 13:16:23 +0330 — fix(database): fence migration metadata reads and default audit pagination
+  Files: internal/database/admin_ops.go,internal/router/database_admin.go tests/database/router_admin_postgres_test.go,tests/database/router_migration_postgres_test.go
+- `54111752` — 2026-12-10 13:14:01 +0330 — fix(database): count project health under correct host principals
+  Files: internal/database/admin_ops.go,tests/database/router_admin_postgres_test.go tests/database/router_health_postgres_test.go
+- `ad6e8ccc` — 2026-12-10 13:12:22 +0330 — test(database): align migration auth fixture with wall clock
+  Files: tests/database/router_admin_postgres_test.go
+- `faa7b9a6` — 2026-12-10 13:11:41 +0330 — fix(database): recheck migration authorization before commit and bind operator identity
+  Files: internal/database/migration_destructive.go,internal/router/database_admin.go tests/database/destructive_migration_postgres_test.go,tests/database/router_admin_postgres_test.go tests/database/router_migration_postgres_test.go
+- `803e3af4` — 2026-12-10 13:10:15 +0330 — fix(database): suppress denied watch and deletion results
+  Files: internal/database/admin_ops.go,tests/database/router_admin_postgres_test.go tests/database/router_watch_postgres_test.go
+- `25dbf118` — 2026-12-10 13:08:42 +0330 — test(database): cover router schedule and trigger CRUD isolation
+  Files: tests/database/router_admin_postgres_test.go,tests/database/router_trigger_postgres_test.go
+- `9305b6c5` — 2026-12-10 13:07:28 +0330 — fix(database): keep completed workflow step replay immutable
+  Files: internal/database/workflows.go,tests/database/durable_functions_workflows_postgres_test.go
+- `cee4e10c` — 2026-12-10 13:06:20 +0330 — fix(database): prevent terminal approval replay and suppress denied workflow results
+  Files: internal/database/workflows.go,tests/database/router_admin_postgres_test.go tests/database/router_workflow_approval_postgres_test.go
+- `dfccf014` — 2026-12-10 09:32:17 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `91fb5ab1` — 2026-12-10 13:01:58 +0330 — fix(database): validate workflow object inputs and suppress uncommitted runs
   Files: internal/database/workflows.go,tests/database/router_workflow_postgres_test.go
 - `b0452985` — 2026-12-10 09:31:02 +0000 — docs: update changelog [skip ci]
@@ -69,37 +103,3 @@ Automatically generated from commits on main.
   Files: docs/http-api.md,internal/plugin/websocket_gateway.go scripts/documentation_inventory.py
 - `715bc983` — 2026-12-06 00:15:35 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
-- `2b4f0d05` — 2026-12-06 03:45:03 +0330 — feat(router): unify HTTP API, MCP, and CLI on shared operation router
-  Files: cmd/brain/main.go,cmd/brain/router_cli.go docs/admins.md,docs/developers.md internal/app/admin.go,internal/app/admin_functions.go internal/app/api_response.go,internal/app/app.go internal/app/project_http.go,internal/app/router_http.go internal/cli/cli.go,internal/mcp/http.go internal/mcp/server.go,internal/mcp/stdio.go internal/router/catalog.go,internal/router/remote.go internal/router/router.go,internal/router/types.go tests/router/cross_surface_parity_test.go
-- `c597eef1` — 2026-12-05 23:08:40 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `57396549` — 2026-12-06 02:38:23 +0330 — docs(todo): mark database broker, realtime watches, and durable functions sections verified on PG16
-  Files: todo.md
-- `e82af990` — 2026-12-05 23:05:08 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `63a31b58` — 2026-12-06 02:34:49 +0330 — test(plugin): return userId from auth.identity worker in WebSocket watch Postgres test
-  Files: tests/plugin/database_watch_websocket_postgres_test.go
-- `d2850153` — 2026-12-05 23:00:44 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `40e55736` — 2026-12-06 02:30:29 +0330 — fix(plugin): handle nil in relationalError, isolate writerCtx on WS unsubscribe, and isolate workflow test table
-  Files: internal/plugin/relational_storage.go,internal/plugin/websocket_database_watch.go tests/plugin/durable_functions_dispatcher_postgres_test.go
-- `c2f045e3` — 2026-12-05 22:56:55 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `48ee4f14` — 2026-12-06 02:26:39 +0330 — fix(plugin): flush closed frame before WebSocket unsubscribe close and activate policy in dispatcher test
-  Files: internal/plugin/websocket_database_watch.go,tests/plugin/durable_functions_dispatcher_postgres_test.go
-- `80d55784` — 2026-12-05 22:51:40 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `1899f2c8` — 2026-12-06 02:21:23 +0330 — fix(plugin): strip sha256 prefix in legacy migration and enable outbox/observation config in PG16 tests
-  Files: internal/admin/function_migration.go,tests/plugin/database_watch_websocket_postgres_test.go tests/plugin/postgres_observation_dispatcher_postgres_test.go
-- `6d011804` — 2026-12-05 22:45:58 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `ba67d6bf` — 2026-12-06 02:15:44 +0330 — test(database): use valid UUID for upsert fixture and drain full outbox batch in trigger test
-  Files: tests/database/durable_functions_workflows_postgres_test.go,tests/database/principal_pool_isolation_postgres_test.go
-- `0dcb91e7` — 2026-12-05 22:41:49 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `67bd6401` — 2026-12-06 02:11:34 +0330 — feat(functions): implement durable triggers, lease-bound async effects, workflows, and legacy migration
-  Files: docs/database-redesign.md,internal/admin/function_migration.go internal/database/function_lease_commit.go,internal/database/function_triggers.go internal/database/outbox.go,internal/database/provision.go internal/database/scoped_capture.go,internal/database/transaction.go internal/database/workflows.go,internal/execution/host_call.go internal/plugin/function_triggers_dispatcher.go,internal/plugin/postgres_observation_dispatcher.go tests/database/durable_functions_workflows_postgres_test.go,tests/database/function_triggers_test.go tests/database/postgres_test.go,tests/database/principal_pool_isolation_postgres_test.go tests/plugin/database_published_function_postgres_test.go,tests/plugin/durable_functions_dispatcher_postgres_test.go
-- `580a064d` — 2026-12-05 22:31:49 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `a38c3b7b` — 2026-12-06 02:01:33 +0330 — feat(runtime): wire multi-host observation handoff, external workers, model migration, and sandboxed extensions
-  Files: docs/database-redesign.md,internal/database/declared_model.go internal/database/declared_model_migrate.go,internal/database/declared_model_seed.go internal/database/observation_queue_schema.go,internal/database/observation_reclaim.go internal/database/server_credential_batch.go,internal/plugin/admin_manifest.go internal/plugin/deployment_scope.go,internal/plugin/external_worker.go internal/plugin/manifest.go,internal/plugin/plugin_call.go internal/plugin/postgres_observation_dispatcher.go,internal/plugin/registry_catalog.go internal/plugin/worker.go,tests/database/postgres_test.go tests/database/principal_pool_isolation_postgres_test.go,tests/database/step6_postgres_test.go tests/plugin/custom_view_deployment_scope_test.go,tests/plugin/database_published_function_postgres_test.go tests/plugin/effectful_plugin_call_test.go,tests/plugin/external_worker_test.go tests/plugin/postgres_observation_dispatcher_postgres_test.go
