@@ -591,7 +591,10 @@ func (s *Store) InspectTableSchemaAndExposure(ctx context.Context, tableName str
 		}
 		return nil
 	}, guard)
-	return out, err
+	if err != nil {
+		return TableSchemaAndExposure{}, err
+	}
+	return out, nil
 }
 
 // MigrationPreviewResult reports the SQL plan and dependency findings for a
@@ -630,7 +633,10 @@ func (s *Store) PreviewDestructiveMigration(ctx context.Context, def MigrationDe
 		}
 		return nil
 	}, guard)
-	return out, err
+	if err != nil {
+		return MigrationPreviewResult{}, err
+	}
+	return out, nil
 }
 
 // Pool exposes the underlying PostgreSQL pool for trusted host callers.

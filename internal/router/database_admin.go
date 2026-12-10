@@ -317,11 +317,7 @@ func (r *Router) executeDatabaseAndWorkflowAdmin(ctx context.Context, spec Opera
 	case "project.database.migrations.audit":
 		pool := r.service.MigrationPool()
 		if pool == nil {
-			store, err := r.requireRelationalStore()
-			if err != nil {
-				return Response{}, true, err
-			}
-			pool = store.Pool()
+			return Response{}, true, newError(http.StatusServiceUnavailable, "unavailable", "schema-owner migration pool is not configured")
 		}
 		var in struct {
 			Table    string `json:"table"`
@@ -331,9 +327,15 @@ func (r *Router) executeDatabaseAndWorkflowAdmin(ctx context.Context, spec Opera
 		if err := decodeStrictJSON(rawInput, &in); err != nil {
 			return Response{}, true, err
 		}
+		if in.Limit == 0 {
+			in.Limit = 50
+		}
 		page, err := database.ReviewMigrationAudit(ctx, pool, boundProject.ID, in.Table, in.AfterSeq, in.Limit)
 		if err != nil {
 			return Response{}, true, mapDatabaseError(err)
+		}
+		if err := guard(); err != nil {
+			return Response{}, true, err
 		}
 		return Response{Data: page}, true, nil
 
