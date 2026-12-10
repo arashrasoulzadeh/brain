@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"brain/internal/project"
+
 	"github.com/lib/pq"
 )
 
@@ -481,8 +483,16 @@ type DatabaseHealthSnapshot struct {
 	CheckedAt         string `json:"checked_at"`
 }
 
-// DatabaseHealth collects a consistent read-only health snapshot for the project.
+// DatabaseHealth collects read-only project health metrics under the respective
+// host principals. Every constituent transaction must pass the commit guard.
 func (s *Store) DatabaseHealth(ctx context.Context, guard func() error) (DatabaseHealthSnapshot, error) {
+	caller, ok := project.CallerFromContext(ctx)
+	if !ok || caller.ActorID != WatchStorePrincipal || guard == nil {
+		return DatabaseHealthSnapshot{}, ErrScopeRequired
+	}
+	if s == nil || s.pool == nil {
+		return DatabaseHealthSnapshot{}, ErrUnavailable
+	}
 	stats := s.pool.Stats()
 	snap := DatabaseHealthSnapshot{
 		PoolOpenConns:     stats.OpenConnections,
@@ -493,31 +503,59 @@ func (s *Store) DatabaseHealth(ctx context.Context, guard func() error) (Databas
 		CheckedAt:         time.Now().UTC().Format(time.RFC3339),
 	}
 	err := s.WithinProject(ctx, true, func(ctx context.Context, tx *sql.Tx, ns Namespace) error {
-		snap.Connected = true
-		tables, err := ListTablesFiltered(ctx, tx, ns, "", "", 1000, TableInventoryScope{AllowAll: true})
-		if err == nil {
-			snap.TableCount = len(tables)
+		const pageSize = 100
+		after := ""
+		for {
+			tables, err := ListTablesFiltered(ctx, tx, ns, after, "", pageSize, TableInventoryScope{AllowAll: true})
+			if err != nil {
+				return err
+			}
+			if len(tables) <= pageSize {
+				snap.TableCount += len(tables)
+				break
+			}
+			snap.TableCount += pageSize
+			after = tables[pageSize-1]
 		}
-		if rel, err := qualifiedRelation(ns, "_brain_import_progress"); err == nil {
-			_ = tx.QueryRowContext(ctx,
-				"SELECT COALESCE(SUM(CASE WHEN NOT verified THEN 1 ELSE 0 END),0), COALESCE(SUM(CASE WHEN verified THEN 1 ELSE 0 END),0) FROM "+rel).
-				Scan(&snap.ActiveImports, &snap.VerifiedImports)
+		rel, err := qualifiedRelation(ns, "_brain_import_progress")
+		if err != nil {
+			return err
 		}
-		return nil
+		return tx.QueryRowContext(ctx,
+			"SELECT count(*) FILTER (WHERE NOT verified), count(*) FILTER (WHERE verified) FROM "+rel).
+			Scan(&snap.ActiveImports, &snap.VerifiedImports)
 	}, guard)
 	if err != nil {
-		return snap, err
+		return DatabaseHealthSnapshot{}, err
 	}
-	// Query host-principal internal tables when provisioned.
-	if w, err := s.DatabaseWatchHealth(ctx, guard); err == nil {
-		snap.ActiveWatches = w.ActiveCount
+	watches, err := s.DatabaseWatchHealth(ctx, guard)
+	if err != nil {
+		return DatabaseHealthSnapshot{}, err
 	}
-	if jobs, err := s.ListDeadLetterFunctionJobs(ctx, 100, guard); err == nil {
-		snap.DeadLetterJobs = len(jobs)
+	snap.ActiveWatches = watches.ActiveCount
+
+	// Watch and workflow tables intentionally use separate RLS principals.
+	// Rebind only the trusted caller's existing project, never a request ID.
+	triggerCtx := project.WithCaller(ctx, caller.ProjectID, FunctionTriggerPrincipal)
+	err = s.WithinProject(triggerCtx, true, func(ctx context.Context, tx *sql.Tx, ns Namespace) error {
+		jobs, err := qualifiedRelation(ns, "_brain_function_jobs")
+		if err != nil {
+			return err
+		}
+		if err := tx.QueryRowContext(ctx, "SELECT count(*) FILTER (WHERE state='pending'), count(*) FILTER (WHERE state='dead') FROM "+jobs).
+			Scan(&snap.PendingJobs, &snap.DeadLetterJobs); err != nil {
+			return err
+		}
+		approvals, err := qualifiedRelation(ns, "_brain_workflow_approvals")
+		if err != nil {
+			return err
+		}
+		return tx.QueryRowContext(ctx, "SELECT count(*) FROM "+approvals+" WHERE decision='pending'").Scan(&snap.PendingApprovals)
+	}, guard)
+	if err != nil {
+		return DatabaseHealthSnapshot{}, err
 	}
-	if approvals, err := s.ListWorkflowApprovals(ctx, true, 100, guard); err == nil {
-		snap.PendingApprovals = len(approvals)
-	}
+	snap.Connected = true
 	return snap, nil
 }
 

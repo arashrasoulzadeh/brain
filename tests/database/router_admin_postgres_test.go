@@ -195,6 +195,7 @@ func verifyRouterDatabaseAdmin(t *testing.T, ctx context.Context, migration *sql
 		verifyRouterSchedulesAndTriggers(t, alpha, beta, call)
 		verifyRouterWatchManagement(t, ctx, store, alpha, beta, call)
 		verifyRouterMigrationIdentity(t, ctx, migration, beta, call)
+		verifyRouterDatabaseHealth(t, ctx, store, alpha, beta, call)
 		for _, name := range []string{
 			"project.functions.schedules.list",
 			"project.functions.triggers.list",
