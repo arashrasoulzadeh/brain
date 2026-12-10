@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
@@ -351,9 +352,20 @@ func verifyDurableFunctionsAndWorkflows(t *testing.T, ctx context.Context, admin
 		if err := store.RecordWorkflowStepResult(trigCtx, run1.RunID, 2, "finalize", "function", "completed", json.RawMessage(`{}`), json.RawMessage(`{"done":true}`), "completed", allow); err != nil {
 			t.Fatal(err)
 		}
-		finalRun, _, err := store.GetWorkflowRun(trigCtx, run1.RunID, allow)
+		finalRun, finalSteps, err := store.GetWorkflowRun(trigCtx, run1.RunID, allow)
 		if err != nil || finalRun.State != "completed" {
 			t.Fatalf("expected completed workflow run, got %+v err=%v", finalRun, err)
+		}
+		// Late or repeated outcomes for a completed step must leave both
+		// the immutable ledger and the parent run exactly as committed.
+		for _, state := range []string{"failed", "completed"} {
+			if err := store.RecordWorkflowStepResult(trigCtx, run1.RunID, 0, "prepare", "function", state, run1.Input, json.RawMessage(`{"late":true}`), "running", allow); err != nil {
+				t.Fatal(err)
+			}
+			gotRun, gotSteps, err := store.GetWorkflowRun(trigCtx, run1.RunID, allow)
+			if err != nil || !reflect.DeepEqual(gotRun, finalRun) || !reflect.DeepEqual(gotSteps, finalSteps) {
+				t.Fatalf("late %s result changed completed workflow: %v", state, err)
+			}
 		}
 	})
 }

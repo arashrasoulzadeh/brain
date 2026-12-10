@@ -381,16 +381,26 @@ func (s *Store) RecordWorkflowStepResult(ctx context.Context, runID string, step
 		if len(output) > 0 {
 			outArg = string(output)
 		}
-		_, err = tx.ExecContext(ctx, `INSERT INTO `+stepsTbl+` (run_id,step_index,step_name,step_kind,state,input_json,output_json,attempt,completed_at)
+		result, err := tx.ExecContext(ctx, `INSERT INTO `+stepsTbl+` AS existing (run_id,step_index,step_name,step_kind,state,input_json,output_json,attempt,completed_at)
  VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7::jsonb,1,CASE WHEN $5='completed' THEN pg_catalog.clock_timestamp() ELSE NULL END)
  ON CONFLICT (run_id,step_index) DO UPDATE SET
- state=CASE WHEN `+stepsTbl+`.state='completed' THEN 'completed' ELSE EXCLUDED.state END,
- output_json=CASE WHEN `+stepsTbl+`.state='completed' THEN `+stepsTbl+`.output_json ELSE EXCLUDED.output_json END,
- attempt=`+stepsTbl+`.attempt+1,
- completed_at=CASE WHEN `+stepsTbl+`.state='completed' THEN `+stepsTbl+`.completed_at WHEN EXCLUDED.state='completed' THEN pg_catalog.clock_timestamp() ELSE NULL END`,
+ state=EXCLUDED.state,
+ output_json=EXCLUDED.output_json,
+ attempt=existing.attempt+1,
+ completed_at=EXCLUDED.completed_at
+ WHERE existing.state<>'completed'`,
 			runID, stepIndex, stepName, stepKind, state, string(input), outArg)
 		if err != nil {
 			return err
+		}
+		changed, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		// A completed step is immutable. A delayed result must not
+		// change the parent workflow state, cursor, or final output.
+		if changed == 0 {
+			return nil
 		}
 		nextStep := stepIndex
 		if state == "completed" {
