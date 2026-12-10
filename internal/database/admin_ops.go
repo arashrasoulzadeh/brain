@@ -159,7 +159,10 @@ func (s *Store) DatabaseWatchHealth(ctx context.Context, guard func() error) (Da
 		}
 		return nil
 	}, guard)
-	return snap, err
+	if err != nil {
+		return DatabaseWatchHealthSnapshot{}, err
+	}
+	return snap, nil
 }
 
 // RevokeDatabaseWatchByDigest immediately revokes a durable watch subscription.
@@ -181,7 +184,10 @@ func (s *Store) RevokeDatabaseWatchByDigest(ctx context.Context, ticketDigest st
 		removed = n > 0
 		return nil
 	}, guard)
-	return removed, err
+	if err != nil {
+		return false, err
+	}
+	return removed, nil
 }
 
 // ListFunctionSchedules returns configured UTC cron schedules for the project.
@@ -256,7 +262,10 @@ func (s *Store) DeleteFunctionSchedule(ctx context.Context, scheduleID string, g
 		removed = n > 0
 		return nil
 	}, guard)
-	return removed, err
+	if err != nil {
+		return false, err
+	}
+	return removed, nil
 }
 
 // ListRecordTriggers returns configured record-change triggers for the project.
@@ -320,7 +329,10 @@ func (s *Store) DeleteRecordTrigger(ctx context.Context, triggerID string, guard
 		removed = n > 0
 		return nil
 	}, guard)
-	return removed, err
+	if err != nil {
+		return false, err
+	}
+	return removed, nil
 }
 
 // ListWorkflowRuns returns recent durable workflow runs in the project.
