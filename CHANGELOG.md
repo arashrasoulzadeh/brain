@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `86b2ae0d` — 2026-12-10 12:15:51 +0330 — fix(router): default dead-letter inventory pagination and preserve empty arrays
+  Files: internal/router/database_admin.go,tests/database/router_admin_postgres_test.go tests/database/router_dead_letter_postgres_test.go
+- `2f4e7aad` — 2026-12-09 16:40:55 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `d74ce7fc` — 2026-12-09 20:10:08 +0330 — test(database): verify router credential rollback after session revocation
   Files: tests/database/postgres_test.go,tests/database/router_admin_postgres_test.go
 - `e609f15d` — 2026-12-09 16:39:07 +0000 — docs: update changelog [skip ci]
@@ -98,8 +102,4 @@ Automatically generated from commits on main.
 - `4788c132` — 2026-12-06 01:16:48 +0330 — feat(database): add restricted destructive and type-change migrations with recent auth, backup, suspension, and audit
   Files: docs/database-redesign.md,internal/admin/postgres_migration.go internal/database/exposure_store.go,internal/database/fingerprint.go internal/database/migration_destructive.go,internal/database/migration_plan.go internal/operator/operator.go,internal/operator/session.go tests/admin/destructive_migration_test.go,tests/database/destructive_migration_postgres_test.go tests/database/destructive_migration_test.go,tests/database/postgres_test.go tests/operator/recent_auth_test.go,tests/plugin/database_cascade_postgres_test.go tests/plugin/database_published_function_postgres_test.go,tests/plugin/database_relationships_postgres_test.go
 - `0fa92725` — 2026-12-05 21:35:33 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `837333ee` — 2026-12-06 01:04:38 +0330 — feat(database): add authorized relationship traversal and relationship-aware owner writes
-  Files: docs/database-redesign.md,internal/database/command.go internal/database/cursor.go,internal/database/exposure.go internal/database/exposure_store.go,internal/database/owner_write.go internal/database/owner_write_safety.go,internal/database/owner_write_store.go internal/database/relationships.go,internal/plugin/relational_storage.go plugins/database/index.ts,tests/database/plugin.test.ts tests/database/postgres_test.go,tests/database/relationships_postgres_test.go tests/database/relationships_test.go,tests/plugin/database_cascade_postgres_test.go tests/plugin/database_published_function_postgres_test.go,tests/plugin/database_relationships_postgres_test.go
-- `d8590518` — 2026-12-05 21:23:22 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
