@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `b305e31a` — 2026-12-11 16:44:13 +0330 — test(mcp): exercise JSON-RPC dispatch and confirmation boundaries
+  Files: tests/router/mcp_dispatch_boundaries_test.go
+- `c73bbf11` — 2026-12-11 13:04:26 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
+- `512142c4` — 2026-12-11 16:33:26 +0330 — docs: record completed CI and MCP transport verification [skip ci]
+  Files: todo.md
 - `b9264568` — 2026-12-11 16:33:10 +0330 — test(mcp): exercise HTTP admission and stdio transport failures
   Files: tests/router/mcp_transport_boundaries_test.go
 - `cfeaf9ad` — 2026-12-11 10:46:58 +0000 — docs: update changelog [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `86b2ae0d` — 2026-12-10 12:15:51 +0330 — fix(router): default dead-letter inventory pagination and preserve empty arrays
   Files: internal/router/database_admin.go,tests/database/router_admin_postgres_test.go tests/database/router_dead_letter_postgres_test.go
-- `2f4e7aad` — 2026-12-09 16:40:55 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `d74ce7fc` — 2026-12-09 20:10:08 +0330 — test(database): verify router credential rollback after session revocation
-  Files: tests/database/postgres_test.go,tests/database/router_admin_postgres_test.go
-- `e609f15d` — 2026-12-09 16:39:07 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
