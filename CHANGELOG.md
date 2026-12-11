@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `7d9a58d9` — 2026-12-11 14:09:59 +0330 — test(operator): verify recent authentication scope and expiry fences
+  Files: tests/operator/recent_auth_boundaries_test.go
+- `9d60c5d9` — 2026-12-11 10:37:37 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
+- `0f7a6afb` — 2026-12-11 14:06:09 +0330 — docs: record runtime integrity and transient catalog verification [skip ci]
+  Files: todo.md
 - `838586a2` — 2026-12-11 14:05:49 +0330 — test(execution): verify transient catalog scope and capacity fences
   Files: tests/execution/transient_catalog_admission_test.go
 - `acbae152` — 2026-12-11 10:35:24 +0000 — docs: update changelog [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `f9345f73` — 2026-12-09 19:39:19 +0330 — test(router): cover database admin authorization and unavailable storage boundaries
   Files: tests/router/database_admin_boundary_test.go
-- `18d1847c` — 2026-12-09 19:38:45 +0330 — fix(router): reject ambiguous HTTP dispatch envelope fields
-  Files: internal/app/router_http.go,tests/router/http_dispatch_envelope_test.go
-- `4bc7b063` — 2026-12-09 16:06:25 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `f1d1ff6e` — 2026-12-09 19:36:20 +0330 — fix(router): reject malformed remote dispatch responses
-  Files: internal/router/remote.go,tests/router/remote_json_test.go
