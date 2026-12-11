@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `2e12b0df` — 2026-12-11 16:48:53 +0330 — test(project): verify configuration rollback and invalid settings
+  Files: tests/project/configure_persistence_test.go
+- `75cbc72a` — 2026-12-11 16:47:23 +0330 — docs: record MCP and project boundary coverage evidence [skip ci]
+  Files: todo.md
+- `2d6afb30` — 2026-12-11 13:17:17 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `4bc23675` — 2026-12-11 16:47:00 +0330 — test(project): cover URL identity admission boundaries
   Files: tests/project/url_admission_boundaries_test.go
 - `f7008aa9` — 2026-12-11 13:14:50 +0000 — docs: update changelog [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `c9fbf733` — 2026-12-10 13:00:33 +0330 — style: format workflow replay regression test
   Files: tests/database/router_workflow_postgres_test.go
-- `bfa5e4dc` — 2026-12-10 08:49:52 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `5054a3ba` — 2026-12-10 12:17:49 +0330 — docs: record verified router and PostgreSQL coverage progress [skip ci]
-  Files: todo.md
-- `140d030b` — 2026-12-10 12:17:12 +0330 — fix(database): bind workflow idempotency keys to original request identity
-  Files: internal/database/workflows.go,tests/database/router_admin_postgres_test.go tests/database/router_workflow_postgres_test.go
