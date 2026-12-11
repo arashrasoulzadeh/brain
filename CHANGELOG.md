@@ -3,6 +3,14 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `87466772` — 2026-12-12 01:27:05 +0330 — fix(cli): reject unparsed arguments before dispatch
+  Files: internal/cli/cli.go,tests/cli/argument_boundaries_test.go
+- `38447c4c` — 2026-12-12 01:25:06 +0330 — test(cli): exercise MCP remote transport and default streams
+  Files: tests/cli/default_streams_test.go,tests/cli/mcp_execution_test.go
+- `969e60f8` — 2026-12-11 21:52:19 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
+- `26634530` — 2026-12-12 01:19:45 +0330 — docs: record CLI regression verification and latest CI [skip ci]
+  Files: todo.md
 - `9749968c` — 2026-12-12 01:19:25 +0330 — test(cli): exercise admission, scope and credential precedence
   Files: tests/cli/admission_test.go
 - `dda08b45` — 2026-12-11 21:48:56 +0000 — docs: update changelog [skip ci]
@@ -95,11 +103,3 @@ Automatically generated from commits on main.
   Files: internal/router/catalog.go,tests/router/catalog_classification_test.go
 - `5457bd21` — 2026-12-11 13:43:37 +0330 — fix(admin): retain operator session store in legacy HTTP database adapter
   Files: internal/admin/lifecycle.go,internal/app/admin.go tests/database/legacy_admin_http_postgres_test.go,tests/database/router_admin_postgres_test.go
-- `79424df5` — 2026-12-10 10:41:09 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `043d5449` — 2026-12-10 13:55:57 +0330 — docs: record latest verified database and coverage results [skip ci]
-  Files: todo.md
-- `74d54085` — 2026-12-10 13:55:05 +0330 — fix(database): validate watch ticket digest using SHA-256 byte length
-  Files: internal/database/admin_ops.go,tests/database/router_watch_postgres_test.go
-- `09c484b6` — 2026-12-10 13:53:37 +0330 — fix(mcp): preserve exact structured response numbers and reject invalid results
-  Files: internal/mcp/server.go,tests/router/mcp_response_test.go
