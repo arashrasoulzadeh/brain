@@ -150,6 +150,9 @@ func (r *Runner) runList(ctx context.Context, args []string) error {
 	if err := fs.Parse(args); err != nil {
 		return &router.Error{Code: "bad_request", Status: http.StatusBadRequest, Message: err.Error()}
 	}
+	if fs.NArg() != 0 {
+		return &router.Error{Code: "bad_request", Status: http.StatusBadRequest, Message: "unexpected positional arguments"}
+	}
 	scope, err := resolveScope(*scopeFlag, *projectID)
 	if err != nil {
 		return err
@@ -202,8 +205,13 @@ func (r *Runner) runCall(ctx context.Context, args []string) error {
 	if err := fs.Parse(parseArgs); err != nil {
 		return &router.Error{Code: "bad_request", Status: http.StatusBadRequest, Message: err.Error()}
 	}
-	if opName == "" && fs.NArg() > 0 {
-		opName = fs.Arg(0)
+	remaining := fs.Args()
+	if opName == "" && len(remaining) > 0 {
+		opName = remaining[0]
+		remaining = remaining[1:]
+	}
+	if len(remaining) != 0 {
+		return &router.Error{Code: "bad_request", Status: http.StatusBadRequest, Message: "unexpected positional arguments"}
 	}
 	if strings.TrimSpace(opName) == "" {
 		return &router.Error{Code: "bad_request", Status: http.StatusBadRequest, Message: "operation name required"}
@@ -285,6 +293,9 @@ func (r *Runner) runMCP(ctx context.Context, args []string) error {
 	userToken := fs.String("user-token", "", "End-user session bearer token (or BRAIN_USER_TOKEN)")
 	if err := fs.Parse(args); err != nil {
 		return &router.Error{Code: "bad_request", Status: http.StatusBadRequest, Message: err.Error()}
+	}
+	if fs.NArg() != 0 {
+		return &router.Error{Code: "bad_request", Status: http.StatusBadRequest, Message: "unexpected positional arguments"}
 	}
 	scope, err := resolveScope(*scopeFlag, *projectID)
 	if err != nil {
