@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `e6221a69` — 2026-12-12 01:18:26 +0330 — fix(cli): report response output failures without repeating dispatch
+  Files: internal/cli/cli.go,tests/cli/call_output_test.go
+- `51d0c21c` — 2026-12-11 18:26:20 +0330 — docs: record legacy import boundary verification and latest CI [skip ci]
+  Files: todo.md
+- `c042a976` — 2026-12-11 14:55:37 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `9f339bd9` — 2026-12-11 18:25:23 +0330 — test(database): cover legacy stream limits and failure propagation
   Files: tests/database/legacy_stream_boundaries_test.go
 - `3834645f` — 2026-12-11 14:25:49 +0000 — docs: update changelog [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: tests/router/dual_auth_parity_test.go
 - `fcfa4c1a` — 2026-12-10 13:49:54 +0330 — fix(router): preserve dual credentials and block cross-origin credential redirects
   Files: internal/router/remote.go,tests/router/remote_dual_auth_test.go
-- `fa51298e` — 2026-12-10 13:24:43 +0330 — test(router): cover response error and project identity contracts
-  Files: tests/router/contracts_test.go
-- `86505320` — 2026-12-10 13:23:12 +0330 — fix(router): enforce raw JSON payload limit before trimming
-  Files: internal/router/types.go,tests/router/json_object_test.go
-- `b20a9e2e` — 2026-12-10 13:19:00 +0330 — docs: record verified December 10 coverage and platform results [skip ci]
-  Files: todo.md
