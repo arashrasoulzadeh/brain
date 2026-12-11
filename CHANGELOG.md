@@ -3,6 +3,14 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `a602ed0e` — 2026-12-12 01:48:44 +0330 — fix(mcp): suppress error responses to notifications
+  Files: internal/mcp/server.go,tests/router/mcp_notification_errors_test.go
+- `d68c1caf` — 2026-12-12 01:47:43 +0330 — fix(mcp): validate arguments before discovery and preserve confirmation
+  Files: internal/mcp/server.go,tests/router/mcp_argument_admission_test.go
+- `839e4e7c` — 2026-12-11 21:59:51 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
+- `589b60d5` — 2026-12-12 01:27:36 +0330 — docs: record CLI transport and argument admission verification [skip ci]
+  Files: todo.md
 - `87466772` — 2026-12-12 01:27:05 +0330 — fix(cli): reject unparsed arguments before dispatch
   Files: internal/cli/cli.go,tests/cli/argument_boundaries_test.go
 - `38447c4c` — 2026-12-12 01:25:06 +0330 — test(cli): exercise MCP remote transport and default streams
@@ -95,11 +103,3 @@ Automatically generated from commits on main.
   Files: tests/config/production_identity_test.go
 - `7ceb6acf` — 2026-12-11 13:46:34 +0330 — docs: record passing database gates and latest measured coverage [skip ci]
   Files: todo.md
-- `c9473b2a` — 2026-12-11 10:16:07 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `0777419d` — 2026-12-11 13:45:46 +0330 — test(database): exercise router migration apply replay and reviewed republishing
-  Files: tests/database/router_migration_postgres_test.go
-- `58bf4f37` — 2026-12-11 13:44:48 +0330 — fix(router): derive admin classification from canonical operation catalog
-  Files: internal/router/catalog.go,tests/router/catalog_classification_test.go
-- `5457bd21` — 2026-12-11 13:43:37 +0330 — fix(admin): retain operator session store in legacy HTTP database adapter
-  Files: internal/admin/lifecycle.go,internal/app/admin.go tests/database/legacy_admin_http_postgres_test.go,tests/database/router_admin_postgres_test.go
