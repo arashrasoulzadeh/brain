@@ -3,6 +3,7 @@ package project
 import (
 	"errors"
 	"net/http"
+	"net/url"
 	"strings"
 )
 
@@ -54,8 +55,15 @@ func (r Resolver) URLMiddleware(next http.Handler) http.Handler {
 				}
 			}
 		}
+		// URL.Query discards malformed pairs, which can hide conflicting project
+		// identities. Reject the entire query before dispatch instead.
+		query, err := url.ParseQuery(req.URL.RawQuery)
+		if err != nil {
+			http.Error(w, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
+			return
+		}
 		for _, field := range []string{"project_id", "projectId", "project"} {
-			values := req.URL.Query()[field]
+			values := query[field]
 			if len(values) > 1 || len(values) == 1 && values[0] != "" && values[0] != model.ID && values[0] != model.Slug {
 				http.Error(w, http.StatusText(http.StatusBadRequest), http.StatusBadRequest)
 				return
