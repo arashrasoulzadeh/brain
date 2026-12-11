@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `9749968c` — 2026-12-12 01:19:25 +0330 — test(cli): exercise admission, scope and credential precedence
+  Files: tests/cli/admission_test.go
+- `dda08b45` — 2026-12-11 21:48:56 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `e6221a69` — 2026-12-12 01:18:26 +0330 — fix(cli): report response output failures without repeating dispatch
   Files: internal/cli/cli.go,tests/cli/call_output_test.go
 - `51d0c21c` — 2026-12-11 18:26:20 +0330 — docs: record legacy import boundary verification and latest CI [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: internal/database/admin_ops.go,tests/database/router_watch_postgres_test.go
 - `09c484b6` — 2026-12-10 13:53:37 +0330 — fix(mcp): preserve exact structured response numbers and reject invalid results
   Files: internal/mcp/server.go,tests/router/mcp_response_test.go
-- `99b790b8` — 2026-12-10 13:51:04 +0330 — test(router): verify dual credential parity across HTTP CLI and MCP
-  Files: tests/router/dual_auth_parity_test.go
-- `fcfa4c1a` — 2026-12-10 13:49:54 +0330 — fix(router): preserve dual credentials and block cross-origin credential redirects
-  Files: internal/router/remote.go,tests/router/remote_dual_auth_test.go
