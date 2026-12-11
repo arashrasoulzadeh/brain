@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `9f339bd9` — 2026-12-11 18:25:23 +0330 — test(database): cover legacy stream limits and failure propagation
+  Files: tests/database/legacy_stream_boundaries_test.go
+- `3834645f` — 2026-12-11 14:25:49 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
+- `35b890ae` — 2026-12-11 17:54:33 +0330 — docs: record verified builder and query coverage evidence [skip ci]
+  Files: todo.md
 - `4cd413df` — 2026-12-11 17:54:18 +0330 — test(database): cover query filter and composite cursor admission
   Files: tests/database/query_admission_boundaries_test.go
 - `4e58f236` — 2026-12-11 13:33:40 +0000 — docs: update changelog [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: internal/router/types.go,tests/router/json_object_test.go
 - `b20a9e2e` — 2026-12-10 13:19:00 +0330 — docs: record verified December 10 coverage and platform results [skip ci]
   Files: todo.md
-- `173ee385` — 2026-12-10 13:17:40 +0330 — test(database): exercise malformed typed input across admin dispatcher
-  Files: tests/database/router_admin_malformed_postgres_test.go,tests/database/router_admin_postgres_test.go
-- `7be0eb59` — 2026-12-10 13:16:23 +0330 — fix(database): fence migration metadata reads and default audit pagination
-  Files: internal/database/admin_ops.go,internal/router/database_admin.go tests/database/router_admin_postgres_test.go,tests/database/router_migration_postgres_test.go
-- `54111752` — 2026-12-10 13:14:01 +0330 — fix(database): count project health under correct host principals
-  Files: internal/database/admin_ops.go,tests/database/router_admin_postgres_test.go tests/database/router_health_postgres_test.go
