@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `b9264568` — 2026-12-11 16:33:10 +0330 — test(mcp): exercise HTTP admission and stdio transport failures
+  Files: tests/router/mcp_transport_boundaries_test.go
+- `cfeaf9ad` — 2026-12-11 10:46:58 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
+- `005f6ea6` — 2026-12-11 14:14:53 +0330 — docs: record operator and scoped query regression verification [skip ci]
+  Files: todo.md
 - `f4f6a5d8` — 2026-12-11 14:14:26 +0330 — fix(project): reject malformed queries before scoped HTTP dispatch
   Files: internal/project/url_middleware.go,tests/project/url_query_boundary_test.go
 - `6c698d56` — 2026-12-11 10:41:46 +0000 — docs: update changelog [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: tests/database/postgres_test.go,tests/database/router_admin_postgres_test.go
 - `e609f15d` — 2026-12-09 16:39:07 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
-- `c82f924a` — 2026-12-09 20:08:46 +0330 — fix(database): validate credential lifetime before duration conversion
-  Files: internal/router/database_admin.go,tests/database/router_admin_postgres_test.go
-- `ddd3bff8` — 2026-12-09 16:30:15 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `09b6490d` — 2026-12-09 19:54:37 +0330 — fix(database): fence router admin transactions with operator and project authorization
-  Files: internal/database/admin_ops.go,internal/router/database_admin.go tests/database/postgres_test.go,tests/database/router_admin_postgres_test.go
