@@ -3,6 +3,16 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `0777419d` — 2026-12-11 13:45:46 +0330 — test(database): exercise router migration apply replay and reviewed republishing
+  Files: tests/database/router_migration_postgres_test.go
+- `58bf4f37` — 2026-12-11 13:44:48 +0330 — fix(router): derive admin classification from canonical operation catalog
+  Files: internal/router/catalog.go,tests/router/catalog_classification_test.go
+- `5457bd21` — 2026-12-11 13:43:37 +0330 — fix(admin): retain operator session store in legacy HTTP database adapter
+  Files: internal/admin/lifecycle.go,internal/app/admin.go tests/database/legacy_admin_http_postgres_test.go,tests/database/router_admin_postgres_test.go
+- `79424df5` — 2026-12-10 10:41:09 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
+- `043d5449` — 2026-12-10 13:55:57 +0330 — docs: record latest verified database and coverage results [skip ci]
+  Files: todo.md
 - `74d54085` — 2026-12-10 13:55:05 +0330 — fix(database): validate watch ticket digest using SHA-256 byte length
   Files: internal/database/admin_ops.go,tests/database/router_watch_postgres_test.go
 - `09c484b6` — 2026-12-10 13:53:37 +0330 — fix(mcp): preserve exact structured response numbers and reject invalid results
@@ -92,14 +102,4 @@ Automatically generated from commits on main.
 - `c76ea45e` — 2026-12-08 20:17:00 +0330 — feat: complete Functions Studio UI and backend logic (rollback, delete, telemetry, diff, snippets, triggers, router parity)
   Files: admin-nextjs/app/components/triggers-workflows-panel.tsx,admin-nextjs/app/functions/[name]/view.tsx admin-nextjs/app/functions/function-editor.tsx,admin-nextjs/app/functions/function-publication-panel.tsx admin-nextjs/app/functions/function-runner.tsx,admin-nextjs/app/functions/new/view.tsx admin-nextjs/app/lib/function-inspection.ts,admin-nextjs/app/lib/function-studio.ts admin-nextjs/app/theme.css,docs/admin-pages/function-detail.md docs/admin-pages/function-new.md,docs/http-api.md internal/admin/functions.go,internal/app/admin_functions.go internal/router/catalog.go,internal/router/functions_studio.go internal/router/router.go,tests/admin/function-inspection.test.ts tests/admin/function_studio_lifecycle_test.go,tests/router/functions_studio_test.go
 - `79b6c6f2` — 2026-12-08 16:08:29 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `40ce476e` — 2026-12-08 19:32:31 +0330 — feat: add Zarvan protocol fixture validator and Android/Zarvan quickstarts
-  Files: clients/flutter/lib/protocol_fixtures.dart,docs/admins.md docs/android-quickstart.md,docs/browser-quickstart.md docs/flutter-quickstart.md,docs/zarvan-quickstart.md scripts/docs_navigation.py,tests/flutter/protocol_fixture_consumer_test.dart
-- `643393ad` — 2026-12-08 19:31:54 +0330 — feat: add PostgreSQL/workflow admin management UI, router ops, and backend quota/validation hardening
-  Files: admin-nextjs/app/components/admin-renderer.tsx,admin-nextjs/app/components/postgres-database-workspace.tsx admin-nextjs/app/components/triggers-workflows-panel.tsx,admin-nextjs/app/functions/view.tsx admin-nextjs/app/lib/router-api.ts,internal/admin/lifecycle.go internal/config/config.go,internal/database/admin_ops.go internal/plugin/file_binary_storage.go,internal/plugin/file_upload_limit.go internal/plugin/legacy_admin_inventory.go,internal/plugin/legacy_matchmaking_storage.go internal/plugin/legacy_storage_adapter.go,internal/plugin/relational_storage.go internal/router/catalog.go,internal/router/database_admin.go internal/router/router.go,plugins/auth/delivery.ts plugins/auth/index.ts,plugins/auth/oidc.ts plugins/auth/plugin.yaml,plugins/files/plugin.yaml plugins/invites/plugin.yaml,plugins/matchmaking/config.ts plugins/matchmaking/plugin.yaml,plugins/matchmaking/types.ts plugins/subscriptions/plugin.yaml
-- `9f886733` — 2026-12-06 00:22:21 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `51907155` — 2026-12-06 03:51:52 +0330 — fix(docs,ws): document unified router/MCP HTTP routes and restore WS 401 auth order
-  Files: docs/http-api.md,internal/plugin/websocket_gateway.go scripts/documentation_inventory.py
-- `715bc983` — 2026-12-06 00:15:35 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
