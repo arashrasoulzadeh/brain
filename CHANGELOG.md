@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `4bc23675` — 2026-12-11 16:47:00 +0330 — test(project): cover URL identity admission boundaries
+  Files: tests/project/url_admission_boundaries_test.go
+- `f7008aa9` — 2026-12-11 13:14:50 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `b305e31a` — 2026-12-11 16:44:13 +0330 — test(mcp): exercise JSON-RPC dispatch and confirmation boundaries
   Files: tests/router/mcp_dispatch_boundaries_test.go
 - `c73bbf11` — 2026-12-11 13:04:26 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: todo.md
 - `140d030b` — 2026-12-10 12:17:12 +0330 — fix(database): bind workflow idempotency keys to original request identity
   Files: internal/database/workflows.go,tests/database/router_admin_postgres_test.go tests/database/router_workflow_postgres_test.go
-- `c90423de` — 2026-12-10 08:47:04 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `86b2ae0d` — 2026-12-10 12:15:51 +0330 — fix(router): default dead-letter inventory pagination and preserve empty arrays
-  Files: internal/router/database_admin.go,tests/database/router_admin_postgres_test.go tests/database/router_dead_letter_postgres_test.go
