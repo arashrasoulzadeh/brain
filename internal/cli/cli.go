@@ -256,23 +256,23 @@ func (r *Runner) runCall(ctx context.Context, args []string) error {
 	}
 	if res.NoContent || len(bytes.TrimSpace(raw)) == 0 {
 		if *asJSON {
-			_, _ = fmt.Fprintln(r.out(), `{"status":"success"}`)
+			_, err = fmt.Fprintln(r.out(), `{"status":"success"}`)
 		} else {
-			_, _ = fmt.Fprintln(r.out(), "ok")
+			_, err = fmt.Fprintln(r.out(), "ok")
 		}
-		return nil
+		return err
 	}
 	if *asJSON {
-		_, _ = fmt.Fprintln(r.out(), string(raw))
-		return nil
+		_, err = fmt.Fprintln(r.out(), string(raw))
+		return err
 	}
 	var pretty bytes.Buffer
 	if json.Indent(&pretty, raw, "", "  ") == nil {
-		_, _ = fmt.Fprintln(r.out(), pretty.String())
-		return nil
+		_, err = fmt.Fprintln(r.out(), pretty.String())
+		return err
 	}
-	_, _ = fmt.Fprintln(r.out(), string(raw))
-	return nil
+	_, err = fmt.Fprintln(r.out(), string(raw))
+	return err
 }
 
 func (r *Runner) runMCP(ctx context.Context, args []string) error {
