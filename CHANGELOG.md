@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `4cd413df` — 2026-12-11 17:54:18 +0330 — test(database): cover query filter and composite cursor admission
+  Files: tests/database/query_admission_boundaries_test.go
+- `4e58f236` — 2026-12-11 13:33:40 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
+- `5fe2ebfe` — 2026-12-11 17:03:37 +0330 — docs: record database builder coverage and verification [skip ci]
+  Files: todo.md
 - `933390ce` — 2026-12-11 17:03:20 +0330 — test(database): cover mutation metadata and upsert permissions
   Files: tests/database/mutation_metadata_boundaries_test.go
 - `97b7f4f4` — 2026-12-11 13:33:13 +0000 — docs: update changelog [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: internal/database/admin_ops.go,internal/router/database_admin.go tests/database/router_admin_postgres_test.go,tests/database/router_migration_postgres_test.go
 - `54111752` — 2026-12-10 13:14:01 +0330 — fix(database): count project health under correct host principals
   Files: internal/database/admin_ops.go,tests/database/router_admin_postgres_test.go tests/database/router_health_postgres_test.go
-- `ad6e8ccc` — 2026-12-10 13:12:22 +0330 — test(database): align migration auth fixture with wall clock
-  Files: tests/database/router_admin_postgres_test.go
-- `faa7b9a6` — 2026-12-10 13:11:41 +0330 — fix(database): recheck migration authorization before commit and bind operator identity
-  Files: internal/database/migration_destructive.go,internal/router/database_admin.go tests/database/destructive_migration_postgres_test.go,tests/database/router_admin_postgres_test.go tests/database/router_migration_postgres_test.go
-- `803e3af4` — 2026-12-10 13:10:15 +0330 — fix(database): suppress denied watch and deletion results
-  Files: internal/database/admin_ops.go,tests/database/router_admin_postgres_test.go tests/database/router_watch_postgres_test.go
