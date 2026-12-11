@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `933390ce` — 2026-12-11 17:03:20 +0330 — test(database): cover mutation metadata and upsert permissions
+  Files: tests/database/mutation_metadata_boundaries_test.go
+- `97b7f4f4` — 2026-12-11 13:33:13 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `eef81b20` — 2026-12-11 17:01:58 +0330 — test(database): cover wire normalization and scalar binding boundaries
   Files: tests/database/value_boundaries_test.go
 - `3fcd3067` — 2026-12-11 13:23:25 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: internal/database/migration_destructive.go,internal/router/database_admin.go tests/database/destructive_migration_postgres_test.go,tests/database/router_admin_postgres_test.go tests/database/router_migration_postgres_test.go
 - `803e3af4` — 2026-12-10 13:10:15 +0330 — fix(database): suppress denied watch and deletion results
   Files: internal/database/admin_ops.go,tests/database/router_admin_postgres_test.go tests/database/router_watch_postgres_test.go
-- `25dbf118` — 2026-12-10 13:08:42 +0330 — test(database): cover router schedule and trigger CRUD isolation
-  Files: tests/database/router_admin_postgres_test.go,tests/database/router_trigger_postgres_test.go
-- `9305b6c5` — 2026-12-10 13:07:28 +0330 — fix(database): keep completed workflow step replay immutable
-  Files: internal/database/workflows.go,tests/database/durable_functions_workflows_postgres_test.go
