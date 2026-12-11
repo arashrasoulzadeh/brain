@@ -37,25 +37,15 @@ func anyObjProp(desc string) map[string]any {
 // IsSystemAdminOperation reports whether an admin action belongs exclusively to
 // the server control-plane namespace rather than a project namespace.
 func IsSystemAdminOperation(operation string) bool {
-	switch operation {
-	case "project.create", "project.configure", "project.activate", "project.deactivate", "project.uninstall", "plugin.readiness":
-		return true
-	default:
-		return false
-	}
+	spec, ok := LookupBuiltin(operation)
+	return ok && spec.Scope == ScopeSystem
 }
 
 // RequiresAdminConfirmation reports whether an admin operation requires an
 // explicit operator confirmation flag across HTTP, MCP, and CLI surfaces.
 func RequiresAdminConfirmation(operation string) bool {
-	switch operation {
-	case "plugin.install.activate", "plugin.approve-capability", "plugin.remove", "plugin.revoke",
-		"plugin.stop-immediate", "plugin.stop", "plugin.rollback", "plugin.disable.apply",
-		"project.deactivate", "project.uninstall", "durable-data.delete", "plugin.admin.invoke":
-		return true
-	default:
-		return false
-	}
+	spec, ok := LookupBuiltin(operation)
+	return ok && spec.RequiresConfirmation
 }
 
 var builtinOperations = []Operation{
