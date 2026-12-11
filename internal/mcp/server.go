@@ -72,11 +72,33 @@ func ToolName(operation string) string {
 	return strings.ReplaceAll(operation, ".", "_")
 }
 
+// Reject ambiguous protocol fields before decoding into case-insensitive Go
+// structs. A single legacy field spelling remains accepted, while arbitrary
+// argument values are handled separately by the canonical router parser.
+func uniqueProtocolFields(raw []byte, names ...string) bool {
+	fields, err := router.ParseJSONObject(raw)
+	if err != nil {
+		return false
+	}
+	for _, name := range names {
+		seen := false
+		for key := range fields {
+			if strings.EqualFold(key, name) {
+				if seen {
+					return false
+				}
+				seen = true
+			}
+		}
+	}
+	return true
+}
+
 // HandleJSONRPC processes one JSON-RPC 2.0 MCP message and returns the encoded
 // response bytes, or (nil, false) for JSON-RPC notifications that require no reply.
 func (s *Server) HandleJSONRPC(ctx context.Context, raw []byte, scope router.Scope, projectID string, auth router.Auth) ([]byte, bool) {
 	var req rpcRequest
-	if err := json.Unmarshal(raw, &req); err != nil || req.JSONRPC != "2.0" || req.Method == "" {
+	if !uniqueProtocolFields(raw, "jsonrpc", "id", "method", "params") || json.Unmarshal(raw, &req) != nil || req.JSONRPC != "2.0" || req.Method == "" {
 		resp := rpcResponse{
 			JSONRPC: "2.0",
 			Error:   &rpcError{Code: -32600, Message: "invalid JSON-RPC 2.0 request"},
@@ -155,7 +177,7 @@ func (s *Server) HandleJSONRPC(ctx context.Context, raw []byte, scope router.Sco
 			Name      string          `json:"name"`
 			Arguments json.RawMessage `json:"arguments"`
 		}
-		if err := json.Unmarshal(req.Params, &params); err != nil || strings.TrimSpace(params.Name) == "" {
+		if !uniqueProtocolFields(req.Params, "name", "arguments") || json.Unmarshal(req.Params, &params) != nil || strings.TrimSpace(params.Name) == "" {
 			return reply(nil, &rpcError{Code: -32602, Message: "invalid tools/call parameters"})
 		}
 		args := bytes.TrimSpace(params.Arguments)
