@@ -3,6 +3,14 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `f8622f45` — 2026-12-11 14:01:21 +0330 — test(config): include OIDC client ID in environment assertion
+  Files: tests/config/production_identity_test.go
+- `8b56c772` — 2026-12-11 14:00:37 +0330 — test(config): cover production identity configuration safeguards
+  Files: tests/config/production_identity_test.go
+- `7ceb6acf` — 2026-12-11 13:46:34 +0330 — docs: record passing database gates and latest measured coverage [skip ci]
+  Files: todo.md
+- `c9473b2a` — 2026-12-11 10:16:07 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `0777419d` — 2026-12-11 13:45:46 +0330 — test(database): exercise router migration apply replay and reviewed republishing
   Files: tests/database/router_migration_postgres_test.go
 - `58bf4f37` — 2026-12-11 13:44:48 +0330 — fix(router): derive admin classification from canonical operation catalog
@@ -94,12 +102,4 @@ Automatically generated from commits on main.
 - `0597c116` — 2026-12-09 19:24:29 +0330 — fix(router): reject oversized discovery responses and test remote errors
   Files: internal/router/remote.go,tests/router/remote_response_test.go
 - `83fddc0e` — 2026-12-09 15:52:25 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `1b74492c` — 2026-12-09 19:21:20 +0330 — docs: record latest measured coverage gaps and retain release gates
-  Files: todo.md
-- `ace5634a` — 2026-12-08 16:48:18 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `c76ea45e` — 2026-12-08 20:17:00 +0330 — feat: complete Functions Studio UI and backend logic (rollback, delete, telemetry, diff, snippets, triggers, router parity)
-  Files: admin-nextjs/app/components/triggers-workflows-panel.tsx,admin-nextjs/app/functions/[name]/view.tsx admin-nextjs/app/functions/function-editor.tsx,admin-nextjs/app/functions/function-publication-panel.tsx admin-nextjs/app/functions/function-runner.tsx,admin-nextjs/app/functions/new/view.tsx admin-nextjs/app/lib/function-inspection.ts,admin-nextjs/app/lib/function-studio.ts admin-nextjs/app/theme.css,docs/admin-pages/function-detail.md docs/admin-pages/function-new.md,docs/http-api.md internal/admin/functions.go,internal/app/admin_functions.go internal/router/catalog.go,internal/router/functions_studio.go internal/router/router.go,tests/admin/function-inspection.test.ts tests/admin/function_studio_lifecycle_test.go,tests/router/functions_studio_test.go
-- `79b6c6f2` — 2026-12-08 16:08:29 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
