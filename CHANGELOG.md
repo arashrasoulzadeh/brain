@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `eef81b20` — 2026-12-11 17:01:58 +0330 — test(database): cover wire normalization and scalar binding boundaries
+  Files: tests/database/value_boundaries_test.go
+- `3fcd3067` — 2026-12-11 13:23:25 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
+- `b85d88b8` — 2026-12-11 16:53:08 +0330 — docs: record exact coverage blocks and bulk admission verification [skip ci]
+  Files: todo.md
 - `161f4a5f` — 2026-12-11 16:52:31 +0330 — test(database): exercise uncovered bulk mutation admission blocks
   Files: tests/database/bulk_admission_boundaries_test.go
 - `bcf5e4a3` — 2026-12-11 13:19:10 +0000 — docs: update changelog [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: tests/database/router_admin_postgres_test.go,tests/database/router_trigger_postgres_test.go
 - `9305b6c5` — 2026-12-10 13:07:28 +0330 — fix(database): keep completed workflow step replay immutable
   Files: internal/database/workflows.go,tests/database/durable_functions_workflows_postgres_test.go
-- `cee4e10c` — 2026-12-10 13:06:20 +0330 — fix(database): prevent terminal approval replay and suppress denied workflow results
-  Files: internal/database/workflows.go,tests/database/router_admin_postgres_test.go tests/database/router_workflow_approval_postgres_test.go
-- `dfccf014` — 2026-12-10 09:32:17 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `91fb5ab1` — 2026-12-10 13:01:58 +0330 — fix(database): validate workflow object inputs and suppress uncommitted runs
-  Files: internal/database/workflows.go,tests/database/router_workflow_postgres_test.go
