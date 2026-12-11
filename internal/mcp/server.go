@@ -158,6 +158,18 @@ func (s *Server) HandleJSONRPC(ctx context.Context, raw []byte, scope router.Sco
 		if err := json.Unmarshal(req.Params, &params); err != nil || strings.TrimSpace(params.Name) == "" {
 			return reply(nil, &rpcError{Code: -32602, Message: "invalid tools/call parameters"})
 		}
+		args := bytes.TrimSpace(params.Arguments)
+		if len(args) == 0 || bytes.Equal(args, []byte("null")) {
+			args = []byte("{}")
+		}
+		// Use the canonical object parser before discovery or dispatch. Keep
+		// raw numbers intact when extracting the explicit confirmation flag.
+		parsedArgs, err := router.ParseJSONObject(args)
+		if err != nil {
+			return reply(nil, &rpcError{Code: -32602, Message: "invalid tools/call arguments"})
+		}
+		confirmed := bytes.Equal(parsedArgs["confirmed"], []byte("true"))
+
 		ops, err := s.dispatcher.ListOperations(ctx, scope, projectID, auth)
 		if err != nil {
 			return reply(errorToolResult(err), nil)
@@ -171,18 +183,6 @@ func (s *Server) HandleJSONRPC(ctx context.Context, raw []byte, scope router.Sco
 		}
 		if target == nil {
 			return reply(nil, &rpcError{Code: -32602, Message: "unknown or unauthorized tool: " + params.Name})
-		}
-
-		args := bytes.TrimSpace(params.Arguments)
-		if len(args) == 0 || bytes.Equal(args, []byte("null")) {
-			args = []byte("{}")
-		}
-		confirmed := false
-		var parsedArgs map[string]any
-		if json.Unmarshal(args, &parsedArgs) == nil {
-			if c, ok := parsedArgs["confirmed"].(bool); ok {
-				confirmed = c
-			}
 		}
 
 		res, err := s.dispatcher.Execute(ctx, router.Request{
