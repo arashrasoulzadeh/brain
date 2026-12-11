@@ -3,6 +3,14 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `7b1388fd` — 2026-12-12 01:52:32 +0330 — fix(mcp): stop stdio dispatch after truncated response
+  Files: internal/mcp/stdio.go,tests/router/mcp_stdio_short_write_test.go
+- `95d2e89a` — 2026-12-12 01:51:46 +0330 — fix(mcp): reject ambiguous envelope and tool parameter fields
+  Files: internal/mcp/server.go,tests/router/mcp_envelope_admission_test.go
+- `f41ccac9` — 2026-12-11 22:20:35 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
+- `531d973a` — 2026-12-12 01:49:24 +0330 — docs: record CLI CI and MCP regression verification [skip ci]
+  Files: todo.md
 - `a602ed0e` — 2026-12-12 01:48:44 +0330 — fix(mcp): suppress error responses to notifications
   Files: internal/mcp/server.go,tests/router/mcp_notification_errors_test.go
 - `d68c1caf` — 2026-12-12 01:47:43 +0330 — fix(mcp): validate arguments before discovery and preserve confirmation
@@ -95,11 +103,3 @@ Automatically generated from commits on main.
   Files: tests/execution/runtime_identity_boundaries_test.go
 - `09f81996` — 2026-12-11 10:33:37 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
-- `78d8023e` — 2026-12-11 14:01:55 +0330 — docs: record latest coverage and passing database workflow [skip ci]
-  Files: todo.md
-- `f8622f45` — 2026-12-11 14:01:21 +0330 — test(config): include OIDC client ID in environment assertion
-  Files: tests/config/production_identity_test.go
-- `8b56c772` — 2026-12-11 14:00:37 +0330 — test(config): cover production identity configuration safeguards
-  Files: tests/config/production_identity_test.go
-- `7ceb6acf` — 2026-12-11 13:46:34 +0330 — docs: record passing database gates and latest measured coverage [skip ci]
-  Files: todo.md
