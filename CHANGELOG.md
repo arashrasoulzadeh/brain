@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `161f4a5f` — 2026-12-11 16:52:31 +0330 — test(database): exercise uncovered bulk mutation admission blocks
+  Files: tests/database/bulk_admission_boundaries_test.go
+- `bcf5e4a3` — 2026-12-11 13:19:10 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `2e12b0df` — 2026-12-11 16:48:53 +0330 — test(project): verify configuration rollback and invalid settings
   Files: tests/project/configure_persistence_test.go
 - `75cbc72a` — 2026-12-11 16:47:23 +0330 — docs: record MCP and project boundary coverage evidence [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `91fb5ab1` — 2026-12-10 13:01:58 +0330 — fix(database): validate workflow object inputs and suppress uncommitted runs
   Files: internal/database/workflows.go,tests/database/router_workflow_postgres_test.go
-- `b0452985` — 2026-12-10 09:31:02 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `c9fbf733` — 2026-12-10 13:00:33 +0330 — style: format workflow replay regression test
-  Files: tests/database/router_workflow_postgres_test.go
