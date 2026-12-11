@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `838586a2` — 2026-12-11 14:05:49 +0330 — test(execution): verify transient catalog scope and capacity fences
+  Files: tests/execution/transient_catalog_admission_test.go
+- `acbae152` — 2026-12-11 10:35:24 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `1d23e0e1` — 2026-12-11 14:04:19 +0330 — test(execution): verify runtime distribution rejection boundaries
   Files: tests/execution/runtime_identity_boundaries_test.go
 - `09f81996` — 2026-12-11 10:33:37 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `f1d1ff6e` — 2026-12-09 19:36:20 +0330 — fix(router): reject malformed remote dispatch responses
   Files: internal/router/remote.go,tests/router/remote_json_test.go
-- `9af6c94d` — 2026-12-09 19:35:04 +0330 — fix(router): reject ambiguous remote URLs and unknown scopes
-  Files: internal/router/remote.go,tests/router/remote_namespace_test.go
-- `a38d4f1d` — 2026-12-09 15:57:17 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
