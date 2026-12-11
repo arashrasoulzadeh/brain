@@ -28,8 +28,11 @@ func (s *Server) ServeStdio(ctx context.Context, r io.Reader, w io.Writer, scope
 		if !hasReply {
 			continue
 		}
-		if _, err := w.Write(append(out, '\n')); err != nil {
+		frame := append(out, '\n')
+		if n, err := w.Write(frame); err != nil {
 			return err
+		} else if n != len(frame) {
+			return io.ErrShortWrite
 		}
 	}
 	return scanner.Err()
