@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `1d23e0e1` — 2026-12-11 14:04:19 +0330 — test(execution): verify runtime distribution rejection boundaries
+  Files: tests/execution/runtime_identity_boundaries_test.go
+- `09f81996` — 2026-12-11 10:33:37 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
+- `78d8023e` — 2026-12-11 14:01:55 +0330 — docs: record latest coverage and passing database workflow [skip ci]
+  Files: todo.md
 - `f8622f45` — 2026-12-11 14:01:21 +0330 — test(config): include OIDC client ID in environment assertion
   Files: tests/config/production_identity_test.go
 - `8b56c772` — 2026-12-11 14:00:37 +0330 — test(config): cover production identity configuration safeguards
@@ -96,10 +102,4 @@ Automatically generated from commits on main.
 - `9af6c94d` — 2026-12-09 19:35:04 +0330 — fix(router): reject ambiguous remote URLs and unknown scopes
   Files: internal/router/remote.go,tests/router/remote_namespace_test.go
 - `a38d4f1d` — 2026-12-09 15:57:17 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `10d52464` — 2026-12-09 19:25:56 +0330 — fix(router): normalize remote URL and exercise transport boundaries
-  Files: internal/router/remote.go,tests/router/remote_transport_test.go
-- `0597c116` — 2026-12-09 19:24:29 +0330 — fix(router): reject oversized discovery responses and test remote errors
-  Files: internal/router/remote.go,tests/router/remote_response_test.go
-- `83fddc0e` — 2026-12-09 15:52:25 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
