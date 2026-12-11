@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `f4f6a5d8` — 2026-12-11 14:14:26 +0330 — fix(project): reject malformed queries before scoped HTTP dispatch
+  Files: internal/project/url_middleware.go,tests/project/url_query_boundary_test.go
+- `6c698d56` — 2026-12-11 10:41:46 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `7d9a58d9` — 2026-12-11 14:09:59 +0330 — test(operator): verify recent authentication scope and expiry fences
   Files: tests/operator/recent_auth_boundaries_test.go
 - `9d60c5d9` — 2026-12-11 10:37:37 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `09b6490d` — 2026-12-09 19:54:37 +0330 — fix(database): fence router admin transactions with operator and project authorization
   Files: internal/database/admin_ops.go,internal/router/database_admin.go tests/database/postgres_test.go,tests/database/router_admin_postgres_test.go
-- `e44e772a` — 2026-12-09 16:17:54 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `f9345f73` — 2026-12-09 19:39:19 +0330 — test(router): cover database admin authorization and unavailable storage boundaries
-  Files: tests/router/database_admin_boundary_test.go
