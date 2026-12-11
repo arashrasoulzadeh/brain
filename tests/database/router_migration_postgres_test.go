@@ -5,7 +5,9 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"strings"
 	"testing"
+	"time"
 
 	"brain/internal/database"
 	"brain/internal/project"
@@ -90,6 +92,79 @@ func verifyRouterMigrationIdentity(t *testing.T, ctx context.Context, migration 
 		preview, err := store.PreviewDestructiveMigration(caller, def, deny)
 		if !errors.Is(err, denied) || preview.Table != "" || preview.Statements != nil || preview.Dependencies != nil {
 			t.Fatalf("denied preview exposed migration metadata: %v", err)
+		}
+		const apply = "project.database.migrations.apply"
+		const republish = "project.database.migrations.republish"
+		rejected, err := call(pid, apply, map[string]any{"definition": def})
+		if typed, ok := router.AsError(err); !ok || typed.Status != http.StatusBadRequest || typed.Message != database.ErrBackupRequired.Error() || rejected.Data != nil {
+			t.Fatalf("migration without verified backup was accepted: %v", err)
+		}
+		res, err = call(pid, "project.database.migrations.suspend", map[string]any{"table": table})
+		if err != nil {
+			t.Fatal(err)
+		}
+		suspended = res.Data.(database.MigrationResult)
+		def.ExpectedFingerprint = suspended.Fingerprint
+		backup := database.BackupPrerequisite{
+			BackupID: "router-migration-backup", Digest: strings.Repeat("c", 64),
+			VerifiedAt: time.Now().UTC(),
+		}
+		in := map[string]any{"definition": def, "backup": backup, "mode": "dry-run"}
+		res, err = call(pid, apply, in)
+		if err != nil || !res.Data.(database.MigrationResult).DryRun {
+			t.Fatalf("migration dry run failed: %v", err)
+		}
+		afterDryRun, err := database.ReviewSchema(ctx, migration, pid, table)
+		if err != nil || afterDryRun.Version != revision.Version || afterDryRun.Fingerprint != suspended.Fingerprint {
+			t.Fatalf("dry run changed committed schema: %v", err)
+		}
+		delete(in, "mode")
+		res, err = call(pid, apply, in)
+		if err != nil {
+			t.Fatalf("router migration apply failed: %v", err)
+		}
+		applied := res.Data.(database.MigrationResult)
+		if applied.Version != def.Version || applied.Fingerprint == suspended.Fingerprint || applied.DryRun {
+			t.Fatal("migration result did not describe committed schema")
+		}
+		res, err = call(pid, apply, in)
+		if err != nil || !res.Data.(database.MigrationResult).Replayed || res.Data.(database.MigrationResult).Fingerprint != applied.Fingerprint {
+			t.Fatalf("identical migration retry failed: %v", err)
+		}
+		changed := def
+		changed.Steps = []database.MigrationStep{{Kind: "drop_table"}}
+		res, err = call(pid, apply, map[string]any{"definition": changed, "backup": backup})
+		if typed, ok := router.AsError(err); !ok || typed.Status != http.StatusConflict || res.Data != nil {
+			t.Fatalf("changed migration retry did not conflict: %v", err)
+		}
+		publishInput := map[string]any{
+			"table": table, "migration_id": "router-reviewed-republish",
+			"expected_version": applied.Version + 1, "expected_fingerprint": applied.Fingerprint,
+			"exposure": database.ReadExposure{Mode: "public", ReadColumns: []string{"id"}},
+		}
+		res, err = call(pid, republish, publishInput)
+		if err != nil || res.Data.(database.MigrationResult).Version != applied.Version+1 {
+			t.Fatalf("reviewed republish failed: %v", err)
+		}
+		res, err = call(pid, "project.database.schema.inspect", map[string]any{"table": table})
+		if err != nil || res.Data.(database.TableSchemaAndExposure).ExposureSuspended {
+			t.Fatalf("republished exposure remains suspended: %v", err)
+		}
+		page, err = database.ReviewMigrationAudit(ctx, migration, pid, table, 0, 100)
+		if err != nil {
+			t.Fatal(err)
+		}
+		seen := map[string]bool{}
+		for _, event := range page.Events {
+			if event.OperatorID != "operator:integration" {
+				t.Fatal("migration audit lost operator identity")
+			}
+			seen[event.Action+":"+event.Outcome] = true
+		}
+		for _, action := range []string{"apply_destructive:applied", "republish_exposure:applied"} {
+			if !seen[action] {
+				t.Fatalf("missing durable audit event %s", action)
+			}
 		}
 	})
 }
