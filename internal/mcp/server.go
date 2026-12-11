@@ -87,7 +87,7 @@ func (s *Server) HandleJSONRPC(ctx context.Context, raw []byte, scope router.Sco
 
 	isNotification := len(bytes.TrimSpace(req.ID)) == 0 || string(bytes.TrimSpace(req.ID)) == "null"
 	reply := func(result any, rpcErr *rpcError) ([]byte, bool) {
-		if isNotification && rpcErr == nil {
+		if isNotification {
 			return nil, false
 		}
 		out, _ := json.Marshal(rpcResponse{
