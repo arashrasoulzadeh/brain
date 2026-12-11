@@ -430,6 +430,14 @@ func (s *LifecycleService) AdminInventorySearch(actor operator.Actor, pageID str
 	return result, err
 }
 
+// OperatorStore exposes the existing trusted session store to host adapters.
+func (s *LifecycleService) OperatorStore() *operator.Store {
+	if s == nil {
+		return nil
+	}
+	return s.operators
+}
+
 // ProjectStore exposes the existing trusted resolver to the host router.
 func (s *LifecycleService) ProjectStore() *project.Store {
 	if s == nil {

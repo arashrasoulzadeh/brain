@@ -176,7 +176,7 @@ func AdminHandler(service *admin.LifecycleService) http.Handler {
 		if p, ok := project.FromContext(r.Context()); ok && p.ID != "" {
 			projectID = p.ID
 		}
-		res, err := router.New(service, nil).Execute(r.Context(), router.Request{
+		res, err := router.New(service, service.OperatorStore()).Execute(r.Context(), router.Request{
 			Operation: header.Operation,
 			Scope:     scope,
 			ProjectID: projectID,

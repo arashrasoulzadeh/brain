@@ -103,6 +103,11 @@ func verifyRouterDatabaseAdmin(t *testing.T, ctx context.Context, migration *sql
 			t.Fatal("issued credential missing from inventory")
 		}
 		list(beta, 0)
+		p, err := projects.Resolve(alpha)
+		if err != nil {
+			t.Fatal(err)
+		}
+		verifyLegacyDatabaseAdminHTTP(t, service, sessions, p, token, id, false)
 		rotateInput := map[string]any{"id": id, "generation": 1, "ttl_seconds": 3600}
 		revokeInput := map[string]any{"id": id}
 		for _, seconds := range []int64{-1, 7776001, 1 << 55, (1 << 55) + 1, 1<<63 - 1} {
@@ -124,6 +129,7 @@ func verifyRouterDatabaseAdmin(t *testing.T, ctx context.Context, migration *sql
 			t.Fatal("invalid lifetime changed the credential inventory")
 		}
 		now = now.Add(operator.DefaultRecentAuthWindow + time.Second)
+		verifyLegacyDatabaseAdminHTTP(t, service, sessions, p, token, id, true)
 		for _, tc := range []struct {
 			name string
 			in   any
