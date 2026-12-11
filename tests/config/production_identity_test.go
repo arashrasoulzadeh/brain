@@ -86,7 +86,7 @@ func TestIdentityConfigurationFromEnvironment(t *testing.T) {
 	want := config.Config{
 		HTTPAddress: ":8080", RuntimeDSN: "runtime", MigrationDSN: "migration",
 		Environment: "production", AuthDeliveryProvider: "smtp", OIDCIssuer: "https://identity.example.com",
-		OIDCAudience: "brain-api", OIDCRedirectURI: "https://app.example.com/callback",
+		OIDCClientID: "brain-client", OIDCAudience: "brain-api", OIDCRedirectURI: "https://app.example.com/callback",
 	}
 	got := config.FromEnv()
 	if got != want {
