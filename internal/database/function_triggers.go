@@ -411,7 +411,10 @@ func (s *Store) GetPinnedFunctionPublication(ctx context.Context, functionName s
 		}
 		return err
 	}, guard)
-	return out, err
+	if err != nil {
+		return DurableFunctionPublication{}, err
+	}
+	return out, nil
 }
 
 // UpsertFunctionSchedule creates or updates a durable UTC cron schedule pinned
@@ -540,7 +543,10 @@ func (s *Store) ClaimDueFunctionSchedules(ctx context.Context, limit int, now ti
 		}
 		return nil
 	}, guard)
-	return enqueued, err
+	if err != nil {
+		return nil, err
+	}
+	return enqueued, nil
 }
 
 // UpsertRecordTrigger registers a durable filtered record-change trigger bound
@@ -762,7 +768,10 @@ func (s *Store) EnqueueFunctionJob(ctx context.Context, job FunctionJob, guard f
 			jobID, job.IdempotencyKey, job.TriggerKind, job.TriggerID, job.FunctionName, job.PublishedVersion, string(payload), job.RecursionDepth).Scan(&returnedID)
 		return err
 	}, guard)
-	return returnedID, err
+	if err != nil {
+		return "", err
+	}
+	return returnedID, nil
 }
 
 // ClaimFunctionJobs claims due pending or expired-lease jobs using FOR UPDATE
@@ -986,7 +995,10 @@ func (s *Store) ListDeadLetterFunctionJobs(ctx context.Context, limit int, guard
 		}
 		return rows.Err()
 	}, guard)
-	return out, err
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (s *Store) RequeueDeadLetterFunctionJob(ctx context.Context, jobID string, guard func() error) error {
@@ -1033,5 +1045,8 @@ func (s *Store) ReclaimFunctionJobs(ctx context.Context, retentionDays, limit in
 		out.CompletedDeleted, _ = res.RowsAffected()
 		return nil
 	}, guard)
-	return out, err
+	if err != nil {
+		return FunctionJobReclaimResult{}, err
+	}
+	return out, nil
 }

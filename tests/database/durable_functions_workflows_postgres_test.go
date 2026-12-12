@@ -79,6 +79,15 @@ func verifyDurableFunctionsAndWorkflows(t *testing.T, ctx context.Context, admin
 		}
 	}
 
+	deniedResult := errors.New("function result authority revoked")
+	denyResult := func() error { return deniedResult }
+	if pub, err := store.GetPinnedFunctionPublication(trigCtx, "daily_rollup", 1, denyResult); !errors.Is(err, deniedResult) || pub != (database.DurableFunctionPublication{}) {
+		t.Fatal("revoked publication read exposed source or metadata")
+	}
+	if pub, err := store.GetPinnedFunctionPublication(trigCtx, "daily_rollup", 1, allow); err != nil || pub.FunctionName != "daily_rollup" || pub.Digest != srcDigest || pub.SourceCode == "" {
+		t.Fatalf("authorized publication unavailable: %v", err)
+	}
+
 	t.Run("scheduled_cron_and_filtered_record_triggers", func(t *testing.T) {
 		now := time.Date(2026, time.May, 10, 12, 12, 0, 0, time.UTC)
 		pastSlot := time.Date(2026, time.May, 10, 12, 10, 0, 0, time.UTC)
@@ -91,6 +100,9 @@ func verifyDurableFunctionsAndWorkflows(t *testing.T, ctx context.Context, admin
 			NextRunAt:        pastSlot,
 		}, allow); err != nil {
 			t.Fatalf("upsert schedule: %v", err)
+		}
+		if due, err := store.ClaimDueFunctionSchedules(trigCtx, 10, now, denyResult); !errors.Is(err, deniedResult) || len(due) != 0 {
+			t.Fatalf("revoked schedule claim exposed %d jobs: %v", len(due), err)
 		}
 		due1, err := store.ClaimDueFunctionSchedules(trigCtx, 10, now, allow)
 		if err != nil || len(due1) != 1 || due1[0].FunctionName != "daily_rollup" {
@@ -285,10 +297,18 @@ func verifyDurableFunctionsAndWorkflows(t *testing.T, ctx context.Context, admin
 		}
 
 		// 4. Dead-letter, requeue, and reclaim lifecycle on _brain_function_jobs.
-		deadID, err := store.EnqueueFunctionJob(trigCtx, database.FunctionJob{
+		deadJob := database.FunctionJob{
 			IdempotencyKey: "dead-letter-test-1", TriggerKind: "workflow", TriggerID: "wf-dlq",
 			FunctionName: "daily_rollup", PublishedVersion: 1,
-		}, allow)
+		}
+		beforeEnqueue := queueSnapshot()
+		if id, err := store.EnqueueFunctionJob(trigCtx, deadJob, denyResult); !errors.Is(err, deniedResult) || id != "" {
+			t.Fatalf("revoked enqueue returned an uncommitted identity: %v", err)
+		}
+		if queueSnapshot() != beforeEnqueue {
+			t.Fatal("revoked enqueue changed the persisted queue")
+		}
+		deadID, err := store.EnqueueFunctionJob(trigCtx, deadJob, allow)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -298,6 +318,9 @@ func verifyDurableFunctionsAndWorkflows(t *testing.T, ctx context.Context, admin
 		}
 		if err := store.FinishFunctionJob(trigCtx, deadID, dlqClaims[0].LeaseToken, database.DeliveryOutcome{Status: "dead", Code: "consumer_error"}, allow); err != nil {
 			t.Fatal(err)
+		}
+		if jobs, err := store.ListDeadLetterFunctionJobs(trigCtx, 10, denyResult); !errors.Is(err, deniedResult) || len(jobs) != 0 {
+			t.Fatalf("revoked dead-letter read exposed %d jobs: %v", len(jobs), err)
 		}
 		deadList, err := store.ListDeadLetterFunctionJobs(trigCtx, 10, allow)
 		if err != nil || len(deadList) != 1 || deadList[0].JobID != deadID {
@@ -310,6 +333,13 @@ func verifyDurableFunctionsAndWorkflows(t *testing.T, ctx context.Context, admin
 		schema, _ := database.QuoteIdentifier(ns.Schema)
 		if _, err := admin.ExecContext(ctx, "UPDATE "+schema+`."_brain_function_jobs" SET finished_at=pg_catalog.clock_timestamp()-interval '10 days' WHERE job_id=$1`, vipJob.JobID); err != nil {
 			t.Fatal(err)
+		}
+		beforeReclaim := queueSnapshot()
+		if result, err := store.ReclaimFunctionJobs(trigCtx, 7, 100, denyResult); !errors.Is(err, deniedResult) || result != (database.FunctionJobReclaimResult{}) {
+			t.Fatalf("revoked reclaim returned uncommitted counts: %+v %v", result, err)
+		}
+		if queueSnapshot() != beforeReclaim {
+			t.Fatal("revoked reclaim changed persisted jobs")
 		}
 		reclaimed, err := store.ReclaimFunctionJobs(trigCtx, 7, 100, allow)
 		if err != nil || reclaimed.CompletedDeleted < 1 {
