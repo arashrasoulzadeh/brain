@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `9b8bf1b7` — 2026-12-12 15:11:48 +0330 — fix: preserve omitted fields across concurrent SQLite configuration
+  Files: internal/project/project_namespace.go,tests/project/sqlite_configuration_merge_test.go
+- `e497a709` — 2026-12-12 15:08:43 +0330 — docs: record atomic namespace writes and initialization verification [skip ci]
+  Files: todo.md
+- `23e655f6` — 2026-12-12 11:38:31 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `de55b4d9` — 2026-12-12 15:08:04 +0330 — fix: make SQLite namespace collision checks atomic with writes
   Files: internal/project/project_namespace.go,tests/project/sqlite_namespace_write_test.go
 - `17f47dee` — 2026-12-12 11:36:43 +0000 — docs: update changelog [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `a998339a` — 2026-12-12 13:47:17 +0330 — fix(test): disambiguate Synapse registration handshake import
   Files: tests/synapse/registration_exchange_test.go
-- `80b88f43` — 2026-12-12 10:16:31 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `15635ee7` — 2026-12-12 13:46:20 +0330 — test(cortex): verify atomic persistence restore failure boundaries
-  Files: tests/cortex/persistence_restore_boundaries_test.go
-- `dab9e1b0` — 2026-12-12 13:37:13 +0330 — docs: record deterministic registration verification [skip ci]
-  Files: todo.md
