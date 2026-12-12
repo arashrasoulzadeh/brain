@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `f6d41cd4` — 2026-12-12 13:56:47 +0330 — test(cortex): fence nested ancestry and detached child lifetime
+  Files: tests/cortex/nested_ancestry_boundaries_test.go
+- `88a74c6b` — 2026-12-12 10:25:28 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `e680566a` — 2026-12-12 13:55:17 +0330 — test(cortex): verify operator drain cancellation and capacity boundaries
   Files: tests/cortex/management_boundaries_test.go
 - `d8e7f459` — 2026-12-12 13:47:52 +0330 — docs: record Cortex restore verification and CI build correction [skip ci]
@@ -98,8 +102,4 @@ Automatically generated from commits on main.
 - `51d0c21c` — 2026-12-11 18:26:20 +0330 — docs: record legacy import boundary verification and latest CI [skip ci]
   Files: todo.md
 - `c042a976` — 2026-12-11 14:55:37 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `9f339bd9` — 2026-12-11 18:25:23 +0330 — test(database): cover legacy stream limits and failure propagation
-  Files: tests/database/legacy_stream_boundaries_test.go
-- `3834645f` — 2026-12-11 14:25:49 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
