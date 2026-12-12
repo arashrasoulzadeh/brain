@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `823cc563` — 2026-12-12 15:35:33 +0330 — fix: withhold function transaction results on authorization failure
+  Files: internal/database/function_triggers.go,tests/database/durable_functions_workflows_postgres_test.go
+- `77f716f4` — 2026-12-12 12:05:21 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `0dda9e01` — 2026-12-12 15:33:21 +0330 — fix: fence function job completion and discard rolled-back claims
   Files: internal/database/function_triggers.go,tests/database/durable_functions_workflows_postgres_test.go tests/database/function_job_renewal_test.go
 - `52c5392a` — 2026-12-12 11:59:30 +0000 — docs: update changelog [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: internal/cortex/scheduler.go,tests/cortex/parent_reuse_fence_test.go
 - `d571e253` — 2026-12-12 14:05:45 +0330 — docs: record combined result budget fix and latest CI coverage [skip ci]
   Files: todo.md
-- `16705a10` — 2026-12-12 10:35:16 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `4829788c` — 2026-12-12 14:04:58 +0330 — fix(cortex): preserve combined result budget when adding profiling
-  Files: internal/cortex/scheduler.go,tests/cortex/function_profile_budget_test.go
