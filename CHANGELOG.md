@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `a998339a` — 2026-12-12 13:47:17 +0330 — fix(test): disambiguate Synapse registration handshake import
+  Files: tests/synapse/registration_exchange_test.go
+- `80b88f43` — 2026-12-12 10:16:31 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `15635ee7` — 2026-12-12 13:46:20 +0330 — test(cortex): verify atomic persistence restore failure boundaries
   Files: tests/cortex/persistence_restore_boundaries_test.go
 - `dab9e1b0` — 2026-12-12 13:37:13 +0330 — docs: record deterministic registration verification [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: tests/database/query_admission_boundaries_test.go
 - `4e58f236` — 2026-12-11 13:33:40 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
-- `5fe2ebfe` — 2026-12-11 17:03:37 +0330 — docs: record database builder coverage and verification [skip ci]
-  Files: todo.md
-- `933390ce` — 2026-12-11 17:03:20 +0330 — test(database): cover mutation metadata and upsert permissions
-  Files: tests/database/mutation_metadata_boundaries_test.go
