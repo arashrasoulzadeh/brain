@@ -3,6 +3,14 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `4c9818da` — 2026-12-12 12:32:13 +0330 — test(cortex): verify histogram bucket units and copy isolation
+  Files: tests/cortex/function_histogram_buckets_test.go
+- `ce098863` — 2026-12-12 12:30:41 +0330 — docs: record completed deployment verification and coverage [skip ci]
+  Files: todo.md
+- `8ce57b57` — 2026-12-12 11:59:02 +0330 — docs: record deployment test isolation and latest coverage [skip ci]
+  Files: todo.md
+- `86586cf1` — 2026-12-12 08:28:43 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `2d65e61b` — 2026-12-12 11:58:30 +0330 — fix(test): isolate deployment write fault and retain subprocess coverage
   Files: .github/workflows/coverage.yml,tests/deploy/record_write_limit_linux_test.go
 - `37886f22` — 2026-12-12 11:35:46 +0330 — docs: record MCP CI and filesystem failure verification [skip ci]
@@ -95,11 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `512142c4` — 2026-12-11 16:33:26 +0330 — docs: record completed CI and MCP transport verification [skip ci]
   Files: todo.md
-- `b9264568` — 2026-12-11 16:33:10 +0330 — test(mcp): exercise HTTP admission and stdio transport failures
-  Files: tests/router/mcp_transport_boundaries_test.go
-- `cfeaf9ad` — 2026-12-11 10:46:58 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `005f6ea6` — 2026-12-11 14:14:53 +0330 — docs: record operator and scoped query regression verification [skip ci]
-  Files: todo.md
-- `f4f6a5d8` — 2026-12-11 14:14:26 +0330 — fix(project): reject malformed queries before scoped HTTP dispatch
-  Files: internal/project/url_middleware.go,tests/project/url_query_boundary_test.go
