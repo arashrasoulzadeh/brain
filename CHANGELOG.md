@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `24e34722` — 2026-12-12 13:21:46 +0330 — test(synapse): fence host handlers to accepted project leases
+  Files: tests/synapse/host_handler_boundary_test.go
+- `e4c1916d` — 2026-12-12 13:14:34 +0330 — docs: record focused Synapse enrollment verification [skip ci]
+  Files: todo.md
+- `043b0a66` — 2026-12-12 09:44:24 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `a9927c89` — 2026-12-12 13:14:13 +0330 — test(synapse): verify enrollment identity and rollover boundaries
   Files: tests/synapse/enrollment_boundaries_test.go
 - `b0787e20` — 2026-12-12 13:07:58 +0330 — docs: identify exact Synapse coverage variance [skip ci]
@@ -96,10 +102,4 @@ Automatically generated from commits on main.
 - `161f4a5f` — 2026-12-11 16:52:31 +0330 — test(database): exercise uncovered bulk mutation admission blocks
   Files: tests/database/bulk_admission_boundaries_test.go
 - `bcf5e4a3` — 2026-12-11 13:19:10 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `2e12b0df` — 2026-12-11 16:48:53 +0330 — test(project): verify configuration rollback and invalid settings
-  Files: tests/project/configure_persistence_test.go
-- `75cbc72a` — 2026-12-11 16:47:23 +0330 — docs: record MCP and project boundary coverage evidence [skip ci]
-  Files: todo.md
-- `2d6afb30` — 2026-12-11 13:17:17 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
