@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `de55b4d9` — 2026-12-12 15:08:04 +0330 — fix: make SQLite namespace collision checks atomic with writes
+  Files: internal/project/project_namespace.go,tests/project/sqlite_namespace_write_test.go
+- `17f47dee` — 2026-12-12 11:36:43 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
+- `d2ed33a7` — 2026-12-12 15:05:15 +0330 — docs: record namespace isolation fix and latest project coverage [skip ci]
+  Files: todo.md
 - `b4c5b3da` — 2026-12-12 15:03:47 +0330 — fix: deny ambiguous project namespace resolution
   Files: internal/project/project.go,internal/project/project_namespace.go tests/project/ambiguous_namespace_test.go,tests/project/sqlite_ambiguous_namespace_test.go
 - `a6fa1778` — 2026-12-12 11:28:51 +0000 — docs: update changelog [skip ci]
@@ -96,10 +102,4 @@ Automatically generated from commits on main.
 - `15635ee7` — 2026-12-12 13:46:20 +0330 — test(cortex): verify atomic persistence restore failure boundaries
   Files: tests/cortex/persistence_restore_boundaries_test.go
 - `dab9e1b0` — 2026-12-12 13:37:13 +0330 — docs: record deterministic registration verification [skip ci]
-  Files: todo.md
-- `b6374b40` — 2026-12-12 10:06:51 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `1d486c7e` — 2026-12-12 13:36:37 +0330 — refactor(synapse): make registration exchange error paths deterministic
-  Files: internal/synapse/grpc_client.go,internal/synapse/handshake/exchange.go tests/synapse/registration_exchange_test.go
-- `983cfd20` — 2026-12-12 13:22:34 +0330 — docs: record Synapse coverage and host handler isolation [skip ci]
   Files: todo.md
