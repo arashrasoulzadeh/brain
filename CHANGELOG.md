@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `0dda9e01` — 2026-12-12 15:33:21 +0330 — fix: fence function job completion and discard rolled-back claims
+  Files: internal/database/function_triggers.go,tests/database/durable_functions_workflows_postgres_test.go tests/database/function_job_renewal_test.go
+- `52c5392a` — 2026-12-12 11:59:30 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
+- `774f803b` — 2026-12-12 15:27:35 +0330 — docs: record function renewal fencing and identity coverage [skip ci]
+  Files: todo.md
 - `325104bc` — 2026-12-12 15:26:54 +0330 — fix: fence function job lease renewal through commit authorization
   Files: internal/database/function_triggers.go,tests/database/durable_functions_workflows_postgres_test.go tests/database/function_job_renewal_test.go,tests/database/postgres_test.go
 - `dc8506ef` — 2026-12-12 11:54:09 +0000 — docs: update changelog [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `4829788c` — 2026-12-12 14:04:58 +0330 — fix(cortex): preserve combined result budget when adding profiling
   Files: internal/cortex/scheduler.go,tests/cortex/function_profile_budget_test.go
-- `f5acc748` — 2026-12-12 14:00:49 +0330 — fix(docs): restore unique checklist after verification note insertion [skip ci]
-  Files: todo.md
-- `612ea913` — 2026-12-12 14:00:11 +0330 — docs: record Cortex histogram and full test verification [skip ci]
-  Files: todo.md
-- `c2487913` — 2026-12-12 10:29:46 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
