@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `b4c5b3da` — 2026-12-12 15:03:47 +0330 — fix: deny ambiguous project namespace resolution
+  Files: internal/project/project.go,internal/project/project_namespace.go tests/project/ambiguous_namespace_test.go,tests/project/sqlite_ambiguous_namespace_test.go
+- `a6fa1778` — 2026-12-12 11:28:51 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `477cb874` — 2026-12-12 14:58:13 +0330 — test: cover SQLite project initialization failures and repair
   Files: tests/project/sqlite_initialization_test.go
 - `e77bf459` — 2026-12-12 14:55:34 +0330 — docs: record project coverage and SQLite corruption regression [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: internal/synapse/grpc_client.go,internal/synapse/handshake/exchange.go tests/synapse/registration_exchange_test.go
 - `983cfd20` — 2026-12-12 13:22:34 +0330 — docs: record Synapse coverage and host handler isolation [skip ci]
   Files: todo.md
-- `c86842ad` — 2026-12-12 09:52:04 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `24e34722` — 2026-12-12 13:21:46 +0330 — test(synapse): fence host handlers to accepted project leases
-  Files: tests/synapse/host_handler_boundary_test.go
