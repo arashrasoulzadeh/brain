@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `54c5970c` — 2026-12-12 14:39:23 +0330 — fix(storage): serialize direct SQLite appends per handle
+  Files: internal/plugin/sqlite_storage.go
+- `530efd23` — 2026-12-12 11:04:49 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `3cc3b819` — 2026-12-12 14:34:31 +0330 — fix(database): reject unsupported credential relationship reads
   Files: internal/database/server_credential_command.go,tests/database/server_credential_command_test.go
 - `fe6a691e` — 2026-12-12 14:32:34 +0330 — docs: record relationship JSON correction and CI evidence [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `2d65e61b` — 2026-12-12 11:58:30 +0330 — fix(test): isolate deployment write fault and retain subprocess coverage
   Files: .github/workflows/coverage.yml,tests/deploy/record_write_limit_linux_test.go
-- `37886f22` — 2026-12-12 11:35:46 +0330 — docs: record MCP CI and filesystem failure verification [skip ci]
-  Files: todo.md
-- `de105129` — 2026-12-12 08:05:38 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
