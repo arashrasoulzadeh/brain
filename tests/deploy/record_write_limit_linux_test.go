@@ -5,6 +5,7 @@ package deploy_test
 import (
 	"errors"
 	"os"
+	"os/exec"
 	"os/signal"
 	"path/filepath"
 	"strings"
@@ -15,14 +16,29 @@ import (
 )
 
 func TestDeploymentRecordWriteFailurePreservesPreviousVersion(t *testing.T) {
+	const child = "BRAIN_TEST_RECORD_WRITE_LIMIT_CHILD"
+	if os.Getenv(child) != "1" {
+		// The Go test runner may write its own file-access log concurrently.
+		// Keep the process-wide file-size limit out of the parent test binary.
+		args := []string{"-test.run=^TestDeploymentRecordWriteFailurePreservesPreviousVersion$", "-test.count=1"}
+		if dir := os.Getenv("BRAIN_TEST_SUBPROCESS_COVERDIR"); dir != "" && testing.CoverMode() != "" {
+			args = append(args, "-test.gocoverdir="+dir)
+		}
+		cmd := exec.Command(os.Args[0], args...)
+		cmd.Env = append(os.Environ(), child+"=1")
+		if output, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("record-write subprocess: %v\n%s", err, output)
+		}
+		return
+	}
 	dir := t.TempDir()
 	path := filepath.Join(dir, "deployed.sha")
 	previous, next := strings.Repeat("a", 40), strings.Repeat("b", 40)
 	if err := deploy.RecordDeployedVersion(path, previous); err != nil {
 		t.Fatal(err)
 	}
-	// RLIMIT_FSIZE is process-wide. Do not run this test in parallel, and
-	// restore the original soft limit and signal handling before returning.
+	// Restore the child process limit and signal handling before assertions
+	// and coverage reporting, even when the injected write fails.
 	var original syscall.Rlimit
 	if err := syscall.Getrlimit(syscall.RLIMIT_FSIZE, &original); err != nil {
 		t.Fatal(err)

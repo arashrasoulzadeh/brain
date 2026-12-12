@@ -31,8 +31,9 @@ jobs:
       - name: Measure host statement coverage
         shell: bash
         run: |
-          mkdir -p coverage/cli
+          mkdir -p coverage/cli coverage/test-subprocess
           export BRAIN_CLI_COVERDIR="$PWD/coverage/cli"
+          export BRAIN_TEST_SUBPROCESS_COVERDIR="$PWD/coverage/test-subprocess"
           status=0
           go test -count=1 -covermode=atomic -coverpkg=./internal/...,./cmd/... -coverprofile=coverage/go-unit.out ./... || status=$?
           # Measure the actual native database paths, not skipped integration tests.
@@ -46,12 +47,16 @@ jobs:
           go tool covdata textfmt -i="$BRAIN_CLI_COVERDIR" -o=coverage/cli.out
           test -s coverage/cli.out
           test "$(wc -l < coverage/cli.out)" -gt 1
+          # Retain coverage from tests that isolate process-wide fault injection.
+          go tool covdata textfmt -i="$BRAIN_TEST_SUBPROCESS_COVERDIR" -o=coverage/test-subprocess.out
+          test -s coverage/test-subprocess.out
+          test "$(wc -l < coverage/test-subprocess.out)" -gt 1
           # Exercise the packaged server and isolated workers, not just Go mocks.
           BRAIN_PRODUCTION_COVERDIR="$PWD/coverage/production" timeout 300s bash scripts/test-production-runtime.sh || status=$?
           go tool covdata textfmt -i=coverage/production -o=coverage/production.out
           test -s coverage/production.out
           test "$(wc -l < coverage/production.out)" -gt 1
-          python scripts/merge-go-coverage.py --output coverage/go.out coverage/go-unit.out coverage/cli.out coverage/production.out coverage/go-postgres.out
+          python scripts/merge-go-coverage.py --output coverage/go.out coverage/go-unit.out coverage/cli.out coverage/production.out coverage/go-postgres.out coverage/test-subprocess.out
           if test -s coverage/go.out; then
             go tool cover -func=coverage/go.out | tee coverage/go-summary.txt
             go tool cover -html=coverage/go.out -o coverage/go.html
