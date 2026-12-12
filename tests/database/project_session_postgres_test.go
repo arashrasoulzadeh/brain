@@ -58,6 +58,7 @@ func verifyProjectSessions(t *testing.T, ctx context.Context, admin *sql.DB, fir
 		if err != nil || binding.Username != "alice" || binding.ProjectID != snapshot.ProjectID {
 			t.Fatalf("cross-host session authentication: %v", err)
 		}
+		verifyPersistedSessionBinding(t, ctx, admin, first, second, snapshot, binding, digest, seed.Sessions[0].ExpiresAtMS)
 		checks = 0
 		if _, err := first.RevokeProjectUserSessions(operator, snapshot, "alice", true, func(database.ProjectPolicySnapshot) error {
 			checks++
