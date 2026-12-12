@@ -129,6 +129,7 @@ func (s *Store) Configure(id, name, slug string, settings map[string]any) error 
 			return ErrNotFound
 		}
 	}
+	setName, setSlug, setSettings := name != "", slug != "", settings != nil
 	if name == "" {
 		name = current.Name
 	}
@@ -148,9 +149,16 @@ func (s *Store) Configure(id, name, slug string, settings map[string]any) error 
 		return err
 	}
 	if s.db != nil {
-		result, err := s.db.Exec(`UPDATE projects SET name=?,slug=?,settings=? WHERE id=?
-			AND NOT EXISTS (SELECT 1 FROM projects AS other WHERE other.id<>? AND (other.id IN (?,?) OR other.slug IN (?,?)))`,
-			p.Name, p.Slug, string(data), id, id, id, p.Slug, id, p.Slug)
+		// Omitted fields must use the current write snapshot, not values
+		// read before a concurrent configuration on another store handle.
+		result, err := s.db.Exec(`UPDATE projects SET
+			name=CASE WHEN ? THEN ? WHEN name='' THEN id ELSE name END,
+			slug=CASE WHEN ? THEN ? WHEN slug='' THEN id ELSE slug END,
+			settings=CASE WHEN ? THEN ? ELSE settings END
+			WHERE id=? AND NOT EXISTS (SELECT 1 FROM projects AS other WHERE other.id<>projects.id
+			AND (other.id IN (projects.id, CASE WHEN ? THEN ? WHEN projects.slug='' THEN projects.id ELSE projects.slug END)
+			OR other.slug IN (projects.id, CASE WHEN ? THEN ? WHEN projects.slug='' THEN projects.id ELSE projects.slug END)))`,
+			setName, p.Name, setSlug, p.Slug, setSettings, string(data), id, setSlug, p.Slug, setSlug, p.Slug)
 		return namespaceWriteResult(result, err)
 	}
 	for otherID, existing := range s.projects {
