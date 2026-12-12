@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `325104bc` — 2026-12-12 15:26:54 +0330 — fix: fence function job lease renewal through commit authorization
+  Files: internal/database/function_triggers.go,tests/database/durable_functions_workflows_postgres_test.go tests/database/function_job_renewal_test.go,tests/database/postgres_test.go
+- `dc8506ef` — 2026-12-12 11:54:09 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
+- `f0cf8e4a` — 2026-12-12 15:23:02 +0330 — docs: record namespace constraint regression and configuration CI [skip ci]
+  Files: todo.md
 - `cdcb678b` — 2026-12-12 15:22:18 +0330 — test: cover SQLite namespace constraint failure recovery
   Files: tests/project/sqlite_namespace_constraint_test.go
 - `be025491` — 2026-12-12 11:48:23 +0000 — docs: update changelog [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: todo.md
 - `c2487913` — 2026-12-12 10:29:46 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
-- `91354f3b` — 2026-12-12 13:59:23 +0330 — test(cortex): verify complete warm and cold stage histogram inventory
-  Files: tests/cortex/function_histogram_observations_test.go
-- `93ddcb3c` — 2026-12-12 10:28:25 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `6498ee8f` — 2026-12-12 13:57:10 +0330 — docs: record Cortex management and ancestry coverage [skip ci]
-  Files: todo.md
