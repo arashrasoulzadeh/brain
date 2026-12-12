@@ -394,9 +394,12 @@ func (s *Scheduler) run(ctx context.Context, req execution.Request, a *assignmen
 			profile.CortexMeasured = true
 			profile.CortexWaitNanos = a.wait.Nanoseconds()
 			profile.CortexAssignmentNanos = assignmentElapsed.Nanoseconds()
-			encoded := execution.AddFunctionProfile(result.Output, profile)
-			if int64(len(encoded)) <= req.Limits.OutputBytes {
-				result.Output = encoded
+			// Optional telemetry must not exceed the combined output and effect
+			// budget of the already validated worker result.
+			profiled := result
+			profiled.Output = execution.AddFunctionProfile(result.Output, profile)
+			if profiled.Validate(req, a.session.id) == nil {
+				result = profiled
 			}
 		}
 	}
