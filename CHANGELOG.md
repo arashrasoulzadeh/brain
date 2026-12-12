@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `1d486c7e` — 2026-12-12 13:36:37 +0330 — refactor(synapse): make registration exchange error paths deterministic
+  Files: internal/synapse/grpc_client.go,internal/synapse/handshake/exchange.go tests/synapse/registration_exchange_test.go
+- `983cfd20` — 2026-12-12 13:22:34 +0330 — docs: record Synapse coverage and host handler isolation [skip ci]
+  Files: todo.md
+- `c86842ad` — 2026-12-12 09:52:04 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `24e34722` — 2026-12-12 13:21:46 +0330 — test(synapse): fence host handlers to accepted project leases
   Files: tests/synapse/host_handler_boundary_test.go
 - `e4c1916d` — 2026-12-12 13:14:34 +0330 — docs: record focused Synapse enrollment verification [skip ci]
@@ -96,10 +102,4 @@ Automatically generated from commits on main.
 - `eef81b20` — 2026-12-11 17:01:58 +0330 — test(database): cover wire normalization and scalar binding boundaries
   Files: tests/database/value_boundaries_test.go
 - `3fcd3067` — 2026-12-11 13:23:25 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `b85d88b8` — 2026-12-11 16:53:08 +0330 — docs: record exact coverage blocks and bulk admission verification [skip ci]
-  Files: todo.md
-- `161f4a5f` — 2026-12-11 16:52:31 +0330 — test(database): exercise uncovered bulk mutation admission blocks
-  Files: tests/database/bulk_admission_boundaries_test.go
-- `bcf5e4a3` — 2026-12-11 13:19:10 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
