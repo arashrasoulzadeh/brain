@@ -83,29 +83,30 @@ func (s *Store) ResolveNamespace(namespace string) (Project, error) {
 		return Project{}, ErrInvalidID
 	}
 	if s.db != nil {
-		var id string
-		err := s.db.QueryRow(`SELECT id FROM projects WHERE id=? OR slug=?`, namespace, namespace).Scan(&id)
-		if errors.Is(err, sql.ErrNoRows) {
-			return Project{}, ErrNotFound
-		}
-		if err != nil {
-			return Project{}, err
-		}
-		return s.Resolve(id)
+		// Imported or independently written data may contain an ID/slug
+		// collision. Select only an unambiguous identity in one snapshot.
+		return readSQLiteProject(s.db.QueryRow(`SELECT id, active, name, slug, settings FROM projects
+			WHERE (id=? OR slug=?) AND (SELECT COUNT(*) FROM projects WHERE id=? OR slug=?)=1`,
+			namespace, namespace, namespace, namespace))
 	}
 	s.mu.RLock()
-	var id string
+	defer s.mu.RUnlock()
+	var match Project
 	for _, p := range s.projects {
 		if p.ID == namespace || p.Slug == namespace {
-			id = p.ID
-			break
+			if match.ID != "" {
+				return Project{}, ErrNotFound
+			}
+			match = p
 		}
 	}
-	s.mu.RUnlock()
-	if id == "" {
+	if match.ID == "" {
 		return Project{}, ErrNotFound
 	}
-	return s.Resolve(id)
+	if !match.Active {
+		return Project{}, ErrInactive
+	}
+	return match, nil
 }
 
 func (s *Store) Configure(id, name, slug string, settings map[string]any) error {

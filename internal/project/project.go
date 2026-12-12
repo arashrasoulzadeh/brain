@@ -87,22 +87,7 @@ func (s *Store) Resolve(id string) (Project, error) {
 	// not wait on the process mutex held by a writer that is itself
 	// waiting for the shared database policy reservation.
 	if s.db != nil {
-		var p Project
-		var settings string
-		err := s.db.QueryRow(`SELECT id, active, name, slug, settings FROM projects WHERE id=?`, id).Scan(&p.ID, &p.Active, &p.Name, &p.Slug, &settings)
-		if errors.Is(err, sql.ErrNoRows) {
-			return Project{}, ErrNotFound
-		}
-		if err != nil {
-			return Project{}, err
-		}
-		if !p.Active {
-			return Project{}, ErrInactive
-		}
-		if err := json.Unmarshal([]byte(settings), &p.Settings); err != nil {
-			return Project{}, err
-		}
-		return p, nil
+		return readSQLiteProject(s.db.QueryRow(`SELECT id, active, name, slug, settings FROM projects WHERE id=?`, id))
 	}
 	s.mu.RLock()
 	defer s.mu.RUnlock()
@@ -112,6 +97,29 @@ func (s *Store) Resolve(id string) (Project, error) {
 	}
 	if !p.Active {
 		return Project{}, ErrInactive
+	}
+	return p, nil
+}
+
+// readSQLiteProject validates a single, already selected project snapshot.
+func readSQLiteProject(row *sql.Row) (Project, error) {
+	var p Project
+	var settings string
+	err := row.Scan(&p.ID, &p.Active, &p.Name, &p.Slug, &settings)
+	if errors.Is(err, sql.ErrNoRows) {
+		return Project{}, ErrNotFound
+	}
+	if err != nil {
+		return Project{}, err
+	}
+	if err := ValidateID(p.ID); err != nil {
+		return Project{}, err
+	}
+	if !p.Active {
+		return Project{}, ErrInactive
+	}
+	if err := json.Unmarshal([]byte(settings), &p.Settings); err != nil {
+		return Project{}, err
 	}
 	return p, nil
 }
