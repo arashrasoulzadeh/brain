@@ -90,6 +90,43 @@ func verifyProjectPolicy(t *testing.T, ctx context.Context, admin *sql.DB, runti
 		if err := first.WithinProjectPolicy(project.WithCaller(ctx, beta, "operator:integration"), initial, authorize, work); !errors.Is(err, database.ErrScopeRequired) {
 			t.Fatalf("cross-project revision admitted: %v", err)
 		}
+		t.Run("pin_binding_and_snapshot_isolation", func(t *testing.T) {
+			pinned, err := database.WithPinnedProjectPolicy(actor, initial, authorize)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, rebound := range []context.Context{
+				project.WithCaller(pinned, beta, "operator:integration"),
+				project.WithCaller(pinned, alpha, "operator:other"),
+			} {
+				if err := first.WithinProject(rebound, false, func(context.Context, *sql.Tx, database.Namespace) error {
+					t.Fatal("rebound policy pin reached application work")
+					return nil
+				}, allow); !errors.Is(err, database.ErrScopeRequired) {
+					t.Fatalf("rebound policy pin admitted: %v", err)
+				}
+			}
+			checks := 0
+			err = first.WithinProjectPolicy(actor, initial, func(snapshot database.ProjectPolicySnapshot) error {
+				checks++
+				if err := authorize(snapshot); err != nil {
+					return err
+				}
+				// Mutating the callback-owned bytes must not affect the
+				// next authorization check or the persisted document.
+				for i := range snapshot.Document {
+					snapshot.Document[i] = ' '
+				}
+				return nil
+			}, work)
+			if err != nil || checks != 2 {
+				t.Fatalf("policy snapshot isolation: checks=%d err=%v", checks, err)
+			}
+			persisted, err := second.LoadProjectPolicy(policy, allow)
+			if err != nil || persisted.Revision != initial.Revision || authorize(persisted) != nil {
+				t.Fatalf("callback mutation changed persisted policy: %v", err)
+			}
+		})
 		// A failing commit guard must roll back a real application effect.
 		checks := 0
 		err = first.WithinProjectPolicy(actor, initial, func(snapshot database.ProjectPolicySnapshot) error {
