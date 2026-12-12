@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `0c014bee` — 2026-12-12 14:54:33 +0330 — test: cover SQLite project corruption and closed-store boundaries
+  Files: tests/project/sqlite_corruption_test.go
+- `50227683` — 2026-12-12 14:52:13 +0330 — docs: record persistence encoding regression and SQLite test result [skip ci]
+  Files: todo.md
+- `efdab3f1` — 2026-12-12 11:21:19 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `25a9d6b8` — 2026-12-12 14:49:29 +0330 — test: cover project persistence encoding failure and denied activation
   Files: tests/project/persistence_encoding_failure_test.go
 - `2d9f16a7` — 2026-12-12 11:16:56 +0000 — docs: update changelog [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `a9927c89` — 2026-12-12 13:14:13 +0330 — test(synapse): verify enrollment identity and rollover boundaries
   Files: tests/synapse/enrollment_boundaries_test.go
-- `b0787e20` — 2026-12-12 13:07:58 +0330 — docs: identify exact Synapse coverage variance [skip ci]
-  Files: todo.md
-- `247e5679` — 2026-12-12 13:04:24 +0330 — docs: record completed Cortex verification and coverage [skip ci]
-  Files: todo.md
-- `1cb365a8` — 2026-12-12 12:32:38 +0330 — docs: record focused Cortex histogram contract verification [skip ci]
-  Files: todo.md
