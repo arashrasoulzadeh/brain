@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `b460b68d` — 2026-12-12 14:22:45 +0330 — fix(execution): reject malformed UTF-8 in JSON contract payloads
+  Files: internal/execution/contract.go,tests/execution/contract_utf8_test.go
+- `7cd3e725` — 2026-12-12 14:20:03 +0330 — docs: record nested admission regression and latest CI evidence [skip ci]
+  Files: todo.md
+- `515b4de1` — 2026-12-12 10:47:50 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `87f39b09` — 2026-12-12 14:16:59 +0330 — test(cortex): verify nested parent admission and revocation matrix
   Files: tests/cortex/parent_admission_matrix_test.go
 - `4f61efaa` — 2026-12-12 14:11:08 +0330 — docs: record parent assignment lifetime fix and CI evidence [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `7b1388fd` — 2026-12-12 01:52:32 +0330 — fix(mcp): stop stdio dispatch after truncated response
   Files: internal/mcp/stdio.go,tests/router/mcp_stdio_short_write_test.go
-- `95d2e89a` — 2026-12-12 01:51:46 +0330 — fix(mcp): reject ambiguous envelope and tool parameter fields
-  Files: internal/mcp/server.go,tests/router/mcp_envelope_admission_test.go
-- `f41ccac9` — 2026-12-11 22:20:35 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `531d973a` — 2026-12-12 01:49:24 +0330 — docs: record CLI CI and MCP regression verification [skip ci]
-  Files: todo.md
