@@ -15,7 +15,9 @@ import (
 // in the transaction that executes the statement. This function neither
 // authenticates credentials nor authorizes rows or executes SQL.
 func CompileServerCredentialCommand(ns Namespace, databaseName string, table Table, command Command) (Statement, ServerCredentialGrant, error) {
-	if command.digest == "" || command.Table != table.Name {
+	// Relationship traversal requires a multi-table authorization footprint,
+	// which this single-table compiler does not provide.
+	if command.digest == "" || command.Table != table.Name || len(command.Include) != 0 {
 		return Statement{}, ServerCredentialGrant{}, ErrServerCredential
 	}
 	relation := table.Relation()
@@ -94,6 +96,10 @@ func decodeServerCredentialCommand(kind string, payload []byte) (Command, error)
 		if _, exists := raw[field]; exists {
 			return Command{}, ErrScopeRequired
 		}
+	}
+	// Reject unsupported traversal before inspecting catalog or storage.
+	if len(command.Include) != 0 {
+		return Command{}, ErrServerCredential
 	}
 	switch kind {
 	case "records.get", "records.list", "records.aggregate", "records.insert", "records.update", "records.delete":
