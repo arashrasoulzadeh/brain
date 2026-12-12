@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `4f1c55f5` — 2026-12-12 14:10:25 +0330 — fix(cortex): fence child results to original parent assignment
+  Files: internal/cortex/scheduler.go,tests/cortex/parent_reuse_fence_test.go
+- `d571e253` — 2026-12-12 14:05:45 +0330 — docs: record combined result budget fix and latest CI coverage [skip ci]
+  Files: todo.md
+- `16705a10` — 2026-12-12 10:35:16 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `4829788c` — 2026-12-12 14:04:58 +0330 — fix(cortex): preserve combined result budget when adding profiling
   Files: internal/cortex/scheduler.go,tests/cortex/function_profile_budget_test.go
 - `f5acc748` — 2026-12-12 14:00:49 +0330 — fix(docs): restore unique checklist after verification note insertion [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: internal/mcp/server.go,tests/router/mcp_argument_admission_test.go
 - `839e4e7c` — 2026-12-11 21:59:51 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
-- `589b60d5` — 2026-12-12 01:27:36 +0330 — docs: record CLI transport and argument admission verification [skip ci]
-  Files: todo.md
-- `87466772` — 2026-12-12 01:27:05 +0330 — fix(cli): reject unparsed arguments before dispatch
-  Files: internal/cli/cli.go,tests/cli/argument_boundaries_test.go
-- `38447c4c` — 2026-12-12 01:25:06 +0330 — test(cli): exercise MCP remote transport and default streams
-  Files: tests/cli/default_streams_test.go,tests/cli/mcp_execution_test.go
