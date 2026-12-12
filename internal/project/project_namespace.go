@@ -51,19 +51,12 @@ func (s *Store) CreateWithDetails(id, name, slug string, settings map[string]any
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if s.db != nil {
-		var existing string
-		err = s.db.QueryRow(`SELECT id FROM projects WHERE id IN (?,?) OR slug IN (?,?) LIMIT 1`, id, p.Slug, id, p.Slug).Scan(&existing)
-		if err == nil {
-			return ErrDuplicate
-		}
-		if !errors.Is(err, sql.ErrNoRows) {
-			return err
-		}
-		_, err = s.db.Exec(`INSERT INTO projects(id,active,name,slug,settings) VALUES (?,1,?,?,?)`, id, p.Name, p.Slug, string(data))
-		if err != nil && strings.Contains(err.Error(), "UNIQUE") {
-			return ErrDuplicate
-		}
-		return err
+		// The collision check must share the write statement's snapshot. A
+		// process-local mutex does not serialize independent store handles.
+		result, err := s.db.Exec(`INSERT INTO projects(id,active,name,slug,settings)
+			SELECT ?,1,?,?,? WHERE NOT EXISTS (SELECT 1 FROM projects WHERE id IN (?,?) OR slug IN (?,?))`,
+			id, p.Name, p.Slug, string(data), id, p.Slug, id, p.Slug)
+		return namespaceWriteResult(result, err)
 	}
 	for _, existing := range s.projects {
 		if existing.ID == id || existing.ID == p.Slug || existing.Slug == id || existing.Slug == p.Slug {
@@ -155,19 +148,10 @@ func (s *Store) Configure(id, name, slug string, settings map[string]any) error 
 		return err
 	}
 	if s.db != nil {
-		var collision string
-		err = s.db.QueryRow(`SELECT id FROM projects WHERE id<>? AND (id IN (?,?) OR slug IN (?,?)) LIMIT 1`, id, id, slug, id, slug).Scan(&collision)
-		if err == nil {
-			return ErrDuplicate
-		}
-		if !errors.Is(err, sql.ErrNoRows) {
-			return err
-		}
-		_, err = s.db.Exec(`UPDATE projects SET name=?,slug=?,settings=? WHERE id=?`, p.Name, p.Slug, string(data), id)
-		if err != nil && strings.Contains(err.Error(), "UNIQUE") {
-			return ErrDuplicate
-		}
-		return err
+		result, err := s.db.Exec(`UPDATE projects SET name=?,slug=?,settings=? WHERE id=?
+			AND NOT EXISTS (SELECT 1 FROM projects AS other WHERE other.id<>? AND (other.id IN (?,?) OR other.slug IN (?,?)))`,
+			p.Name, p.Slug, string(data), id, id, id, p.Slug, id, p.Slug)
+		return namespaceWriteResult(result, err)
 	}
 	for otherID, existing := range s.projects {
 		if otherID != id && (existing.ID == slug || existing.Slug == slug) {
@@ -178,6 +162,25 @@ func (s *Store) Configure(id, name, slug string, settings map[string]any) error 
 	if err := s.persistLocked(); err != nil {
 		s.projects[id] = current
 		return err
+	}
+	return nil
+}
+
+// A conditional namespace write affects no row when another project owns
+// either identity. Preserve constraint errors from the database as well.
+func namespaceWriteResult(result sql.Result, err error) error {
+	if err != nil {
+		if strings.Contains(err.Error(), "UNIQUE") {
+			return ErrDuplicate
+		}
+		return err
+	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if count == 0 {
+		return ErrDuplicate
 	}
 	return nil
 }
