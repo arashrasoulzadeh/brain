@@ -181,6 +181,25 @@ func verifyDurableFunctionsAndWorkflows(t *testing.T, ctx context.Context, admin
 			t.Fatalf("open watch: %v", err)
 		}
 
+		// Revoked claim authorization must not expose any jobs or consume
+		// attempts. Compare the entire queue before the real claim.
+		queueSnapshot := func() string {
+			t.Helper()
+			var rows string
+			if err := admin.QueryRowContext(ctx, "SELECT COALESCE(json_agg(j ORDER BY j.job_id)::text,'[]') FROM "+alphaSchema+`."_brain_function_jobs" AS j`).Scan(&rows); err != nil {
+				t.Fatal(err)
+			}
+			return rows
+		}
+		beforeClaim := queueSnapshot()
+		deniedClaim := errors.New("function claim authority revoked")
+		if claimed, err := store.ClaimFunctionJobs(trigCtx, 10, 30*time.Second, func() error { return deniedClaim }); !errors.Is(err, deniedClaim) || len(claimed) != 0 {
+			t.Fatalf("revoked claim exposed %d jobs: %v", len(claimed), err)
+		}
+		if queueSnapshot() != beforeClaim {
+			t.Fatal("revoked claim changed persisted jobs")
+		}
+
 		// Claim the VIP trigger job.
 		jobs, err := store.ClaimFunctionJobs(trigCtx, 10, 30*time.Second, allow)
 		if err != nil || len(jobs) == 0 {

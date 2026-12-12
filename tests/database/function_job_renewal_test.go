@@ -120,6 +120,56 @@ func verifyFunctionJobRenewal(t *testing.T, ctx context.Context, admin *sql.DB, 
 	if renewed, err := store.RenewFunctionJob(caller, job.JobID, job.LeaseToken, time.Minute, allow); !renewed.IsZero() || !errors.Is(err, database.ErrDeliveryLease) {
 		t.Fatalf("expired lease renewed: %v, %v", renewed, err)
 	}
+	// Completion, retry and dead-letter must also retain the original
+	// lease through authorization, and roll back every rejected transition.
+	if _, err := admin.ExecContext(ctx, "UPDATE "+table+" SET lease_until=pg_catalog.clock_timestamp()+interval '30 seconds' WHERE job_id=$1", job.JobID); err != nil {
+		t.Fatal(err)
+	}
+	before = snapshot()
+	for _, outcome := range []database.DeliveryOutcome{
+		{Status: "delivered"},
+		{Status: "retry", Code: "unavailable"},
+		{Status: "dead", Code: "timeout"},
+	} {
+		if err := store.FinishFunctionJob(caller, job.JobID, job.LeaseToken, outcome, func() error { return denied }); !errors.Is(err, denied) {
+			t.Fatalf("revoked completion %s: %v", outcome.Status, err)
+		}
+		if snapshot() != before {
+			t.Fatalf("revoked completion %s changed persisted lease", outcome.Status)
+		}
+	}
+	for _, attempt := range []struct {
+		ctx   context.Context
+		token string
+	}{
+		{caller, "00000000-0000-4000-8000-000000000001"},
+		{other, job.LeaseToken},
+	} {
+		if err := store.FinishFunctionJob(attempt.ctx, job.JobID, attempt.token, database.DeliveryOutcome{Status: "delivered"}, allow); !errors.Is(err, database.ErrDeliveryLease) {
+			t.Fatalf("wrong token or project completed lease: %v", err)
+		}
+	}
+	if snapshot() != before {
+		t.Fatal("invalid completion changed persisted lease")
+	}
+	if _, err := admin.ExecContext(ctx, "UPDATE "+table+" SET lease_until=pg_catalog.clock_timestamp()+interval '2 seconds' WHERE job_id=$1", job.JobID); err != nil {
+		t.Fatal(err)
+	}
+	before = snapshot()
+	called = false
+	if err := store.FinishFunctionJob(caller, job.JobID, job.LeaseToken, database.DeliveryOutcome{Status: "delivered"}, func() error {
+		called = true
+		time.Sleep(2200 * time.Millisecond)
+		return nil
+	}); !errors.Is(err, database.ErrDeliveryLease) || !called {
+		t.Fatalf("expired completion authorization: %v (guard called=%v)", err, called)
+	}
+	if snapshot() != before {
+		t.Fatal("late completion changed persisted lease")
+	}
+	if err := store.FinishFunctionJob(caller, job.JobID, job.LeaseToken, database.DeliveryOutcome{Status: "delivered"}, allow); !errors.Is(err, database.ErrDeliveryLease) {
+		t.Fatalf("expired lease completed: %v", err)
+	}
 	// Restore the original integration fixture for its independent effects test.
 	if _, err := admin.ExecContext(ctx, "UPDATE "+table+" SET lease_until=pg_catalog.clock_timestamp()+interval '30 seconds' WHERE job_id=$1", job.JobID); err != nil {
 		t.Fatal(err)

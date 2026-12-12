@@ -818,7 +818,10 @@ func (s *Store) ClaimFunctionJobs(ctx context.Context, limit int, leaseTTL time.
 		}
 		return rows.Err()
 	}, guard)
-	return claimed, err
+	if err != nil {
+		return nil, err
+	}
+	return claimed, nil
 }
 
 func (s *Store) RenewFunctionJob(ctx context.Context, jobID, leaseToken string, leaseTTL time.Duration, guard func() error) (time.Time, error) {
@@ -841,19 +844,9 @@ func (s *Store) RenewFunctionJob(ctx context.Context, jobID, leaseToken string, 
 		if err != nil {
 			return err
 		}
-		started := time.Now()
-		var micros int64
-		err = tx.QueryRowContext(ctx, `SELECT (EXTRACT(EPOCH FROM (lease_until-pg_catalog.clock_timestamp()))*1000000)::bigint FROM `+jobsTbl+`
- WHERE job_id=$1 AND lease_token=$2::uuid AND state='leased'`, jobID, leaseToken).Scan(&micros)
-		if errors.Is(err, sql.ErrNoRows) {
-			return ErrDeliveryLease
-		}
+		deadline, err = functionJobLeaseDeadline(ctx, tx, jobsTbl, jobID, leaseToken)
 		if err != nil {
 			return err
-		}
-		deadline = started.Add(time.Duration(micros) * time.Microsecond)
-		if micros <= 0 || !time.Now().Before(deadline) {
-			return ErrDeliveryLease
 		}
 		err = tx.QueryRowContext(ctx, `UPDATE `+jobsTbl+`
  SET lease_until=GREATEST(lease_until, pg_catalog.clock_timestamp()+($3::bigint*interval '1 millisecond'))
@@ -886,6 +879,7 @@ func (s *Store) FinishFunctionJob(ctx context.Context, jobID, leaseToken string,
 	if err := validateDeliveryOutcome(outcome); err != nil {
 		return err
 	}
+	var deadline time.Time
 	return s.WithinProject(ctx, false, func(ctx context.Context, tx *sql.Tx, ns Namespace) error {
 		jobsTbl, err := qualifiedRelation(ns, "_brain_function_jobs")
 		if err != nil {
@@ -901,21 +895,64 @@ func (s *Store) FinishFunctionJob(ctx context.Context, jobID, leaseToken string,
 		if err != nil {
 			return err
 		}
+		deadline, err = functionJobLeaseDeadline(ctx, tx, jobsTbl, jobID, leaseToken)
+		if err != nil {
+			return err
+		}
+		predicate := ` WHERE job_id=$1 AND lease_token=$2::uuid AND state='leased' AND lease_until > pg_catalog.clock_timestamp()`
+		var result sql.Result
 		switch outcome.Status {
 		case "delivered":
-			_, err = tx.ExecContext(ctx, `UPDATE `+jobsTbl+` SET state='completed', lease_token=NULL, lease_until=NULL, finished_at=pg_catalog.clock_timestamp(), failure_code=NULL WHERE job_id=$1`, jobID)
+			result, err = tx.ExecContext(ctx, `UPDATE `+jobsTbl+` SET state='completed', lease_token=NULL, lease_until=NULL, finished_at=pg_catalog.clock_timestamp(), failure_code=NULL`+predicate, jobID, leaseToken)
 		case "dead":
-			_, err = tx.ExecContext(ctx, `UPDATE `+jobsTbl+` SET state='dead', lease_token=NULL, lease_until=NULL, finished_at=pg_catalog.clock_timestamp(), failure_code=$2 WHERE job_id=$1`, jobID, outcome.Code)
+			result, err = tx.ExecContext(ctx, `UPDATE `+jobsTbl+` SET state='dead', lease_token=NULL, lease_until=NULL, finished_at=pg_catalog.clock_timestamp(), failure_code=$3`+predicate, jobID, leaseToken, outcome.Code)
 		case "retry":
 			if attempts >= MaxFunctionJobAttempts {
-				_, err = tx.ExecContext(ctx, `UPDATE `+jobsTbl+` SET state='dead', lease_token=NULL, lease_until=NULL, finished_at=pg_catalog.clock_timestamp(), failure_code=$2 WHERE job_id=$1`, jobID, outcome.Code)
+				result, err = tx.ExecContext(ctx, `UPDATE `+jobsTbl+` SET state='dead', lease_token=NULL, lease_until=NULL, finished_at=pg_catalog.clock_timestamp(), failure_code=$3`+predicate, jobID, leaseToken, outcome.Code)
 			} else {
 				backoffSec := attempts * 5
-				_, err = tx.ExecContext(ctx, `UPDATE `+jobsTbl+` SET state='pending', lease_token=NULL, lease_until=NULL, failure_code=$2, due_at=pg_catalog.clock_timestamp()+($3::bigint*interval '1 second') WHERE job_id=$1`, jobID, outcome.Code, backoffSec)
+				result, err = tx.ExecContext(ctx, `UPDATE `+jobsTbl+` SET state='pending', lease_token=NULL, lease_until=NULL, failure_code=$3, due_at=pg_catalog.clock_timestamp()+($4::bigint*interval '1 second')`+predicate, jobID, leaseToken, outcome.Code, backoffSec)
 			}
 		}
-		return err
-	}, guard)
+		if err != nil {
+			return err
+		}
+		count, err := result.RowsAffected()
+		if err != nil {
+			return err
+		}
+		if count != 1 {
+			return ErrDeliveryLease
+		}
+		return nil
+	}, func() error {
+		if err := guard(); err != nil {
+			return err
+		}
+		if !time.Now().Before(deadline) {
+			return ErrDeliveryLease
+		}
+		return nil
+	})
+}
+
+// functionJobLeaseDeadline samples database time after the caller locks the job.
+func functionJobLeaseDeadline(ctx context.Context, tx *sql.Tx, jobsTbl, jobID, leaseToken string) (time.Time, error) {
+	started := time.Now()
+	var micros int64
+	err := tx.QueryRowContext(ctx, `SELECT (EXTRACT(EPOCH FROM (lease_until-pg_catalog.clock_timestamp()))*1000000)::bigint FROM `+jobsTbl+`
+ WHERE job_id=$1 AND lease_token=$2::uuid AND state='leased'`, jobID, leaseToken).Scan(&micros)
+	if errors.Is(err, sql.ErrNoRows) {
+		return time.Time{}, ErrDeliveryLease
+	}
+	if err != nil {
+		return time.Time{}, err
+	}
+	deadline := started.Add(time.Duration(micros) * time.Microsecond)
+	if micros <= 0 || !time.Now().Before(deadline) {
+		return time.Time{}, ErrDeliveryLease
+	}
+	return deadline, nil
 }
 
 func (s *Store) ListDeadLetterFunctionJobs(ctx context.Context, limit int, guard func() error) ([]FunctionJob, error) {
