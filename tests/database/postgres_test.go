@@ -792,7 +792,7 @@ func TestPostgresNativeRecords(t *testing.T) {
 	verifyPostgresWatchStore(t, ctx, admin, *runtimeURL, config, store, alpha)
 	verifyPrincipalMatrixAndPoolIsolation(t, ctx, admin, *runtimeURL, alpha, beta)
 	verifyDeclaredModelMigrationAndObservationReclaim(t, ctx, admin, store, alpha)
-	verifyDurableFunctionsAndWorkflows(t, ctx, admin, store, alpha)
+	verifyDurableFunctionsAndWorkflows(t, ctx, admin, store, alpha, beta)
 	var current string
 	if err := runtimePool.QueryRowContext(ctx, "SELECT current_user").Scan(&current); err != nil || current != login {
 		t.Fatalf("transaction role leaked into pool: %q %v", current, err)

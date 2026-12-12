@@ -15,7 +15,7 @@ import (
 	"brain/internal/project"
 )
 
-func verifyDurableFunctionsAndWorkflows(t *testing.T, ctx context.Context, admin *sql.DB, store *database.Store, alpha string) {
+func verifyDurableFunctionsAndWorkflows(t *testing.T, ctx context.Context, admin *sql.DB, store *database.Store, alpha, beta string) {
 	t.Helper()
 	allow := func() error { return nil }
 	trigCtx := project.WithCaller(ctx, alpha, database.FunctionTriggerPrincipal)
@@ -197,6 +197,8 @@ func verifyDurableFunctionsAndWorkflows(t *testing.T, ctx context.Context, admin
 		if vipJob == nil {
 			t.Fatal("did not claim on_vip_order job")
 		}
+
+		verifyFunctionJobRenewal(t, ctx, admin, store, alpha, beta, *vipJob)
 
 		asyncInsert, err := database.DecodeCommand("records.insert", []byte(`{"table":"trigger_orders","fields":{"owner":"`+alpha+`:alice","tier":"vip","status":"async_followup"},"idempotency_key":"async-vip-followup-1"}`))
 		if err != nil {

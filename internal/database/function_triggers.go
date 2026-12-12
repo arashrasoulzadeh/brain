@@ -825,11 +825,35 @@ func (s *Store) RenewFunctionJob(ctx context.Context, jobID, leaseToken string, 
 	if !functionTriggerContext(ctx) || guard == nil || jobID == "" || !uuidPattern.MatchString(leaseToken) || leaseTTL < time.Second || leaseTTL > 5*time.Minute {
 		return time.Time{}, ErrTriggerConfig
 	}
-	var until time.Time
+	var until, deadline time.Time
 	err := s.WithinProject(ctx, false, func(ctx context.Context, tx *sql.Tx, ns Namespace) error {
 		jobsTbl, err := qualifiedRelation(ns, "_brain_function_jobs")
 		if err != nil {
 			return err
+		}
+		// Acquire the row lock before sampling the original lease lifetime.
+		var locked string
+		err = tx.QueryRowContext(ctx, `SELECT job_id FROM `+jobsTbl+`
+ WHERE job_id=$1 AND lease_token=$2::uuid AND state='leased' AND lease_until > pg_catalog.clock_timestamp() FOR UPDATE`, jobID, leaseToken).Scan(&locked)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrDeliveryLease
+		}
+		if err != nil {
+			return err
+		}
+		started := time.Now()
+		var micros int64
+		err = tx.QueryRowContext(ctx, `SELECT (EXTRACT(EPOCH FROM (lease_until-pg_catalog.clock_timestamp()))*1000000)::bigint FROM `+jobsTbl+`
+ WHERE job_id=$1 AND lease_token=$2::uuid AND state='leased'`, jobID, leaseToken).Scan(&micros)
+		if errors.Is(err, sql.ErrNoRows) {
+			return ErrDeliveryLease
+		}
+		if err != nil {
+			return err
+		}
+		deadline = started.Add(time.Duration(micros) * time.Microsecond)
+		if micros <= 0 || !time.Now().Before(deadline) {
+			return ErrDeliveryLease
 		}
 		err = tx.QueryRowContext(ctx, `UPDATE `+jobsTbl+`
  SET lease_until=GREATEST(lease_until, pg_catalog.clock_timestamp()+($3::bigint*interval '1 millisecond'))
@@ -839,8 +863,20 @@ func (s *Store) RenewFunctionJob(ctx context.Context, jobID, leaseToken string, 
 			return ErrDeliveryLease
 		}
 		return err
-	}, guard)
-	return until, err
+	}, func() error {
+		if err := guard(); err != nil {
+			return err
+		}
+		// A tentative extension cannot authorize itself after expiry.
+		if !time.Now().Before(deadline) {
+			return ErrDeliveryLease
+		}
+		return nil
+	})
+	if err != nil {
+		return time.Time{}, err
+	}
+	return until, nil
 }
 
 func (s *Store) FinishFunctionJob(ctx context.Context, jobID, leaseToken string, outcome DeliveryOutcome, guard func() error) error {
