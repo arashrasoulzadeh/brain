@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `25a9d6b8` — 2026-12-12 14:49:29 +0330 — test: cover project persistence encoding failure and denied activation
+  Files: tests/project/persistence_encoding_failure_test.go
+- `2d9f16a7` — 2026-12-12 11:16:56 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
+- `dd6fb6dd` — 2026-12-12 14:45:37 +0330 — docs: record SQLite verification and namespace regression [skip ci]
+  Files: todo.md
 - `46a7a2eb` — 2026-12-12 14:44:47 +0330 — test: cover default project namespace isolation and persistence
   Files: tests/project/default_namespace_test.go
 - `3b09d607` — 2026-12-12 11:12:33 +0000 — docs: update changelog [skip ci]
@@ -96,10 +102,4 @@ Automatically generated from commits on main.
 - `247e5679` — 2026-12-12 13:04:24 +0330 — docs: record completed Cortex verification and coverage [skip ci]
   Files: todo.md
 - `1cb365a8` — 2026-12-12 12:32:38 +0330 — docs: record focused Cortex histogram contract verification [skip ci]
-  Files: todo.md
-- `cf1fce0c` — 2026-12-12 09:02:23 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `4c9818da` — 2026-12-12 12:32:13 +0330 — test(cortex): verify histogram bucket units and copy isolation
-  Files: tests/cortex/function_histogram_buckets_test.go
-- `ce098863` — 2026-12-12 12:30:41 +0330 — docs: record completed deployment verification and coverage [skip ci]
   Files: todo.md
