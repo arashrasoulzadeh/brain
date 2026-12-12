@@ -5,12 +5,12 @@ import (
 	"crypto/tls"
 	"encoding/json"
 	"errors"
-	"io"
 	"sync"
 	"time"
 
 	"brain/internal/execution"
 	"brain/internal/neuron"
+	"brain/internal/synapse/handshake"
 	pb "brain/proto/synapse/v1"
 
 	"google.golang.org/grpc"
@@ -53,25 +53,11 @@ func RunNeuron(ctx context.Context, address string, tlsConfig *tls.Config, cfg n
 		reg.Runtimes = append(reg.Runtimes, runtimeWire(capability))
 	}
 	// Bound the handshake even if the address is unreachable.
-	handshakeTimeout := time.AfterFunc(5*time.Second, cancel)
-	if err = stream.Send(&pb.NeuronMessage{Body: &pb.NeuronMessage_Register{Register: reg}}); err != nil {
-		// A server can reject enrollment before receiving our registration.
-		// gRPC Send returns EOF in that race; Recv carries the authoritative
-		// status. Keep the existing handshake deadline active while reading it.
-		if errors.Is(err, io.EOF) {
-			if _, receiveErr := stream.Recv(); receiveErr != nil {
-				err = receiveErr
-			}
-		}
-		handshakeTimeout.Stop()
+	first, err := handshake.Exchange(5*time.Second, cancel, func() error {
+		return stream.Send(&pb.NeuronMessage{Body: &pb.NeuronMessage_Register{Register: reg}})
+	}, stream.Recv)
+	if err != nil {
 		return err
-	}
-	first, err := stream.Recv()
-	if !handshakeTimeout.Stop() || err != nil {
-		if err != nil {
-			return err
-		}
-		return context.DeadlineExceeded
 	}
 	registered := first.GetRegistered()
 	if registered == nil || first.Version != 0 || first.SessionId != "" || first.Sequence != 0 || registered.Version != Version || !validID(registered.SessionId) || registered.MaxMessageBytes != MaxMessageBytes || registered.HeartbeatIntervalMs < 1000 || registered.HeartbeatIntervalMs > 30000 {
