@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `954862fe` — 2026-12-12 16:47:03 +0330 — test: verify persisted session binding identity and expiry fences
+  Files: tests/database/project_session_binding_postgres_test.go,tests/database/project_session_postgres_test.go
+- `e2473aa2` — 2026-12-12 16:45:59 +0330 — test: cover persisted session authentication and revocation admission
+  Files: tests/database/project_session_admission_test.go
+- `85857a43` — 2026-12-12 12:35:46 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `fced5fa8` — 2026-12-12 16:02:05 +0330 — test: verify persisted policy pin rebinding and snapshot isolation
   Files: tests/database/project_policy_postgres_test.go
 - `4db363ad` — 2026-12-12 16:01:29 +0330 — test: cover persisted project policy admission and pin binding
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `67ec15f3` — 2026-12-12 14:31:25 +0330 — fix(database): reject ambiguous relationship include JSON members
   Files: internal/database/command_json.go,tests/database/relationship_include_json_test.go
-- `acb285c8` — 2026-12-12 14:23:21 +0330 — docs: record execution UTF-8 correction and coverage [skip ci]
-  Files: todo.md
-- `d6d0c8d3` — 2026-12-12 10:53:17 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `b460b68d` — 2026-12-12 14:22:45 +0330 — fix(execution): reject malformed UTF-8 in JSON contract payloads
-  Files: internal/execution/contract.go,tests/execution/contract_utf8_test.go
