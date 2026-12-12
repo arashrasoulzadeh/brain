@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"brain/internal/synapse/handshake"
+	registrationhandshake "brain/internal/synapse/handshake"
 )
 
 func TestRegistrationExchangeErrorPrecedence(t *testing.T) {
@@ -30,7 +30,7 @@ func TestRegistrationExchangeErrorPrecedence(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			sent, received := 0, 0
-			response, err := handshake.Exchange(time.Second, cancel, func() error {
+			response, err := registrationhandshake.Exchange(time.Second, cancel, func() error {
 				sent++
 				return tc.sendErr
 			}, func() (string, error) {
@@ -66,7 +66,7 @@ func TestRegistrationExchangeDeadline(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
-			response, err := handshake.Exchange(time.Millisecond, cancel, func() error {
+			response, err := registrationhandshake.Exchange(time.Millisecond, cancel, func() error {
 				return tc.sendErr
 			}, func() (string, error) {
 				select {
