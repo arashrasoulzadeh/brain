@@ -3,6 +3,16 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `a9927c89` — 2026-12-12 13:14:13 +0330 — test(synapse): verify enrollment identity and rollover boundaries
+  Files: tests/synapse/enrollment_boundaries_test.go
+- `b0787e20` — 2026-12-12 13:07:58 +0330 — docs: identify exact Synapse coverage variance [skip ci]
+  Files: todo.md
+- `247e5679` — 2026-12-12 13:04:24 +0330 — docs: record completed Cortex verification and coverage [skip ci]
+  Files: todo.md
+- `1cb365a8` — 2026-12-12 12:32:38 +0330 — docs: record focused Cortex histogram contract verification [skip ci]
+  Files: todo.md
+- `cf1fce0c` — 2026-12-12 09:02:23 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `4c9818da` — 2026-12-12 12:32:13 +0330 — test(cortex): verify histogram bucket units and copy isolation
   Files: tests/cortex/function_histogram_buckets_test.go
 - `ce098863` — 2026-12-12 12:30:41 +0330 — docs: record completed deployment verification and coverage [skip ci]
@@ -93,13 +103,3 @@ Automatically generated from commits on main.
   Files: todo.md
 - `2d6afb30` — 2026-12-11 13:17:17 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
-- `4bc23675` — 2026-12-11 16:47:00 +0330 — test(project): cover URL identity admission boundaries
-  Files: tests/project/url_admission_boundaries_test.go
-- `f7008aa9` — 2026-12-11 13:14:50 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `b305e31a` — 2026-12-11 16:44:13 +0330 — test(mcp): exercise JSON-RPC dispatch and confirmation boundaries
-  Files: tests/router/mcp_dispatch_boundaries_test.go
-- `c73bbf11` — 2026-12-11 13:04:26 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `512142c4` — 2026-12-11 16:33:26 +0330 — docs: record completed CI and MCP transport verification [skip ci]
-  Files: todo.md
