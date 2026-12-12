@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"sync"
 
 	"brain/internal/sqliteconfig"
 
@@ -14,7 +15,10 @@ import (
 
 var ErrStorageTableRequired = errors.New("storage table required")
 
-type SQLiteStorage struct{ db *sql.DB }
+type SQLiteStorage struct {
+	db       *sql.DB
+	appendMu sync.Mutex
+}
 
 type sqliteExecutor interface {
 	Exec(query string, args ...any) (sql.Result, error)
@@ -199,6 +203,11 @@ func sqliteRows(db sqliteExecutor, projectID, table string) ([]map[string]any, e
 }
 
 func (s *SQLiteStorage) Append(projectID, table string, row map[string]any) error {
+	// Queue direct appends on this handle rather than opening a competing
+	// SQLite writer connection for every goroutine. Other handles/processes
+	// still coordinate through the atomic statement and busy timeout.
+	s.appendMu.Lock()
+	defer s.appendMu.Unlock()
 	return appendSQLiteRow(s.db, projectID, table, row)
 }
 
