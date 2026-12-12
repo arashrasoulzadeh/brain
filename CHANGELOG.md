@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `477cb874` — 2026-12-12 14:58:13 +0330 — test: cover SQLite project initialization failures and repair
+  Files: tests/project/sqlite_initialization_test.go
+- `e77bf459` — 2026-12-12 14:55:34 +0330 — docs: record project coverage and SQLite corruption regression [skip ci]
+  Files: todo.md
+- `bd4c6355` — 2026-12-12 11:25:26 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `0c014bee` — 2026-12-12 14:54:33 +0330 — test: cover SQLite project corruption and closed-store boundaries
   Files: tests/project/sqlite_corruption_test.go
 - `50227683` — 2026-12-12 14:52:13 +0330 — docs: record persistence encoding regression and SQLite test result [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `24e34722` — 2026-12-12 13:21:46 +0330 — test(synapse): fence host handlers to accepted project leases
   Files: tests/synapse/host_handler_boundary_test.go
-- `e4c1916d` — 2026-12-12 13:14:34 +0330 — docs: record focused Synapse enrollment verification [skip ci]
-  Files: todo.md
-- `043b0a66` — 2026-12-12 09:44:24 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `a9927c89` — 2026-12-12 13:14:13 +0330 — test(synapse): verify enrollment identity and rollover boundaries
-  Files: tests/synapse/enrollment_boundaries_test.go
