@@ -77,7 +77,7 @@ func commandJSONMember(shape commandJSONShape, name string) commandJSONShape {
 		switch name {
 		case "filters":
 			return commandJSONPredicate
-		case "order_by", "metrics", "rows":
+		case "order_by", "metrics", "rows", "include":
 			return commandJSONStruct
 		case "operations":
 			return commandJSONChild
