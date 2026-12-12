@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 var (
@@ -87,12 +88,18 @@ func present(value string) bool {
 	return strings.TrimSpace(value) != "" && len(value) <= 1024
 }
 
+// JSON syntax validation alone accepts malformed UTF-8 in strings. Reject it
+// before different runtimes can interpret or replace the original bytes.
+func validExecutionJSON(payload json.RawMessage) bool {
+	return utf8.Valid(payload) && json.Valid(payload)
+}
+
 func (r Request) Validate(now time.Time) error {
 	if !present(r.ID) || !present(r.TraceID) || !present(r.ProjectID) || r.ParentID == r.ID || (r.ParentID != "" && !present(r.ParentID)) ||
 		r.Auth.ProjectID != r.ProjectID || !present(r.Auth.OriginalCaller) || !present(r.Auth.Caller) || !present(r.Auth.Capability) ||
 		(r.Artifact.ProjectID != "" && r.Artifact.ProjectID != r.ProjectID) || !present(r.Artifact.ID) || !validVersion(r.Artifact.Version) || !digest.MatchString(r.Artifact.Digest) || !present(r.Artifact.Entrypoint) ||
 		!present(r.Runtime.Kind) || !present(r.Runtime.Profile) || r.Deadline.IsZero() || r.Limits.CPUTime <= 0 || r.Limits.MemoryBytes <= 0 || r.Limits.InputBytes <= 0 || r.Limits.OutputBytes <= 0 ||
-		!json.Valid(r.Input) || int64(len(r.Input)) > r.Limits.InputBytes || (len(r.Context) != 0 && !json.Valid(r.Context)) || int64(len(r.Context)) > r.Limits.InputBytes-int64(len(r.Input)) ||
+		!validExecutionJSON(r.Input) || int64(len(r.Input)) > r.Limits.InputBytes || (len(r.Context) != 0 && !validExecutionJSON(r.Context)) || int64(len(r.Context)) > r.Limits.InputBytes-int64(len(r.Input)) ||
 		(r.Idempotent && !present(r.IdempotencyKey)) || (r.IdempotencyKey != "" && !present(r.IdempotencyKey)) {
 		return ErrInvalidRequest
 	}
@@ -136,7 +143,7 @@ func (v Result) Validate(r Request, assignedWorker string) error {
 		return ErrInvalidResult
 	}
 	if v.Status == Succeeded {
-		if v.Error != nil || !json.Valid(v.Output) {
+		if v.Error != nil || !validExecutionJSON(v.Output) {
 			return ErrInvalidResult
 		}
 	} else if v.Status == Failed || v.Status == Cancelled {
@@ -154,7 +161,7 @@ func (v Result) Validate(r Request, assignedWorker string) error {
 		return ErrInvalidResult
 	}
 	for _, effect := range v.Effects {
-		if !json.Valid(effect) || int64(len(effect)) > remaining {
+		if !validExecutionJSON(effect) || int64(len(effect)) > remaining {
 			return ErrInvalidResult
 		}
 		remaining -= int64(len(effect))
