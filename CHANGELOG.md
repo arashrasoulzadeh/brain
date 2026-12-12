@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `e680566a` — 2026-12-12 13:55:17 +0330 — test(cortex): verify operator drain cancellation and capacity boundaries
+  Files: tests/cortex/management_boundaries_test.go
+- `d8e7f459` — 2026-12-12 13:47:52 +0330 — docs: record Cortex restore verification and CI build correction [skip ci]
+  Files: todo.md
+- `70cec98c` — 2026-12-12 10:17:28 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `a998339a` — 2026-12-12 13:47:17 +0330 — fix(test): disambiguate Synapse registration handshake import
   Files: tests/synapse/registration_exchange_test.go
 - `80b88f43` — 2026-12-12 10:16:31 +0000 — docs: update changelog [skip ci]
@@ -96,10 +102,4 @@ Automatically generated from commits on main.
 - `9f339bd9` — 2026-12-11 18:25:23 +0330 — test(database): cover legacy stream limits and failure propagation
   Files: tests/database/legacy_stream_boundaries_test.go
 - `3834645f` — 2026-12-11 14:25:49 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `35b890ae` — 2026-12-11 17:54:33 +0330 — docs: record verified builder and query coverage evidence [skip ci]
-  Files: todo.md
-- `4cd413df` — 2026-12-11 17:54:18 +0330 — test(database): cover query filter and composite cursor admission
-  Files: tests/database/query_admission_boundaries_test.go
-- `4e58f236` — 2026-12-11 13:33:40 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
