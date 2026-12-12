@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `46a7a2eb` — 2026-12-12 14:44:47 +0330 — test: cover default project namespace isolation and persistence
+  Files: tests/project/default_namespace_test.go
+- `3b09d607` — 2026-12-12 11:12:33 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
+- `ea849018` — 2026-12-12 14:40:13 +0330 — docs: record database verification and SQLite contention correction [skip ci]
+  Files: todo.md
 - `54c5970c` — 2026-12-12 14:39:23 +0330 — fix(storage): serialize direct SQLite appends per handle
   Files: internal/plugin/sqlite_storage.go
 - `530efd23` — 2026-12-12 11:04:49 +0000 — docs: update changelog [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: tests/cortex/function_histogram_buckets_test.go
 - `ce098863` — 2026-12-12 12:30:41 +0330 — docs: record completed deployment verification and coverage [skip ci]
   Files: todo.md
-- `8ce57b57` — 2026-12-12 11:59:02 +0330 — docs: record deployment test isolation and latest coverage [skip ci]
-  Files: todo.md
-- `86586cf1` — 2026-12-12 08:28:43 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `2d65e61b` — 2026-12-12 11:58:30 +0330 — fix(test): isolate deployment write fault and retain subprocess coverage
-  Files: .github/workflows/coverage.yml,tests/deploy/record_write_limit_linux_test.go
