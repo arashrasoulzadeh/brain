@@ -3,6 +3,14 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `4829788c` — 2026-12-12 14:04:58 +0330 — fix(cortex): preserve combined result budget when adding profiling
+  Files: internal/cortex/scheduler.go,tests/cortex/function_profile_budget_test.go
+- `f5acc748` — 2026-12-12 14:00:49 +0330 — fix(docs): restore unique checklist after verification note insertion [skip ci]
+  Files: todo.md
+- `612ea913` — 2026-12-12 14:00:11 +0330 — docs: record Cortex histogram and full test verification [skip ci]
+  Files: todo.md
+- `c2487913` — 2026-12-12 10:29:46 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `91354f3b` — 2026-12-12 13:59:23 +0330 — test(cortex): verify complete warm and cold stage histogram inventory
   Files: tests/cortex/function_histogram_observations_test.go
 - `93ddcb3c` — 2026-12-12 10:28:25 +0000 — docs: update changelog [skip ci]
@@ -95,11 +103,3 @@ Automatically generated from commits on main.
   Files: internal/cli/cli.go,tests/cli/argument_boundaries_test.go
 - `38447c4c` — 2026-12-12 01:25:06 +0330 — test(cli): exercise MCP remote transport and default streams
   Files: tests/cli/default_streams_test.go,tests/cli/mcp_execution_test.go
-- `969e60f8` — 2026-12-11 21:52:19 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `26634530` — 2026-12-12 01:19:45 +0330 — docs: record CLI regression verification and latest CI [skip ci]
-  Files: todo.md
-- `9749968c` — 2026-12-12 01:19:25 +0330 — test(cli): exercise admission, scope and credential precedence
-  Files: tests/cli/admission_test.go
-- `dda08b45` — 2026-12-11 21:48:56 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
