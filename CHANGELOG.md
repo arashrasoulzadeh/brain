@@ -3,6 +3,10 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `7824bb0a` — 2026-12-12 11:35:15 +0330 — test(execution): verify runtime digest filesystem failures
+  Files: tests/execution/runtime_identity_filesystem_linux_test.go
+- `812b9295` — 2026-12-12 08:02:16 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `fb425bb6` — 2026-12-12 11:31:58 +0330 — test(deploy): verify atomic release records survive write failure
   Files: tests/deploy/record_write_limit_linux_test.go
 - `d370db3c` — 2026-12-12 01:53:05 +0330 — docs: record MCP protocol and short-write regression verification [skip ci]
@@ -99,7 +103,3 @@ Automatically generated from commits on main.
   Files: tests/operator/recent_auth_boundaries_test.go
 - `9d60c5d9` — 2026-12-11 10:37:37 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
-- `0f7a6afb` — 2026-12-11 14:06:09 +0330 — docs: record runtime integrity and transient catalog verification [skip ci]
-  Files: todo.md
-- `838586a2` — 2026-12-11 14:05:49 +0330 — test(execution): verify transient catalog scope and capacity fences
-  Files: tests/execution/transient_catalog_admission_test.go
