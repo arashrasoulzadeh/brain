@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `4fe2ec08` — 2026-12-12 15:49:02 +0330 — fix: withhold workflow definitions on transaction failure
+  Files: internal/database/workflows.go,tests/database/durable_functions_workflows_postgres_test.go
+- `2d95f6cd` — 2026-12-12 12:09:00 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
+- `f87bbc32` — 2026-12-12 15:36:07 +0330 — docs: record function job completion and transaction result fencing [skip ci]
+  Files: todo.md
 - `823cc563` — 2026-12-12 15:35:33 +0330 — fix: withhold function transaction results on authorization failure
   Files: internal/database/function_triggers.go,tests/database/durable_functions_workflows_postgres_test.go
 - `77f716f4` — 2026-12-12 12:05:21 +0000 — docs: update changelog [skip ci]
@@ -96,10 +102,4 @@ Automatically generated from commits on main.
 - `87f39b09` — 2026-12-12 14:16:59 +0330 — test(cortex): verify nested parent admission and revocation matrix
   Files: tests/cortex/parent_admission_matrix_test.go
 - `4f61efaa` — 2026-12-12 14:11:08 +0330 — docs: record parent assignment lifetime fix and CI evidence [skip ci]
-  Files: todo.md
-- `0d520e5f` — 2026-12-12 10:40:44 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `4f1c55f5` — 2026-12-12 14:10:25 +0330 — fix(cortex): fence child results to original parent assignment
-  Files: internal/cortex/scheduler.go,tests/cortex/parent_reuse_fence_test.go
-- `d571e253` — 2026-12-12 14:05:45 +0330 — docs: record combined result budget fix and latest CI coverage [skip ci]
   Files: todo.md
