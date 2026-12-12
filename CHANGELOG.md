@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `2d65e61b` — 2026-12-12 11:58:30 +0330 — fix(test): isolate deployment write fault and retain subprocess coverage
+  Files: .github/workflows/coverage.yml,tests/deploy/record_write_limit_linux_test.go
+- `37886f22` — 2026-12-12 11:35:46 +0330 — docs: record MCP CI and filesystem failure verification [skip ci]
+  Files: todo.md
+- `de105129` — 2026-12-12 08:05:38 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `7824bb0a` — 2026-12-12 11:35:15 +0330 — test(execution): verify runtime digest filesystem failures
   Files: tests/execution/runtime_identity_filesystem_linux_test.go
 - `812b9295` — 2026-12-12 08:02:16 +0000 — docs: update changelog [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: todo.md
 - `f4f6a5d8` — 2026-12-11 14:14:26 +0330 — fix(project): reject malformed queries before scoped HTTP dispatch
   Files: internal/project/url_middleware.go,tests/project/url_query_boundary_test.go
-- `6c698d56` — 2026-12-11 10:41:46 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `7d9a58d9` — 2026-12-11 14:09:59 +0330 — test(operator): verify recent authentication scope and expiry fences
-  Files: tests/operator/recent_auth_boundaries_test.go
-- `9d60c5d9` — 2026-12-11 10:37:37 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
