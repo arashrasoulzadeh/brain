@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `22f3422d` — 2026-12-12 15:13:32 +0330 — test: reject invalid persisted project identities at URL boundary
+  Files: tests/project/sqlite_invalid_identity_test.go
+- `35fc280c` — 2026-12-12 15:12:26 +0330 — docs: record concurrent configuration correction and latest coverage [skip ci]
+  Files: todo.md
+- `69c130cd` — 2026-12-12 11:42:05 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `9b8bf1b7` — 2026-12-12 15:11:48 +0330 — fix: preserve omitted fields across concurrent SQLite configuration
   Files: internal/project/project_namespace.go,tests/project/sqlite_configuration_merge_test.go
 - `e497a709` — 2026-12-12 15:08:43 +0330 — docs: record atomic namespace writes and initialization verification [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `e680566a` — 2026-12-12 13:55:17 +0330 — test(cortex): verify operator drain cancellation and capacity boundaries
   Files: tests/cortex/management_boundaries_test.go
-- `d8e7f459` — 2026-12-12 13:47:52 +0330 — docs: record Cortex restore verification and CI build correction [skip ci]
-  Files: todo.md
-- `70cec98c` — 2026-12-12 10:17:28 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `a998339a` — 2026-12-12 13:47:17 +0330 — fix(test): disambiguate Synapse registration handshake import
-  Files: tests/synapse/registration_exchange_test.go
