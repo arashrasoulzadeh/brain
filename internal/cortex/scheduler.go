@@ -97,7 +97,7 @@ type assignment struct {
 	started    time.Time
 	wait       time.Duration
 	scope      execution.ParentScope
-	parent     string
+	parent     *assignment
 	deadline   time.Time
 	ctx        context.Context
 	parentStop func() bool
@@ -295,7 +295,7 @@ func (s *Scheduler) Execute(ctx context.Context, req execution.Request) (executi
 		}
 		if req.ParentID != "" {
 			parent := s.active[req.ParentID]
-			if parent == nil || !hasParent || parent.scope != scope || parent.parent != "" || parent.ctx.Err() != nil ||
+			if parent == nil || !hasParent || parent.scope != scope || parent.parent != nil || parent.ctx.Err() != nil ||
 				scope.TraceID != req.TraceID || scope.ProjectID != req.ProjectID ||
 				scope.OriginalCaller != req.Auth.OriginalCaller || scope.Caller != req.Auth.Caller ||
 				req.Deadline.After(parent.deadline) {
@@ -321,8 +321,9 @@ func (s *Scheduler) Execute(ctx context.Context, req execution.Request) (executi
 			}
 			runCtx, stop := context.WithCancelCause(ctx)
 			started := time.Now()
-			a := &assignment{session: w, project: req.ProjectID, cancel: stop, started: started, wait: started.Sub(arrived), scope: execution.ScopeOf(req), parent: req.ParentID, deadline: req.Deadline, ctx: runCtx}
+			a := &assignment{session: w, project: req.ProjectID, cancel: stop, started: started, wait: started.Sub(arrived), scope: execution.ScopeOf(req), deadline: req.Deadline, ctx: runCtx}
 			if parent := s.active[req.ParentID]; parent != nil {
+				a.parent = parent
 				a.parentStop = context.AfterFunc(parent.ctx, func() { stop(context.Cause(parent.ctx)) })
 			}
 			s.lastAssigned = w.id
@@ -381,12 +382,21 @@ func (s *Scheduler) run(ctx context.Context, req execution.Request, a *assignmen
 	}
 	s.signalLocked()
 	cause := context.Cause(ctx)
-	if a.parent != "" && s.active[a.parent] == nil && cause == nil {
-		cause = context.Canceled
+	// A reused execution ID cannot renew the authority of an old child.
+	// Check the original assignment even if its cancellation callback has
+	// not run yet.
+	if a.parent != nil && cause == nil {
+		cause = context.Cause(a.parent.ctx)
+		if cause == nil && s.active[a.parent.scope.ID] != a.parent {
+			cause = context.Canceled
+		}
 	}
 	trace := s.telemetry.finish(req, a, result, err, cause)
 	store := s.telemetry.store
 	assignmentElapsed := time.Since(a.started)
+	// Revoke descendant authority before potentially slow history writes.
+	// The terminal result's cause was captured above, before cancellation.
+	a.cancel(nil)
 	s.mu.Unlock()
 	s.persistTrace(store, trace)
 	if cause == nil && err == nil && req.Runtime.Kind == execution.UserFunctionRuntimeKind && result.Status == execution.Succeeded {
