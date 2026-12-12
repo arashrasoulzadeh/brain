@@ -221,7 +221,10 @@ func (s *Store) GetWorkflowDefinition(ctx context.Context, name string, version 
 		out.Enabled = enabled
 		return nil
 	}, guard)
-	return out, err
+	if err != nil {
+		return WorkflowDefinition{}, err
+	}
+	return out, nil
 }
 
 func normalizeWorkflowInput(input json.RawMessage) (json.RawMessage, error) {

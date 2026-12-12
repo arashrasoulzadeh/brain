@@ -361,6 +361,16 @@ func verifyDurableFunctionsAndWorkflows(t *testing.T, ctx context.Context, admin
 		if err := store.SaveWorkflowDefinition(trigCtx, def, allow); err != nil {
 			t.Fatalf("save workflow def: %v", err)
 		}
+		if got, err := store.GetWorkflowDefinition(trigCtx, def.WorkflowName, def.Version, denyResult); !errors.Is(err, deniedResult) || !reflect.DeepEqual(got, database.WorkflowDefinition{}) {
+			t.Fatalf("revoked workflow definition read returned data: %v", err)
+		}
+		otherWorkflowCtx := project.WithCaller(ctx, beta, database.FunctionTriggerPrincipal)
+		if got, err := store.GetWorkflowDefinition(otherWorkflowCtx, def.WorkflowName, def.Version, allow); !errors.Is(err, database.ErrConflict) || !reflect.DeepEqual(got, database.WorkflowDefinition{}) {
+			t.Fatalf("cross-project workflow definition read returned data: %v", err)
+		}
+		if got, err := store.GetWorkflowDefinition(trigCtx, def.WorkflowName, def.Version, allow); err != nil || !reflect.DeepEqual(got, def) {
+			t.Fatalf("authorized workflow definition unavailable: %v", err)
+		}
 		run1, err := store.StartWorkflowRun(trigCtx, "order_approval", 1, "operator:alice", "wf-run-idem-1", json.RawMessage(`{"order":"ord-1"}`), allow)
 		if err != nil {
 			t.Fatalf("start workflow run: %v", err)
