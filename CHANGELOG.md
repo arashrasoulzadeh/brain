@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `15635ee7` — 2026-12-12 13:46:20 +0330 — test(cortex): verify atomic persistence restore failure boundaries
+  Files: tests/cortex/persistence_restore_boundaries_test.go
+- `dab9e1b0` — 2026-12-12 13:37:13 +0330 — docs: record deterministic registration verification [skip ci]
+  Files: todo.md
+- `b6374b40` — 2026-12-12 10:06:51 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `1d486c7e` — 2026-12-12 13:36:37 +0330 — refactor(synapse): make registration exchange error paths deterministic
   Files: internal/synapse/grpc_client.go,internal/synapse/handshake/exchange.go tests/synapse/registration_exchange_test.go
 - `983cfd20` — 2026-12-12 13:22:34 +0330 — docs: record Synapse coverage and host handler isolation [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: todo.md
 - `933390ce` — 2026-12-11 17:03:20 +0330 — test(database): cover mutation metadata and upsert permissions
   Files: tests/database/mutation_metadata_boundaries_test.go
-- `97b7f4f4` — 2026-12-11 13:33:13 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `eef81b20` — 2026-12-11 17:01:58 +0330 — test(database): cover wire normalization and scalar binding boundaries
-  Files: tests/database/value_boundaries_test.go
-- `3fcd3067` — 2026-12-11 13:23:25 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
