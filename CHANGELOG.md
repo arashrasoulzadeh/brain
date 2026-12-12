@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `3cc3b819` — 2026-12-12 14:34:31 +0330 — fix(database): reject unsupported credential relationship reads
+  Files: internal/database/server_credential_command.go,tests/database/server_credential_command_test.go
+- `fe6a691e` — 2026-12-12 14:32:34 +0330 — docs: record relationship JSON correction and CI evidence [skip ci]
+  Files: todo.md
+- `972b74a5` — 2026-12-12 11:01:39 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `67ec15f3` — 2026-12-12 14:31:25 +0330 — fix(database): reject ambiguous relationship include JSON members
   Files: internal/database/command_json.go,tests/database/relationship_include_json_test.go
 - `acb285c8` — 2026-12-12 14:23:21 +0330 — docs: record execution UTF-8 correction and coverage [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: todo.md
 - `de105129` — 2026-12-12 08:05:38 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
-- `7824bb0a` — 2026-12-12 11:35:15 +0330 — test(execution): verify runtime digest filesystem failures
-  Files: tests/execution/runtime_identity_filesystem_linux_test.go
-- `812b9295` — 2026-12-12 08:02:16 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `fb425bb6` — 2026-12-12 11:31:58 +0330 — test(deploy): verify atomic release records survive write failure
-  Files: tests/deploy/record_write_limit_linux_test.go
