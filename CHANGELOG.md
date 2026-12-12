@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `cdcb678b` — 2026-12-12 15:22:18 +0330 — test: cover SQLite namespace constraint failure recovery
+  Files: tests/project/sqlite_namespace_constraint_test.go
+- `be025491` — 2026-12-12 11:48:23 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
+- `12faa64c` — 2026-12-12 15:13:48 +0330 — docs: record invalid identity regression and atomic write verification [skip ci]
+  Files: todo.md
 - `22f3422d` — 2026-12-12 15:13:32 +0330 — test: reject invalid persisted project identities at URL boundary
   Files: tests/project/sqlite_invalid_identity_test.go
 - `35fc280c` — 2026-12-12 15:12:26 +0330 — docs: record concurrent configuration correction and latest coverage [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `6498ee8f` — 2026-12-12 13:57:10 +0330 — docs: record Cortex management and ancestry coverage [skip ci]
   Files: todo.md
-- `f6d41cd4` — 2026-12-12 13:56:47 +0330 — test(cortex): fence nested ancestry and detached child lifetime
-  Files: tests/cortex/nested_ancestry_boundaries_test.go
-- `88a74c6b` — 2026-12-12 10:25:28 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `e680566a` — 2026-12-12 13:55:17 +0330 — test(cortex): verify operator drain cancellation and capacity boundaries
-  Files: tests/cortex/management_boundaries_test.go
