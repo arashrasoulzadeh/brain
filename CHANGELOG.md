@@ -3,6 +3,14 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `fced5fa8` — 2026-12-12 16:02:05 +0330 — test: verify persisted policy pin rebinding and snapshot isolation
+  Files: tests/database/project_policy_postgres_test.go
+- `4db363ad` — 2026-12-12 16:01:29 +0330 — test: cover persisted project policy admission and pin binding
+  Files: tests/database/project_policy_admission_test.go
+- `cb6b0923` — 2026-12-12 12:19:50 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
+- `5cce58a0` — 2026-12-12 15:49:32 +0330 — docs: record workflow result fencing and PostgreSQL renewal verification [skip ci]
+  Files: todo.md
 - `4fe2ec08` — 2026-12-12 15:49:02 +0330 — fix: withhold workflow definitions on transaction failure
   Files: internal/database/workflows.go,tests/database/durable_functions_workflows_postgres_test.go
 - `2d95f6cd` — 2026-12-12 12:09:00 +0000 — docs: update changelog [skip ci]
@@ -95,11 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `b460b68d` — 2026-12-12 14:22:45 +0330 — fix(execution): reject malformed UTF-8 in JSON contract payloads
   Files: internal/execution/contract.go,tests/execution/contract_utf8_test.go
-- `7cd3e725` — 2026-12-12 14:20:03 +0330 — docs: record nested admission regression and latest CI evidence [skip ci]
-  Files: todo.md
-- `515b4de1` — 2026-12-12 10:47:50 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `87f39b09` — 2026-12-12 14:16:59 +0330 — test(cortex): verify nested parent admission and revocation matrix
-  Files: tests/cortex/parent_admission_matrix_test.go
-- `4f61efaa` — 2026-12-12 14:11:08 +0330 — docs: record parent assignment lifetime fix and CI evidence [skip ci]
-  Files: todo.md
