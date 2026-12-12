@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `87f39b09` — 2026-12-12 14:16:59 +0330 — test(cortex): verify nested parent admission and revocation matrix
+  Files: tests/cortex/parent_admission_matrix_test.go
+- `4f61efaa` — 2026-12-12 14:11:08 +0330 — docs: record parent assignment lifetime fix and CI evidence [skip ci]
+  Files: todo.md
+- `0d520e5f` — 2026-12-12 10:40:44 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `4f1c55f5` — 2026-12-12 14:10:25 +0330 — fix(cortex): fence child results to original parent assignment
   Files: internal/cortex/scheduler.go,tests/cortex/parent_reuse_fence_test.go
 - `d571e253` — 2026-12-12 14:05:45 +0330 — docs: record combined result budget fix and latest CI coverage [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `531d973a` — 2026-12-12 01:49:24 +0330 — docs: record CLI CI and MCP regression verification [skip ci]
   Files: todo.md
-- `a602ed0e` — 2026-12-12 01:48:44 +0330 — fix(mcp): suppress error responses to notifications
-  Files: internal/mcp/server.go,tests/router/mcp_notification_errors_test.go
-- `d68c1caf` — 2026-12-12 01:47:43 +0330 — fix(mcp): validate arguments before discovery and preserve confirmation
-  Files: internal/mcp/server.go,tests/router/mcp_argument_admission_test.go
-- `839e4e7c` — 2026-12-11 21:59:51 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
