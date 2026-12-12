@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `91354f3b` — 2026-12-12 13:59:23 +0330 — test(cortex): verify complete warm and cold stage histogram inventory
+  Files: tests/cortex/function_histogram_observations_test.go
+- `93ddcb3c` — 2026-12-12 10:28:25 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
+- `6498ee8f` — 2026-12-12 13:57:10 +0330 — docs: record Cortex management and ancestry coverage [skip ci]
+  Files: todo.md
 - `f6d41cd4` — 2026-12-12 13:56:47 +0330 — test(cortex): fence nested ancestry and detached child lifetime
   Files: tests/cortex/nested_ancestry_boundaries_test.go
 - `88a74c6b` — 2026-12-12 10:25:28 +0000 — docs: update changelog [skip ci]
@@ -96,10 +102,4 @@ Automatically generated from commits on main.
 - `9749968c` — 2026-12-12 01:19:25 +0330 — test(cli): exercise admission, scope and credential precedence
   Files: tests/cli/admission_test.go
 - `dda08b45` — 2026-12-11 21:48:56 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `e6221a69` — 2026-12-12 01:18:26 +0330 — fix(cli): report response output failures without repeating dispatch
-  Files: internal/cli/cli.go,tests/cli/call_output_test.go
-- `51d0c21c` — 2026-12-11 18:26:20 +0330 — docs: record legacy import boundary verification and latest CI [skip ci]
-  Files: todo.md
-- `c042a976` — 2026-12-11 14:55:37 +0000 — docs: update changelog [skip ci]
   Files: CHANGELOG.md
