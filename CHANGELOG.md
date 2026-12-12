@@ -3,6 +3,12 @@
 Automatically generated from commits on main.
 
 ## Unreleased
+- `67ec15f3` — 2026-12-12 14:31:25 +0330 — fix(database): reject ambiguous relationship include JSON members
+  Files: internal/database/command_json.go,tests/database/relationship_include_json_test.go
+- `acb285c8` — 2026-12-12 14:23:21 +0330 — docs: record execution UTF-8 correction and coverage [skip ci]
+  Files: todo.md
+- `d6d0c8d3` — 2026-12-12 10:53:17 +0000 — docs: update changelog [skip ci]
+  Files: CHANGELOG.md
 - `b460b68d` — 2026-12-12 14:22:45 +0330 — fix(execution): reject malformed UTF-8 in JSON contract payloads
   Files: internal/execution/contract.go,tests/execution/contract_utf8_test.go
 - `7cd3e725` — 2026-12-12 14:20:03 +0330 — docs: record nested admission regression and latest CI evidence [skip ci]
@@ -97,9 +103,3 @@ Automatically generated from commits on main.
   Files: CHANGELOG.md
 - `fb425bb6` — 2026-12-12 11:31:58 +0330 — test(deploy): verify atomic release records survive write failure
   Files: tests/deploy/record_write_limit_linux_test.go
-- `d370db3c` — 2026-12-12 01:53:05 +0330 — docs: record MCP protocol and short-write regression verification [skip ci]
-  Files: todo.md
-- `d34830fd` — 2026-12-11 22:22:52 +0000 — docs: update changelog [skip ci]
-  Files: CHANGELOG.md
-- `7b1388fd` — 2026-12-12 01:52:32 +0330 — fix(mcp): stop stdio dispatch after truncated response
-  Files: internal/mcp/stdio.go,tests/router/mcp_stdio_short_write_test.go
