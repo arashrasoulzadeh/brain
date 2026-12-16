@@ -47,7 +47,7 @@ export function inspectLeague(context: PluginContext, input: unknown) {
 
 function standings(league: League, userId?: string) {
   const ordered: RankedScore[] = [...league.scores]
-    .sort((a, b) => b.score - a.score || (a.userId < b.userId ? -1 : a.userId > b.userId ? 1 : 0))
+    .sort((a, b) => b.score - a.score || (Number(a.userId > b.userId) - Number(a.userId < b.userId)))
     .map((entry, index) => ({ ...entry, rank: index + 1 }));
   return {
     leagueId: league.leagueId,
@@ -84,13 +84,13 @@ function projectPlayer(project: string, userId: unknown): userId is string {
 }
 
 function requirePlayer(context: PluginContext, capability: string, leagueId: string): string {
-  const caller = context.auth?.caller;
-  if (!caller?.authenticated || caller.kind !== "user" ||
-      !projectPlayer(context.project.id, caller.id) ||
-      !context.auth?.can(capability, leagueId)) {
+  const auth = context.auth;
+  if (!auth || !auth.caller.authenticated || auth.caller.kind !== "user" ||
+      !projectPlayer(context.project.id, auth.caller.id) ||
+      !auth.can(capability, leagueId)) {
     throw new Error("player authorization required");
   }
-  return caller.id;
+  return auth.caller.id;
 }
 
 function storedLeague(context: PluginContext, payload: Record<string, unknown>, leagueId: string): League {

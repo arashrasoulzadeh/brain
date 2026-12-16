@@ -34,8 +34,12 @@ func TestLeaderboardRoutesFenceProjectAndSession(t *testing.T) {
 	}}
 	calls := 0
 	revokeSession, compete := false, false
+	var overridePayload string
 	worker := &storageCommitWorker{handle: func(req plugin.WorkerRequest) plugin.WorkerResponse {
 		calls++
+		if overridePayload != "" {
+			return plugin.WorkerResponse{Protocol: req.Protocol, Success: true, Payload: []byte(overridePayload)}
+		}
 		var input struct {
 			LeagueID string         `json:"leagueId"`
 			Name     string         `json:"name"`
@@ -74,6 +78,11 @@ func TestLeaderboardRoutesFenceProjectAndSession(t *testing.T) {
 			envelope["state"] = input.State
 			result["score"] = input.Score
 		case "leaderboards.read", "leaderboards.inspect":
+			if compete {
+				if err := storage.PutState(req.ProjectID, "leaderboards", "gold", map[string]any{"projectId": req.ProjectID, "leagueId": "gold", "name": "Read race", "scores": []any{}}); err != nil {
+					t.Fatal(err)
+				}
+			}
 			if input.State["projectId"] != req.ProjectID {
 				t.Fatal("foreign league snapshot reached read worker")
 			}
@@ -125,6 +134,9 @@ func TestLeaderboardRoutesFenceProjectAndSession(t *testing.T) {
 	}
 	const scorePath = "/leaderboards/leagues/gold/score"
 	const readPath = "/leaderboards/leagues/gold"
+	if _, err := invoke("alpha", "GET", readPath, `{"leagueId":"gold"}`, token); !errors.Is(err, plugin.ErrStoredResourceMissing) {
+		t.Fatalf("missing league read: %v", err)
+	}
 	for _, project := range []string{"alpha", "beta"} {
 		if response, err := create(project, project+" Gold"); err != nil || !response.Success || strings.Contains(string(response.Payload), "state") {
 			t.Fatalf("create %s: %+v %v", project, response, err)
@@ -158,6 +170,27 @@ func TestLeaderboardRoutesFenceProjectAndSession(t *testing.T) {
 			t.Fatalf("project standings: %+v %v", response, err)
 		}
 	}
+	inspect, err := r.InvokeAsOperator(plugin.WorkerRequest{Protocol: 1, ProjectID: "alpha", PluginID: leaderboards.ID, Version: leaderboards.Version, Operation: "leaderboards.inspect", Payload: []byte(`{"leagueId":"gold","project_id":"alpha"}`)}, "root")
+	if err != nil || !inspect.Success || !strings.Contains(string(inspect.Payload), "alpha Gold") {
+		t.Fatalf("operator inspection: %+v %v", inspect, err)
+	}
+	for _, payload := range []string{
+		`{"result":null}`,
+		`{"result":{"leagueId":"silver"}}`,
+		`{"result":{"leagueId":"gold"},"state":{"projectId":"beta","leagueId":"gold"}}`,
+		`{"result":{"leagueId":"gold"},"state":{"projectId":"alpha","leagueId":"silver"}}`,
+		`{"result":{"leagueId":"gold"},"state":null}`,
+	} {
+		overridePayload = payload
+		if _, err := invoke("alpha", "PUT", scorePath, `{"leagueId":"gold","score":99}`, token); !errors.Is(err, plugin.ErrInvalidWorkerRequest) {
+			t.Fatalf("invalid worker output accepted: %s %v", payload, err)
+		}
+	}
+	overridePayload = `{"result":{"leagueId":"gold"},"state":{}}`
+	if _, err := invoke("alpha", "GET", readPath, `{"leagueId":"gold"}`, token); !errors.Is(err, plugin.ErrInvalidWorkerRequest) {
+		t.Fatalf("read returned state: %v", err)
+	}
+	overridePayload = ""
 	state, err := storage.State("beta", "leaderboards", "gold")
 	if err != nil || len(state["scores"].([]any)) != 0 {
 		t.Fatalf("foreign project score changed: %+v %v", state, err)
@@ -182,6 +215,17 @@ func TestLeaderboardRoutesFenceProjectAndSession(t *testing.T) {
 	state, err = storage.State("alpha", "leaderboards", "gold")
 	if err != nil || state["name"] != "Competing" {
 		t.Fatalf("competing state was overwritten: %+v %v", state, err)
+	}
+	compete = true
+	if _, err := invoke("alpha", "GET", readPath, `{"leagueId":"gold"}`, token); !errors.Is(err, plugin.ErrModelConflict) {
+		t.Fatalf("stale leaderboard read accepted: %v", err)
+	}
+	compete = false
+	if err := storage.PutState("beta", "leaderboards", "gold", map[string]any{"name": strings.Repeat("x", 512*1024)}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := invoke("beta", "GET", readPath, `{"leagueId":"gold"}`, token); !errors.Is(err, plugin.ErrModelSchema) {
+		t.Fatalf("oversized snapshot accepted: %v", err)
 	}
 	inventory, err := r.AdminInventoryAsOperator("root", "alpha", leaderboards.ID, leaderboards.Version, "leagues", "", 10)
 	if err != nil || len(inventory.Rows) != 1 || inventory.Rows[0].Key != "gold" {
