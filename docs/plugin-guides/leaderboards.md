@@ -19,7 +19,7 @@ Use the project's base URL and a Bearer user session.
 | GET /{project}/leaderboards/leagues/gold | none | leagueId, name, top10, current, totalPlayers |
 | GET /{project}/leaderboards/leagues/gold/admin (operator) | none | top10, totalPlayers and league details |
 
-Responses use the normal host HTTP envelope. Each ranked entry has rank, userId and score. Ranks are one-based; higher scores rank first. Equal scores sort by the project-scoped user ID in ascending lexical order (distinct ranks). The current entry is returned even if the player is not in the top ten; it is null before their first submission. Empty leagues return an empty array. A score is the current absolute nonnegative safe integer, not a delta or personal best. Submitting a lower score replaces the old one.
+The project HTTP routes return JSON directly. The admin action transport wraps the same result in its standard worker response. Each ranked entry has rank, userId and score. Ranks are one-based; higher scores rank first. Equal scores sort by the project-scoped user ID in ascending lexical order (distinct ranks). The current entry is returned even if the player is not in the top ten; it is null before their first submission. Empty leagues return an empty array. A score is the current absolute nonnegative safe integer, not a delta or personal best. Submitting a lower score replaces the old one.
 
 ## Storage and limitations
 

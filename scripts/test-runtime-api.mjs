@@ -66,7 +66,7 @@ assert.deepEqual((await tableAdmin("tables.read",{table:"schema-fixture",limit:1
 const catalogResponse = await fetch(base + "/ci-project/admin/plugins", {headers});
 assert.ok(catalogResponse.ok);
 const { manifests } = await catalogResponse.json();
-for (const id of ["analytics","arena","auth","dashboard","files","functions","games","invites","matchmaking","pvp","rooms","subscriptions","tables"]) {
+for (const id of ["analytics","arena","auth","dashboard","files","functions","games","invites","leaderboards","matchmaking","pvp","rooms","subscriptions","tables"]) {
   assert.ok(manifests.some(m => m.ID === id), "missing plugin " + id);
 }
 for (const manifest of manifests.filter(m => m.ID !== "tables" && m.ID !== "access-management")) {
@@ -347,6 +347,60 @@ assert.notEqual(nativeRenewed.token,nativeGuests[0].token);
 assert.ok(!(await nativePost("/auth/resume",{token:nativeGuests[0].token})).ok);
 nativeGuests[0].token = nativeRenewed.token;
 const nativeUsers = nativeGuests.map(g=>g.userId);
+// Exercise the real packaged leaderboard worker through both admin and user
+// HTTP routes, including session ownership, league scope and durable recovery.
+const leagueId = "ci-gold";
+const leaguePath = "/leaderboards/leagues/" + leagueId;
+for (const op of ["create","inspect"]) {
+  const operation = "leaderboards." + op;
+  await playerRule("leaderboards-operator-"+op,"operator:ci-operator","leaderboards",operation,operation,leagueId);
+}
+for (const [i,guest] of nativeGuests.entries()) {
+  for (const op of ["read","score"]) {
+    const operation = "leaderboards." + op;
+    await playerRule("leaderboards-"+i+"-"+op,"user:"+guest.userId,"leaderboards",operation,operation,leagueId);
+  }
+}
+const createdLeague = await confirmedAdmin("leaderboards","leagues","leaderboards.create",{leagueId,name:"CI Gold"});
+assert.deepEqual(createdLeague,{leagueId,name:"CI Gold",totalPlayers:0});
+const leagueInventory = await action("plugin.admin.inventory",{plugin_id:"leaderboards",page_id:"leagues",limit:10});
+assert.deepEqual(leagueInventory.rows,[{key:leagueId}]);
+async function leagueRequest(method,path,bearer,payload) {
+  return fetch(base+"/ci-project"+path,{method,
+    headers:{"content-type":"application/json",...(bearer ? {authorization:"Bearer "+bearer}:{})},
+    ...(payload === undefined ? {} : {body:JSON.stringify(payload)}),redirect:"error",signal:AbortSignal.timeout(20000)});
+}
+async function leagueJSON(method,path,bearer,payload) {
+  const response = await leagueRequest(method,path,bearer,payload);
+  assert.ok(response.ok,path+" HTTP "+response.status+": "+await response.clone().text());
+  return response.json();
+}
+const leagueRead = guest => leagueJSON("GET",leaguePath,guest.token);
+const submitLeague = (guest,score) => leagueJSON("PUT",leaguePath+"/score",guest.token,{score});
+assert.deepEqual(await leagueRead(nativeGuests[0]),{leagueId,name:"CI Gold",totalPlayers:0,top10:[],current:null});
+assert.equal((await leagueRequest("GET",leaguePath,"")).status,403);
+assert.ok(!(await leagueRequest("PUT",leaguePath+"/score",nativeGuests[0].token,{score:999,userId:nativeGuests[1].userId})).ok);
+assert.deepEqual(await submitLeague(nativeGuests[0],100),{leagueId,userId:nativeUsers[0],score:100});
+assert.deepEqual(await submitLeague(nativeGuests[1],200),{leagueId,userId:nativeUsers[1],score:200});
+const firstStandings = await leagueRead(nativeGuests[0]);
+assert.deepEqual(firstStandings.top10,[{rank:1,userId:nativeUsers[1],score:200},{rank:2,userId:nativeUsers[0],score:100}]);
+assert.deepEqual(firstStandings.current,{rank:2,userId:nativeUsers[0],score:100});
+assert.equal(firstStandings.totalPlayers,2);
+assert.ok(!(await leagueRequest("PUT",leaguePath+"/score",nativeGuests[0].token,{score:-1})).ok);
+await action("plugin.stop",{plugin_id:"leaderboards",confirmed:true});
+await action("plugin.recover",{plugin_id:"leaderboards"});
+await action("plugin.worker.start",{plugin_id:"leaderboards"});
+assert.deepEqual(await leagueRead(nativeGuests[0]),firstStandings);
+await submitLeague(nativeGuests[1],50);
+const updatedStandings = await leagueRead(nativeGuests[1]);
+assert.deepEqual(updatedStandings.current,{rank:2,userId:nativeUsers[1],score:50});
+assert.deepEqual(updatedStandings.top10,[{rank:1,userId:nativeUsers[0],score:100},{rank:2,userId:nativeUsers[1],score:50}]);
+const inspectedLeague = await action("plugin.admin.query",{plugin_id:"leaderboards",page_id:"leagues",target_operation:"leaderboards.inspect",payload:{leagueId}});
+assert.equal(inspectedLeague.Success,true);
+const adminStandings = JSON.parse(Buffer.from(inspectedLeague.Payload,"base64").toString("utf8"));
+assert.deepEqual(adminStandings.top10,updatedStandings.top10);
+assert.equal(adminStandings.current,null);
+console.log("Packaged leaderboard HTTP and recovery acceptance passed");
 const nativeIDs = ["native-ci-ticket-a","native-ci-ticket-b"];
 for (let i=0;i<2;i++) {
   const guest = nativeGuests[i];
