@@ -1,0 +1,82 @@
+id: leaderboards
+title: Leaderboards
+description: Project-scoped leagues, current player scores and ranked standings.
+version: 0.1.0
+host_api: 1
+mount: /leaderboards
+entrypoint: index.ts
+source_files:
+  - index.ts
+imports:
+  - ../sdk-typescript/src/index.js
+plugin_imports:
+dependencies: []
+capabilities:
+  - leaderboards.create
+  - leaderboards.inspect
+  - leaderboards.read
+  - leaderboards.score
+extension_points: []
+config_schema: {}
+routes:
+  - operation: leaderboards.create
+    method: POST
+    path: /leagues
+    auth: operator
+    function: createLeague
+    helper: sdk.context
+    capability: leaderboards.create
+    resource_field: leagueId
+  - operation: leaderboards.inspect
+    method: GET
+    path: /leagues/{leagueId}/admin
+    auth: operator
+    function: inspectLeague
+    helper: sdk.context
+    capability: leaderboards.inspect
+    resource_field: leagueId
+  - operation: leaderboards.score
+    method: PUT
+    path: /leagues/{leagueId}/score
+    auth: user
+    function: setScore
+    helper: sdk.context
+    capability: leaderboards.score
+    resource_field: leagueId
+  - operation: leaderboards.read
+    method: GET
+    path: /leagues/{leagueId}
+    auth: user
+    function: readLeaderboard
+    helper: sdk.context
+    capability: leaderboards.read
+    resource_field: leagueId
+admin:
+  version: 1
+  pages:
+    - id: leagues
+      title: Leaderboards
+      legacy_route: leaderboards
+      inventory:
+        kind: state_keys
+        capability: leaderboards.inspect
+        title: Leagues
+        select_field: leagueId
+        operation: leaderboards.inspect
+      actions:
+        - title: Create league
+          operation: leaderboards.create
+          fields:
+            - {name: leagueId, label: League ID, type: string, required: true}
+            - {name: name, label: League name, type: string, required: true}
+          result: {type: detail}
+        - title: View leaderboard
+          operation: leaderboards.inspect
+          read_only: true
+          fields:
+            - {name: leagueId, label: League ID, type: string, required: true}
+          result:
+            type: grid
+            children:
+              - {type: metric, title: Players, path: totalPlayers}
+              - {type: table, title: Top 10, path: top10, columns: [rank, userId, score], page_size: 10}

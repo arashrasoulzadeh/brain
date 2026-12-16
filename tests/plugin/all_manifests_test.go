@@ -93,6 +93,7 @@ func TestBundledPluginAdminWorkspaceInventory(t *testing.T) {
 		"functions":         "workflows",
 		"games":             "games",
 		"invites":           "invitations",
+		"leaderboards":      "leaderboards",
 		"matchmaking":       "matchmaking",
 		"pvp":               "pvp",
 		"rooms":             "rooms",

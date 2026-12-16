@@ -14,6 +14,7 @@ The authoritative inventory is the set of `plugins/*/plugin.yaml` manifests. Eac
 | functions | Function route contracts and authoring controls |
 | games | Game-specific rules, including Tic-Tac-Toe |
 | invites | Room invitation allocation, acceptance and cancellation |
+| leaderboards | Project leagues, absolute player scores and standings |
 | matchmaking | Queue, ticket status and assignment |
 | pvp | Generic turn, revision, replay and private-view primitives |
 | rooms | Game-independent room lifecycle and membership |

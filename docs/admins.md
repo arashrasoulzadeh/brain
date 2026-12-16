@@ -8,6 +8,8 @@ The Go host owns transport, project isolation, configuration, lifecycle, permiss
 
 This separation is a release invariant: host changes must not embed auth, files, rooms, matchmaking, analytics, workflows, dashboard behavior, or other product capabilities directly in Go.
 
+For creating leagues and inspecting ranked scores, see the [Leaderboards workspace guide](plugin-guides/leaderboards.md).
+
 ## Plugin lifecycle
 
 ```mermaid

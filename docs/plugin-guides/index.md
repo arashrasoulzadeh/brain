@@ -14,6 +14,7 @@ Every registered manifest and the separate source-free example have dedicated us
 - [Functions](functions.md) — Function authoring and invocation.
 - [Games](games.md) — Game-specific rules.
 - [Invites](invites.md) — Room invitation lifecycle.
+- [Leaderboards](leaderboards.md) — Project leagues and player score rankings.
 - [Matchmaking](matchmaking.md) — Queue and ticket assignment.
 - [PvP](pvp.md) — Shared turn and revision primitives.
 - [Rooms](rooms.md) — Room lifecycle and membership.

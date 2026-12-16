@@ -10,6 +10,7 @@ export interface ManifestOperations {
   "functions": "functions.call" | "functions.inspect" | "functions.invoke" | "functions.logs" | "functions.publish";
   "games": "games.mode.describe" | "games.modes" | "games.player.connect" | "games.player.move" | "games.player.snapshot" | "games.player.start" | "games.player.watch";
   "invites": "invites.accept" | "invites.cancel" | "invites.create" | "invites.inspect";
+  "leaderboards": "leaderboards.create" | "leaderboards.inspect" | "leaderboards.read" | "leaderboards.score";
   "matchmaking": "matchmaking.assign" | "matchmaking.cancel" | "matchmaking.player.cancel" | "matchmaking.player.match" | "matchmaking.player.queue" | "matchmaking.player.status" | "matchmaking.queue" | "matchmaking.status";
   "pvp": "pvp.describe";
   "rooms": "rooms.admin.close" | "rooms.admin.remove-member" | "rooms.create" | "rooms.join" | "rooms.player.provision" | "rooms.reconnect" | "rooms.result";

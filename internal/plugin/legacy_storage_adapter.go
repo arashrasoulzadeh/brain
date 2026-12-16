@@ -17,7 +17,7 @@ type legacyStoragePlanner struct {
 
 func (p legacyStoragePlanner) Supports(pluginID string) bool {
 	switch pluginID {
-	case "games", "files", "matchmaking", "rooms", "analytics", "tables", "arena", "auth", "invites", "subscriptions":
+	case "games", "files", "matchmaking", "rooms", "analytics", "tables", "arena", "auth", "invites", "subscriptions", "leaderboards":
 		return true
 	default:
 		return false
@@ -25,7 +25,7 @@ func (p legacyStoragePlanner) Supports(pluginID string) bool {
 }
 
 func (p legacyStoragePlanner) Prepare(request WorkerRequest) (WorkerRequest, func() error, error) {
-	if request.PluginID == "auth" || isMatchmakingPair(request) || isMatchedRoomProvision(request) || isMatchedArenaStart(request) || isMatchedArenaSnapshot(request) || isMatchedGame(request) {
+	if request.PluginID == "leaderboards" || request.PluginID == "auth" || isMatchmakingPair(request) || isMatchedRoomProvision(request) || isMatchedArenaStart(request) || isMatchedArenaSnapshot(request) || isMatchedGame(request) {
 		return request, nil, ErrInvalidWorkerRequest // requires response-aware commit
 	}
 	prepared, effect, err := prepareLegacyStorageEffect(p.storage, request)
@@ -39,6 +39,9 @@ func (p legacyStoragePlanner) Prepare(request WorkerRequest) (WorkerRequest, fun
 // whose durable state depends on successful worker output (e.g. generated
 // password hashes and sessions). Private material is removed before returning.
 func (p legacyStoragePlanner) prepareResponseWithObservations(request WorkerRequest) (WorkerRequest, func(*WorkerResponse, []observationDelivery) error, error) {
+	if request.PluginID == "leaderboards" {
+		return p.prepareLeaderboardSnapshot(request)
+	}
 	if request.PluginID == "auth" {
 		return p.prepareAuthStorage(request)
 	}

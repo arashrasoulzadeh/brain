@@ -26,6 +26,9 @@ func (p legacyStoragePlanner) adminInventory(projectID, pluginID, kind, capabili
 	var query, key string
 	var args []any
 	switch {
+	case pluginID == "leaderboards" && kind == "state_keys" && capability == "leaderboards.inspect":
+		query, key = `SELECT state_key FROM plugin_state WHERE project_id=? AND namespace=? AND state_key>?`, "state_key"
+		args = []any{projectID, pluginID, after}
 	case pluginID == "rooms" && kind == "state_keys" && capability == "rooms.result":
 		query, key = `SELECT state_key, CASE WHEN json_extract(value_json,'$.closed')=1 THEN 'closed' ELSE 'open' END, COALESCE(json_array_length(value_json,'$.members'),0) FROM plugin_state WHERE project_id=? AND namespace=? AND state_key>?`, "state_key"
 		args = []any{projectID, pluginID, after}
