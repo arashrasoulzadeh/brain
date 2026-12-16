@@ -207,6 +207,28 @@ func TestLeaderboardRoutesFenceProjectAndSession(t *testing.T) {
 		t.Fatalf("read returned state: %v", err)
 	}
 	overridePayload = ""
+	// Alter the access rule from inside the actual score transaction, after
+	// admission. The commit-time policy check must roll back both changes.
+	for _, mutation := range []string{"state='revoked'", "fields_json='{'"} {
+		trigger := `CREATE TRIGGER league_policy_commit AFTER UPDATE OF value_json ON plugin_state
+			WHEN NEW.project_id='alpha' AND NEW.namespace='leaderboards' AND NEW.state_key='gold'
+			BEGIN UPDATE plugin_model_records SET ` + mutation + `
+			WHERE project_id='alpha' AND plugin_id='access-management' AND model_name='rule'
+			AND record_id='league-score'; END`
+		if _, err := db.Exec(trigger); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := invoke("alpha", "PUT", scorePath, `{"leagueId":"gold","score":99}`, token); err == nil {
+			t.Fatalf("score committed despite transaction-time policy change: %s", mutation)
+		}
+		if _, err := db.Exec("DROP TRIGGER league_policy_commit"); err != nil {
+			t.Fatal(err)
+		}
+		stored, err := storage.State("alpha", "leaderboards", "gold")
+		if err != nil || stored["scores"].([]any)[0].(map[string]any)["score"] != float64(20) {
+			t.Fatalf("policy failure did not roll back score: %+v %v", stored, err)
+		}
+	}
 	state, err := storage.State("beta", "leaderboards", "gold")
 	if err != nil || len(state["scores"].([]any)) != 0 {
 		t.Fatalf("foreign project score changed: %+v %v", state, err)
@@ -257,5 +279,44 @@ func TestLeaderboardRoutesFenceProjectAndSession(t *testing.T) {
 	}
 	if _, err := invoke("beta", "GET", readPath, `{"leagueId":"gold"}`, token); err == nil {
 		t.Fatal("corrupt durable snapshot accepted")
+	}
+}
+
+func TestLeaderboardStorageRejectsMalformedHostOperations(t *testing.T) {
+	// Deliberately omit resource fields on this synthetic manifest. Even a
+	// malformed manifest cannot bypass the durable snapshot adapter's checks.
+	manifest := plugin.Manifest{
+		ID: "leaderboards", Version: "1.0.0", HostAPI: 1,
+		Capabilities: []string{"use"},
+		Routes: []plugin.Route{
+			{Operation: "leaderboards.create", Function: "create", Capability: "use"},
+			{Operation: "leaderboards.read", Function: "read", Capability: "use"},
+			{Operation: "leaderboards.unknown", Function: "unknown", Capability: "use"},
+		},
+	}
+	r, _ := accessRegistry(t, manifest)
+	worker := &storageCommitWorker{handle: func(req plugin.WorkerRequest) plugin.WorkerResponse {
+		t.Fatalf("malformed request reached worker: %+v", req)
+		return plugin.WorkerResponse{}
+	}}
+	installAccessTestPlugin(t, r, "alpha", manifest, worker)
+	for _, tc := range []struct {
+		operation, payload string
+		want               error
+	}{
+		{"leaderboards.create", "null", plugin.ErrInvalidWorkerRequest},
+		{"leaderboards.create", `{"leagueId":"!"}`, plugin.ErrInvalidWorkerRequest},
+		{"leaderboards.create", `{"leagueId":42}`, plugin.ErrInvalidWorkerRequest},
+		{"leaderboards.unknown", `{"leagueId":"gold"}`, plugin.ErrInvalidWorkerRequest},
+		{"leaderboards.read", `{"leagueId":"gold"}`, plugin.ErrActorDenied},
+	} {
+		request := plugin.WorkerRequest{Protocol: 1, ProjectID: "alpha", PluginID: manifest.ID, Version: manifest.Version, Operation: tc.operation, Payload: []byte(tc.payload)}
+		if _, err := r.InvokeAsOperator(request, "root"); !errors.Is(err, tc.want) {
+			t.Fatalf("%s %s: got %v, want %v", tc.operation, tc.payload, err, tc.want)
+		}
+	}
+	request := plugin.WorkerRequest{Protocol: 1, ProjectID: "alpha", PluginID: manifest.ID, Version: manifest.Version, Operation: "leaderboards.create", Payload: []byte(`{"leagueId":"gold"}`)}
+	if _, err := r.Invoke(request); !errors.Is(err, plugin.ErrActorDenied) {
+		t.Fatalf("implicit host created a league: %v", err)
 	}
 }
