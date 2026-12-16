@@ -134,6 +134,10 @@ See [function development and publication](functions-runtime.md) for valid sourc
 
 The generic worker RPC and SDK transport interfaces do not expose a network endpoint; only explicitly declared HTTP routes are published. In particular `/api/auth.signin` and `/api/rooms.join` are **not** routes mounted by this host. Use a trusted, project-authenticating adapter when implementing a product gateway. Never substitute an operator bearer for end-user authorization.
 
+### Authenticated leaderboards
+
+After installing and enabling Leaderboards, operators can create leagues with POST `/{project}/leaderboards/leagues` (leagueId and name) and inspect standings with GET `/{project}/leaderboards/leagues/{leagueId}/admin`. Project users with the exact league grants can PUT their current absolute score to `/{project}/leaderboards/leagues/{leagueId}/score` and GET `/{project}/leaderboards/leagues/{leagueId}` for the top ten, total player count and their own rank and score (null if unranked). The host binds user identity to the session; client-supplied user IDs are rejected. Responses are not cacheable. See the [Leaderboard guide](plugin-guides/leaderboards.md) for examples and capacity limits.
+
 ### Authenticated matchmaking tickets
 
 The Matchmaking plugin declares project-user POST routes at `/{project}/matchmaking/player/queue`, `/player/status` and `/player/cancel` (the latter two use the same project and matchmaking prefix). Supply the ticket ID in the JSON body, plus scope when queuing. The host binds ownership to the verified user and checks the exact operation/resource grant. Player tickets expire and only one unexpired queued ticket per user per project is admitted. Manual assignment remains operator-only. POST `/{project}/matchmaking/player/match` with the owned ticket ID to attempt FIFO pairing. A successful assignment returns a shared match ID. Call `POST /{project}/rooms/player/provision` with `{"id":"match-..."}` to provision the matched room; a match ID alone is not a socket credential. See the [Matchmaking guide](plugin-guides/matchmaking.md) for payloads and remaining limitations.

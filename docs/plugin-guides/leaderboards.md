@@ -21,7 +21,36 @@ Use the project's base URL and a Bearer user session.
 
 The project HTTP routes return JSON directly with Cache-Control: no-store to prevent stale or cached player-specific rankings. The admin action transport wraps the same result in its standard worker response. Each ranked entry has rank, userId and score. Ranks are one-based; higher scores rank first. Equal scores sort by the project-scoped user ID in ascending lexical order (distinct ranks). The current entry is returned even if the player is not in the top ten; it is null before their first submission. Empty leagues return an empty array. A score is the current absolute nonnegative safe integer, not a delta or personal best. Submitting a lower score replaces the old one.
 
-## Storage and limitations
+## Example payloads
+
+Create a league with an operator bearer token, using the project route:
+
+```json
+{"leagueId":"gold","name":"Gold"}
+```
+
+Submit a score using a project-user bearer token and PUT to the league's score route:
+
+```json
+{"score":1250}
+```
+
+GET the league with the same user token. An example response for a league with two players:
+
+```json
+{
+  "leagueId":"gold",
+  "name":"Gold",
+  "totalPlayers":2,
+  "top10":[
+    {"rank":1,"userId":"demo:alice","score":1500},
+    {"rank":2,"userId":"demo:bob","score":1250}
+  ],
+  "current":{"rank":2,"userId":"demo:bob","score":1250}
+}
+```
+
+## Limitations
 
 League data uses durable project/plugin/resource snapshots with compare-and-swap protection against conflicting writes. A concurrent modification may require retrying the current score submission; the endpoint does not provide sequence-number ordering for delayed requests. Duplicate league creation is rejected. No schema migration is necessary for the existing plugin_state table.
 

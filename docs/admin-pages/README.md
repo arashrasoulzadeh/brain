@@ -51,6 +51,7 @@ The sidebar is populated from the selected project's eligible manifests. These d
 | Auth | `auth` | Bounded account metadata and session revocation; no password/token inspection. |
 | Access management | `access-management` | Read, create and revoke resource rules. |
 | Rooms | `rooms` | Room inventory, details, membership and result operations. |
+| Leaderboards | `leaderboards` | Create and select leagues, inspect player counts and top ten standings. [Guide](../plugin-guides/leaderboards.md). |
 | Matchmaking | `matchmaking` | Ticket inventory, status, queue, assign, cancel. |
 | Arena | `arena` | Inspect, start, record operator input and finish matches. |
 | Invites | `invitations` | Create invitations, redacted invitation list and cancellation. |
