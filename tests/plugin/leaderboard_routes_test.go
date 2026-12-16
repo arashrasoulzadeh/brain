@@ -320,3 +320,68 @@ func TestLeaderboardStorageRejectsMalformedHostOperations(t *testing.T) {
 		t.Fatalf("implicit host created a league: %v", err)
 	}
 }
+
+func TestLeaderboardStorageTransactionFailures(t *testing.T) {
+	manifest, err := plugin.LoadManifest("../../plugins/leaderboards/plugin.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, name := range []string{"missing storage", "begin failure", "commit failure"} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), "leaderboards.sqlite") + "?_pragma=foreign_keys%3DON"
+			r, storage := accessRegistryAtPath(t, path, manifest)
+			db, err := sql.Open("sqlite", path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer db.Close()
+			if name == "commit failure" {
+				// A deferred foreign key violation allows the snapshot INSERT
+				// to succeed but fails COMMIT, without a mocked SQL driver.
+				for _, statement := range []string{
+					"CREATE TABLE league_parent(id INTEGER PRIMARY KEY)",
+					"CREATE TABLE league_child(parent_id INTEGER REFERENCES league_parent(id) DEFERRABLE INITIALLY DEFERRED)",
+					`CREATE TRIGGER league_commit_failure AFTER INSERT ON plugin_state
+						WHEN NEW.project_id='alpha' AND NEW.namespace='leaderboards'
+						BEGIN INSERT INTO league_child(parent_id) VALUES(1); END`,
+				} {
+					if _, err := db.Exec(statement); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			calls := 0
+			worker := &storageCommitWorker{handle: func(req plugin.WorkerRequest) plugin.WorkerResponse {
+				calls++
+				if name == "begin failure" {
+					if err := storage.Close(); err != nil {
+						t.Fatal(err)
+					}
+				}
+				return plugin.WorkerResponse{Protocol: req.Protocol, Success: true, Payload: []byte(`{"state":{"projectId":"alpha","leagueId":"gold","name":"Gold","scores":[]},"result":{"leagueId":"gold","name":"Gold","totalPlayers":0}}`)}
+			}}
+			installAccessTestPlugin(t, r, "alpha", manifest, worker)
+			if name == "missing storage" {
+				if err := r.BindSQLiteStorage(nil); err != nil {
+					t.Fatal(err)
+				}
+			}
+			request := plugin.WorkerRequest{Protocol: 1, ProjectID: "alpha", PluginID: manifest.ID, Version: manifest.Version, Operation: "leaderboards.create", Payload: []byte(`{"leagueId":"gold","name":"Gold"}`)}
+			response, err := r.InvokeAsOperator(request, "root")
+			if err == nil || response.Success {
+				t.Fatalf("storage failure exposed successful creation: %+v %v", response, err)
+			}
+			if name == "missing storage" {
+				if !errors.Is(err, plugin.ErrStoredResourceMissing) || calls != 0 {
+					t.Fatalf("missing storage did not fail before execution: %d %v", calls, err)
+				}
+			} else if calls != 1 {
+				t.Fatalf("transaction failure did not reach worker: %d", calls)
+			}
+			var count int
+			if err := db.QueryRow("SELECT COUNT(*) FROM plugin_state WHERE project_id='alpha' AND namespace='leaderboards'").Scan(&count); err != nil || count != 0 {
+				t.Fatalf("failed transaction persisted a league: %d %v", count, err)
+			}
+		})
+	}
+}
