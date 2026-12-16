@@ -512,7 +512,7 @@ func (r *Router) invokeMatchedPluginRoute(ctx context.Context, p project.Project
 		return Response{}, newError(http.StatusForbidden, "forbidden", "forbidden")
 	}
 
-	noStore := route.PluginID == "auth" ||
+	noStore := route.PluginID == "auth" || route.PluginID == "leaderboards" ||
 		(route.PluginID == "database" && (strings.HasPrefix(route.Operation, "database.published.user.watch.") ||
 			strings.HasPrefix(route.Operation, "database.published.public.watch.")))
 

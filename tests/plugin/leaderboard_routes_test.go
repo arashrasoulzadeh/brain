@@ -2,9 +2,11 @@ package plugin_test
 
 import (
 	"crypto/sha256"
+	"database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -21,7 +23,13 @@ func TestLeaderboardRoutesFenceProjectAndSession(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r, storage := accessRegistry(t, auth, leaderboards)
+	path := filepath.Join(t.TempDir(), "leaderboards.sqlite")
+	r, storage := accessRegistryAtPath(t, path, auth, leaderboards)
+	db, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
 	token := "alice-token"
 	digest := sha256.Sum256([]byte(token))
 	key := hex.EncodeToString(digest[:])
@@ -35,6 +43,7 @@ func TestLeaderboardRoutesFenceProjectAndSession(t *testing.T) {
 	calls := 0
 	revokeSession, compete := false, false
 	var overridePayload string
+	var deleteOnRead bool
 	worker := &storageCommitWorker{handle: func(req plugin.WorkerRequest) plugin.WorkerResponse {
 		calls++
 		if overridePayload != "" {
@@ -78,6 +87,11 @@ func TestLeaderboardRoutesFenceProjectAndSession(t *testing.T) {
 			envelope["state"] = input.State
 			result["score"] = input.Score
 		case "leaderboards.read", "leaderboards.inspect":
+			if deleteOnRead {
+				if _, err := db.Exec("DELETE FROM plugin_state WHERE project_id=? AND namespace=? AND state_key=?", req.ProjectID, "leaderboards", "gold"); err != nil {
+					t.Fatal(err)
+				}
+			}
 			if compete {
 				if err := storage.PutState(req.ProjectID, "leaderboards", "gold", map[string]any{"projectId": req.ProjectID, "leagueId": "gold", "name": "Read race", "scores": []any{}}); err != nil {
 					t.Fatal(err)
@@ -150,6 +164,8 @@ func TestLeaderboardRoutesFenceProjectAndSession(t *testing.T) {
 		`{"leagueId":"gold","score":20,"userId":"alpha:bob"}`,
 		`{"leagueId":"gold","score":20,"_brainLeague":null}`,
 		`{"leagueId":"gold","score":20,"projectId":"beta"}`,
+		`{"leagueId":"gold","score":20,"project_id":"beta"}`,
+		`{"leagueId":"gold","score":20,"projectId":null}`,
 	} {
 		if _, err := invoke("alpha", "PUT", scorePath, body, token); !errors.Is(err, plugin.ErrInvalidWorkerRequest) {
 			t.Fatalf("spoof accepted: %s %v", body, err)
@@ -230,5 +246,16 @@ func TestLeaderboardRoutesFenceProjectAndSession(t *testing.T) {
 	inventory, err := r.AdminInventoryAsOperator("root", "alpha", leaderboards.ID, leaderboards.Version, "leagues", "", 10)
 	if err != nil || len(inventory.Rows) != 1 || inventory.Rows[0].Key != "gold" {
 		t.Fatalf("league inventory: %+v %v", inventory, err)
+	}
+	deleteOnRead = true
+	if _, err := invoke("alpha", "GET", readPath, `{"leagueId":"gold"}`, token); err == nil {
+		t.Fatal("deleted snapshot returned stale standings")
+	}
+	deleteOnRead = false
+	if _, err := db.Exec("UPDATE plugin_state SET value_json=? WHERE project_id=? AND namespace=? AND state_key=?", "{", "beta", "leaderboards", "gold"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := invoke("beta", "GET", readPath, `{"leagueId":"gold"}`, token); err == nil {
+		t.Fatal("corrupt durable snapshot accepted")
 	}
 }

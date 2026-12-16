@@ -373,6 +373,7 @@ async function leagueRequest(method,path,bearer,payload) {
 async function leagueJSON(method,path,bearer,payload) {
   const response = await leagueRequest(method,path,bearer,payload);
   assert.ok(response.ok,path+" HTTP "+response.status+": "+await response.clone().text());
+  assert.equal(response.headers.get("cache-control"),"no-store");
   return response.json();
 }
 const leagueRead = guest => leagueJSON("GET",leaguePath,guest.token);
